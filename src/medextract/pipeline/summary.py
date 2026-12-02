@@ -23,17 +23,33 @@ def build_summary(result: ExtractionResult) -> Optional[str]:
     if present:
         parts.append("Reported symptoms: " + ", ".join(present) + ".")
 
-    denied = [s.text for s in result.symptoms if s.status == Status.NEGATED]
-    if denied:
-        parts.append("Explicitly denied: " + ", ".join(denied) + ".")
+    # Status decides the wording: a denied or a relative's condition must never
+    # read as something the patient has.
+    def by_status(facts, statuses):
+        return [f.text for f in facts if f.status in statuses]
 
-    dx = [d.text for d in result.diagnosis]
+    denied = by_status(list(result.symptoms) + list(result.diagnosis)
+                       + list(result.medical_history), {Status.NEGATED})
+    if denied:
+        parts.append("Explicitly denied: " + ", ".join(dict.fromkeys(denied)) + ".")
+
+    dx = by_status(result.diagnosis, {Status.PRESENT, Status.HISTORICAL})
     if dx:
         parts.append("Documented diagnoses: " + ", ".join(dx) + ".")
 
-    hx = [h.text for h in result.medical_history]
+    possible = by_status(result.diagnosis, {Status.UNCERTAIN})
+    if possible:
+        parts.append("Possible (uncertain): " + ", ".join(possible) + ".")
+
+    hx = by_status(result.medical_history,
+                   {Status.PRESENT, Status.HISTORICAL, Status.UNCERTAIN})
     if hx:
         parts.append("History: " + ", ".join(hx) + ".")
+
+    fam = by_status(list(result.diagnosis) + list(result.medical_history),
+                    {Status.FAMILY_HISTORY})
+    if fam:
+        parts.append("Family history: " + ", ".join(dict.fromkeys(fam)) + ".")
 
     if result.medications:
         parts.append("Medications: " + ", ".join(m.name for m in result.medications) + ".")

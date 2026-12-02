@@ -1,0 +1,42 @@
+{
+  "chief_complaint": null,
+  "symptoms": [],
+  "diagnosis": [
+    {
+      "text": "diabetes",
+      "status": "negated",
+      "evidence": {
+        "text": "Patient denies diabetes.",
+        "start": 0,
+        "end": 24
+      }
+    }
+  ],
+  "medical_history": [
+    {
+      "text": "diabetes",
+      "status": "family_history",
+      "evidence": {
+        "text": "His mother has a history of diabetes.",
+        "start": 25,
+        "end": 62
+      }
+    }
+  ],
+  "medications": [],
+  "procedures": [],
+  "follow_up": null,
+  "summary": "Documented diagnoses: diabetes. History: diabetes.",
+  "risk_indicators": [],
+  "urgency": "routine",
+  "icd10_codes": [],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 1,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 0,
+    "latency_ms": 1814
+  }
+}

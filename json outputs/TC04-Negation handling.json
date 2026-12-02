@@ -1,0 +1,50 @@
+{
+  "chief_complaint": null,
+  "symptoms": [
+    {
+      "text": "chest pain",
+      "status": "negated",
+      "evidence": {
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
+      }
+    },
+    {
+      "text": "shortness of breath",
+      "status": "negated",
+      "evidence": {
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
+      }
+    },
+    {
+      "text": "dizziness",
+      "status": "negated",
+      "evidence": {
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
+      }
+    }
+  ],
+  "diagnosis": [],
+  "medical_history": [],
+  "medications": [],
+  "procedures": [],
+  "follow_up": null,
+  "summary": "Explicitly denied: chest pain, shortness of breath, dizziness.",
+  "risk_indicators": [],
+  "urgency": "routine",
+  "icd10_codes": [],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 1,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 0,
+    "latency_ms": 1394
+  }
+}

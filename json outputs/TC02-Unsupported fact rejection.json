@@ -1,0 +1,49 @@
+{
+  "chief_complaint": {
+    "text": "cough and fever",
+    "status": "present",
+    "evidence": {
+      "text": "Patient reports cough and fever.",
+      "start": 0,
+      "end": 32
+    }
+  },
+  "symptoms": [
+    {
+      "text": "cough",
+      "status": "present",
+      "evidence": {
+        "text": "Patient reports cough and fever.",
+        "start": 0,
+        "end": 32
+      }
+    },
+    {
+      "text": "fever",
+      "status": "present",
+      "evidence": {
+        "text": "Patient reports cough and fever.",
+        "start": 0,
+        "end": 32
+      }
+    }
+  ],
+  "diagnosis": [],
+  "medical_history": [],
+  "medications": [],
+  "procedures": [],
+  "follow_up": null,
+  "summary": "Chief complaint: cough and fever. Reported symptoms: cough, fever.",
+  "risk_indicators": [],
+  "urgency": "routine",
+  "icd10_codes": [],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 0,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 0,
+    "latency_ms": 1319
+  }
+}

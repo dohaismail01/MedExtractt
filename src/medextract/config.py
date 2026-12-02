@@ -66,6 +66,17 @@ class Settings(BaseSettings):
     icd10_backend: Literal["nlm", "online"] = Field(
         default="nlm", alias="ICD10_BACKEND"
     )
+    # ICD-10 selection mode. "rag" (default): retrieve the top-k NLM candidates,
+    # let the LLM pick one of them (or none), then re-validate the pick.
+    # "deterministic": the original string-match agent, no LLM involved. RAG also
+    # falls back to the deterministic path when no LLM client is available or the
+    # LLM call itself errors.
+    icd10_mode: Literal["rag", "deterministic"] = Field(
+        default="rag", alias="MEDEXTRACT_ICD10_MODE"
+    )
+    icd10_top_k: int = Field(default=5, ge=1, le=20, alias="MEDEXTRACT_ICD10_TOP_K")
+    # Minimum LLM-reported confidence to accept a RAG pick; below it the agent abstains.
+    icd10_min_conf: float = Field(default=0.6, ge=0.0, le=1.0, alias="MEDEXTRACT_ICD10_MIN_CONF")
 
     # --- Safety / privacy / security (SPEC.md §0 rule 6, §5) ---
     max_note_bytes: int = Field(default=50_000, alias="MEDEXTRACT_MAX_NOTE_BYTES")

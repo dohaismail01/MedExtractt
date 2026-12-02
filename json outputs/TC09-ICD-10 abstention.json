@@ -1,0 +1,40 @@
+{
+  "chief_complaint": {
+    "text": "unusual symptom",
+    "status": "present",
+    "evidence": {
+      "text": "Patient reports an unusual symptom",
+      "start": 0,
+      "end": 34
+    }
+  },
+  "symptoms": [
+    {
+      "text": "unusual symptom",
+      "status": "present",
+      "evidence": {
+        "text": "Patient reports an unusual symptom",
+        "start": 0,
+        "end": 34
+      }
+    }
+  ],
+  "diagnosis": [],
+  "medical_history": [],
+  "medications": [],
+  "procedures": [],
+  "follow_up": null,
+  "summary": "Chief complaint: unusual symptom. Reported symptoms: unusual symptom.",
+  "risk_indicators": [],
+  "urgency": "routine",
+  "icd10_codes": [],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 0,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 0,
+    "latency_ms": 2315
+  }
+}

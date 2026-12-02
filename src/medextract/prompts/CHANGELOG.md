@@ -1,55 +1,65 @@
-# Extraction prompt iteration
+# Prompts
 
-The project brief requires an explicit prompt-engineering progression
-(V1 → V2 → V3 → Final), each version motivated by observed failures, kept so the
-improvement can be demonstrated. All versions target the same LLM-facing JSON
-shape (facts as `{text, status, evidence}`); the validator grounds `evidence`
-against the note and the API then flattens the result to the brief's schema.
+| File | Used by | Purpose |
+|---|---|---|
+| `extraction_final.md` | `pipeline/extract.py` | Clinical note → LLM-facing JSON (`{text, status, evidence}` facts) |
+| `repair.md` | `pipeline/repair.py` | Bounded re-prompt when the output fails schema validation |
+| `summary.md` | not loaded | Kept for an LLM-written summary; today the summary is a deterministic template over validated data (`pipeline/summary.py`) |
+| `icd10_select.md` | `icd10/agent.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
 
-Select a version with `MEDEXTRACT_PROMPT_VERSION` (`v1`|`v2`|`v3`|`final`) and
-compare them on the identical eval subset (`python -m eval.run_eval
---prompt-version <v>`).
+Only the final extraction prompt is kept. Earlier drafts (V1–V3) were removed from
+the repository; the notes below record what they taught and why the final prompt
+is structured the way it is.
 
-## V1 — baseline
-Minimal instructions: extract-only, evidence required, status enum, missing-value
-rules, output shape.
+---
 
-**Observed failure modes**
-- Status enum listed but not defined → negation/history mislabeled.
-- No medication field-splitting guidance → dose/frequency merged into one field.
-- No example → structural drift and occasional prose around the JSON.
+# Extraction prompt — `extraction_final.md`
 
-## V2 — assertion status defined
-Adds a physician-facing role, defines each status value with trigger cues, and
-tightens the "when in doubt, leave it out" and verbatim-evidence rules.
+The prompt is organized as labelled sections, one per rule the model must follow:
+role, explicit-information-only, no-hallucination (verbatim evidence is
+mandatory), assertion status, negation, medication rules, ambiguity,
+missing-value rules, consistency, and scope — followed by a one-shot worked
+example that includes a negated finding, a split medication and a populated
+`follow_up`.
 
-**Remaining failures**
-- Denied findings sometimes dropped entirely instead of emitted as `negated`.
-- Medications still under-split; invented frequencies appeared.
-- Ambiguous symptom-vs-diagnosis placement inconsistent across notes.
-- No worked example to anchor the exact shape.
+**Why it looks like this (lessons from earlier drafts)**
+- *Status defined, not just listed.* A bare status enum led to negated and
+  historical findings being mislabelled; each status now has trigger cues
+  ("denies", "h/o", "mother", "possible").
+- *Denied findings are kept as `negated`, never dropped or listed as present.*
+  Earlier drafts sometimes dropped them entirely.
+- *Medication field splitting.* Without explicit rules, dose and frequency were
+  merged into one field and frequencies were sometimes invented.
+- *Worked example.* Without one, the output shape drifted and prose appeared
+  around the JSON.
+- *Consistency rules* (lowercasing, deduplication, uniform application) reduce
+  record-to-record variance.
+- *Labelled sections* make every rule individually checkable rather than prose
+  the model can skim.
 
-## V3 — stronger constraints + worked example
-Adds explicit **negation/uncertainty**, **medication**, **ambiguity**, and
-**consistency** rule blocks, and a one-shot worked example (including a negated
-finding and a split medication). Directly targets the V2 failures.
+Measured behaviour of this prompt (P/R/F1, schema first-pass validity, repair
+rate, run-to-run consistency) is in the README's
+[Evaluation](../../../README.md#evaluation) section.
 
-## Final — organized, complete
-Same substance as V3, reorganized around the nine elements the brief mandates —
-role, explicit-only, no-hallucination, status, negation, medications, ambiguity,
-missing-value, consistency, scope — each as a labelled section, plus the worked
-example ending with a populated `follow_up`.
+---
 
-**Why Final is better**
-- Every required prompt element is a named, checkable section (easier to audit
-  and to teach the model), rather than prose the model can skim.
-- Failure-driven: the negation, medication, and ambiguity rules exist because V1/V2
-  failed on exactly those; the example demonstrates them rather than only stating.
-- Consistency rules (lowercasing, dedup, uniform application) reduce record-to-
-  record variance, which the brief calls out explicitly.
+# ICD-10 selection prompt — `icd10_select.md`
 
-**How to demonstrate the improvement**
-Run each version on the same held-out subset and compare extraction P/R/F1, the
-unsupported-extraction (grounding-drop) rate, and first-pass schema validity in
-`eval/reports/`. The report table is append-only so regressions stay visible.
-Requires a real LLM (e.g. Groq GPT-OSS) — extraction runs on the configured model.
+## icd10_select v1 (2026-12-02)
+New prompt for the RAG step of the ICD-10 stage (retrieve → LLM select →
+validate). Inputs: the validated diagnosis term, its assertion status, its
+evidence span from the note, and the numbered top-k NLM candidates (code +
+description). Output: `{"index": <int|null>, "confidence": <0-1>, "reason": "..."}`.
+
+Design choices:
+- **Closed choice.** The model returns an index into the list, not a code, so it
+  cannot introduce a code that was not retrieved. The code checks the index range,
+  rejects any `code` the model adds that differs from the candidate at its index,
+  and re-validates the pick against NLM.
+- **Specificity rules.** Prefer the most specific candidate the evidence supports
+  (type, laterality, acuity, complication); do not go more specific than the
+  evidence; fall back to "unspecified" when the evidence gives no detail.
+- **Explicit null.** "None fits" is a valid answer and leads to abstention
+  (`code: null`, `needs_review: true`), as does confidence below
+  `MEDEXTRACT_ICD10_MIN_CONF` (default 0.6).
+- Only the term, status and evidence span are sent — never the full note.

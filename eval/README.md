@@ -1,8 +1,10 @@
 # Evaluation
 
-Three complementary harnesses. The extraction runs (1 and 2) require a real LLM
-configured via env (see `.env.example`); the grounding-robustness run (3) is
-fully offline (no LLM).
+Four harnesses. The extraction runs (1, 2, 4) require a real LLM configured
+via env (see `.env.example`); the grounding-robustness run (3) is fully offline
+(no LLM). Reports go to `eval/reports/` with a timestamp, the exact command, the
+dataset, model and ICD-10 mode. `eval/reports/archive_stub/` holds old reports
+produced by the since-removed stub provider; they are not results.
 
 ## 1. Label-free run (real, unlabelled notes)
 
@@ -20,8 +22,9 @@ against, and none are invented.
 ## 2. Labelled subset (P/R/F1)
 
 ```bash
-MEDEXTRACT_LLM_PROVIDER=stub \
-  python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl
+python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl                         # ICD-10 rag (default)
+python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode deterministic
+python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --model openai/gpt-oss-120b
 ```
 
 `labeled_mini.jsonl` — **30 author-constructed** short notes with gold labels for
@@ -35,44 +38,40 @@ urgency, and selected ICD-10 codes.
 > in-vocabulary cases — a floor for behavior, **not** a claim of real-world
 > clinical accuracy. Run the same file against a real LLM to score that model.
 
-### Recorded results on `labeled_mini.jsonl`
+### Recorded results on `labeled_mini.jsonl` (2026-12-02, Groq `openai/gpt-oss-20b`, prompt `final`)
 
-A real-LLM run of the 30 notes (Groq `openai/gpt-oss-20b`). The run paces itself
-under Groq's free-tier tokens-per-minute cap via the client's retry/backoff.
+| metric | `--icd10-mode rag` (`eval_20261202T053104Z`) | `--icd10-mode deterministic` (`eval_20261202T053619Z`) |
+|---|---|---|
+| precision / recall / F1 | 0.817 / 0.716 / 0.763 | 0.819 / 0.728 / 0.771 |
+| unsupported / incoherent extraction rate | 0.070 / 0.000 | 0.069 / 0.000 |
+| schema first-pass validity / repair rate | 1.000 / 0.000 | 1.000 / 0.000 |
+| ICD-10 top-1 / abstention / wrong-code | 0.778 / 0.222 / 0.000 | 0.000 / 0.111 / 0.889 |
+| ICD-10 invalid-code rate (emitted codes re-checked on NLM) | 0.000 (22 codes) | 0.000 (24 codes) |
+| urgency accuracy | 0.714 | 0.714 |
+| latency p50 / p95 (ms) | 17,139 / 29,268 | 9,276 / 17,388 |
+| failed notes | 0 | 0 |
 
-> Historical note: these figures were recorded when the project still shipped a
-> deterministic offline provider and a local ICD-10 code set — both since removed
-> (extraction is real-LLM-only; ICD-10 is online NLM). The ICD-10 figures below
-> came from the old local backend; re-running now queries NLM live, so ICD-10
-> top-1 / abstention will differ and depend on connectivity. Extraction metrics
-> (P/R/F1, grounding) are unaffected by the ICD-10 backend.
+ICD-10 metrics are over the 9 gold-labelled terms. `wrong-code` = a non-null code
+that is not the gold code; `invalid-code` = an emitted code that an independent
+NLM lookup cannot find (denominator: all emitted codes). The ICD-10 figures
+previously recorded here (0.889 top-1) came from a local code set that has been
+removed; against live NLM the deterministic agent takes the top lexical hit and is
+wrong on 8 of 9 terms (e.g. "hypertension" → K76.6 Portal hypertension).
+`eval_20261202T*` reports are written with the exact command; per-note outputs go
+to `eval/reports/runs/` (not tracked).
 
-| metric | Groq gpt-oss-20b |
-|---|---|
-| precision | 0.819 |
-| recall | 0.728 |
-| F1 | 0.771 |
-| unsupported-extraction rate | 0.069 |
-| incoherent-extraction rate | 0.000 |
-| schema first-pass validity | 0.967 |
-| repair rate | 0.033 |
-| ICD-10 top-1 (old local backend) | 0.889 |
-| ICD-10 abstention (old local backend) | 0.111 |
-| ICD-10 invalid-code rate | 0.000 |
-| urgency accuracy | 0.714 |
-| latency p50 / p95 (ms) | 4265 / 54333 |
-| failed notes | 0 |
-
-Reading: on a real model, extraction F1 is ~0.77 and the pipeline is genuinely
-exercised — grounding drops ~7% of facts as unsupported (coherence drops none
-here), one note needs a repair and recovers, and the ICD-10 agent codes at 0.889
-top-1 with 0.111 abstention and **0 invalid codes** (it abstains, never guesses).
-The high p95 latency is the rate-limit backoff, not per-call compute.
+Model comparison (same command + `--model openai/gpt-oss-120b`, report
+`eval_20261202T060559Z`, ICD-10 rag): P/R/F1 0.813 / 0.753 / 0.782, schema
+first-pass validity 1.000, unsupported rate 0.067, ICD-10 top-1 / abstention /
+wrong-code 0.778 / 0.222 / 0.000, urgency 0.714, latency p50 / p95 13,584 /
+24,680 ms, 0 failed notes. One of its two ICD-10 "abstentions" is a scoring
+artefact: the harness matches gold ICD-10 terms by exact string, and extraction
+named "acute myocardial infarction" (coded I21.9, the gold code) where the gold
+key is "myocardial infarction".
 
 > Caveat: `labeled_mini` is a 30-note, author-constructed, in-vocabulary set — a
-> defensible **floor** on behavior, **not** a real-world clinical-accuracy claim.
-> Numbers will vary run to run with a hosted model; regenerate with the command
-> above.
+> floor on behaviour, **not** a real-world clinical-accuracy claim. A hosted model
+> varies run to run (see §4).
 
 ## 3. Grounding robustness (the anti-hallucination metric)
 
@@ -95,11 +94,33 @@ This is the direct measure of the fact↔evidence coherence gate in
 `pipeline/validate.py`. A regression test (`tests/test_grounding_eval.py`) locks
 it at 1.0 / 1.0 on the curated set.
 
-## Prompt comparison
+## 4. Consistency (repeated runs)
 
 ```bash
-python -m eval.compare_prompts             # V1 -> V2 -> V3 -> Final, same dataset
+python -m eval.consistency_eval                     # 10 notes x 5 runs, ICD-10 rag
+python -m eval.consistency_eval --n 10 --k 5 --dataset eval/datasets/labeled_mini.jsonl \
+    --icd10-mode rag --sleep 2
 ```
 
-Requires a real LLM configured via env; each version runs on the same dataset so
-prompt-driven deltas are visible.
+Runs each of the first N notes through the full pipeline K times with identical
+settings (temperature 0) and measures how much the final validated output varies:
+
+- per-field agreement: mean pairwise Jaccard across the K runs for list fields
+  (symptoms, diagnosis, medical_history, medications as name|dose|frequency|duration,
+  procedures); pairwise exact match for chief_complaint, urgency, follow_up;
+- ICD-10 code agreement: share of notes whose set of non-null codes is identical
+  in all K runs (plus mean pairwise Jaccard);
+- urgency agreement: share of notes with the same urgency in all K runs;
+- fully identical rate: share of notes whose whole flat output is identical in all
+  K runs (also reported ignoring the ICD-10 confidence numbers).
+
+Writes `eval/reports/consistency_<timestamp>.{json,md}` (per-note outputs are in
+the JSON). `--sleep` paces calls; 429s are handled by the client's retry/backoff.
+The metric functions are unit-tested in `tests/test_consistency_metrics.py`.
+
+Recorded result (2026-12-02, `gpt-oss-20b`, rag, `consistency_20261202T055853Z`):
+9 of 10 notes scored (LM10 hit Groq's daily token cap). List-field mean pairwise
+Jaccard 0.991; urgency agreement 1.000; ICD-10 code-set agreement 0.778;
+fully identical output 0.333 (0.556 ignoring ICD-10 confidence numbers). Full
+table and reading in the README's Evaluation → Consistency.
+TODO: re-run the command above after the daily limit resets to score all 10 notes.

@@ -1,0 +1,31 @@
+{
+  "icd10_codes": [
+    {
+      "source_term": "type 2 diabetes mellitus with hyperglycemia",
+      "code": "E11.65",
+      "description": "Type 2 diabetes mellitus with hyperglycemia",
+      "code_system": "ICD-10-CM",
+      "confidence": 0.99,
+      "needs_review": false,
+      "resolution_path": [
+        "mode:rag",
+        "retrieve:type 2 diabetes mellitus with hyperglycemia:1",
+        "broaden:core_term",
+        "retrieve:type 2 diabetes mellitus:5",
+        "candidates:1=E11.65 Type 2 diabetes mellitus with hyperglycemia | 2=E11.621 Type 2 diabetes mellitus with foot ulcer | 3=E11.9 Type 2 diabetes mellitus without complications | 4=E11.622 Type 2 diabetes mellitus with other skin ulcer | 5=E11.36 Type 2 diabetes mellitus with diabetic cataract",
+        "llm_select:1=E11.65 conf=0.99 reason=Exact match to diagnosis",
+        "validate:E11.65:ok",
+        "accept"
+      ]
+    }
+  ],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 0,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 3,
+    "latency_ms": 15016
+  }
+}

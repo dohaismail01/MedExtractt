@@ -1,7 +1,7 @@
 """Wires the full pipeline (SPEC.md §7 / diagram §3).
 
     note -> validate/redact -> extract -> validate + repair -> validated data
-         -> icd10 agent + summary + risk -> MedExtractResponse
+         -> icd10 RAG (retrieve -> LLM select -> validate) + summary + risk -> MedExtractResponse
 
 Downstream stages read validated structured data only; they never see the raw
 note (except risk, which matches its lexicon against validated evidence spans).
@@ -41,7 +41,8 @@ def run(
 
     icd10_codes, tool_calls = [], 0
     if include_icd10:
-        icd10_codes, tool_calls = Icd10Agent(cfg=cfg).code_result(result)
+        # RAG mode reuses the extraction client for the candidate-selection call.
+        icd10_codes, tool_calls = Icd10Agent(cfg=cfg, client=client).code_result(result)
 
     summary = build_summary(result) if include_summary else None
     risk_indicators, urgency = assess(result)

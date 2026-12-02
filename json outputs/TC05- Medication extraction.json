@@ -1,0 +1,34 @@
+{
+  "chief_complaint": null,
+  "symptoms": [],
+  "diagnosis": [],
+  "medical_history": [],
+  "medications": [
+    {
+      "name": "amoxicillin",
+      "dose": "500 mg",
+      "frequency": "twice daily",
+      "duration": "7 days",
+      "evidence": {
+        "text": "Patient is taking amoxicillin 500 mg twice daily for 7 days",
+        "start": 0,
+        "end": 59
+      }
+    }
+  ],
+  "procedures": [],
+  "follow_up": null,
+  "summary": "Medications: amoxicillin.",
+  "risk_indicators": [],
+  "urgency": "routine",
+  "icd10_codes": [],
+  "meta": {
+    "prompt_version": "final",
+    "model": "openai/gpt-oss-20b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 1,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 0,
+    "latency_ms": 19227
+  }
+}

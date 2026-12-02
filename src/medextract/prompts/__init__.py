@@ -10,7 +10,7 @@ _DIR = Path(__file__).resolve().parent
 
 @lru_cache
 def get_prompt(name: str, version: str | None = None) -> str:
-    """Load a prompt. ``get_prompt('extraction', 'v1')`` -> extraction_v1.md;
+    """Load a prompt. ``get_prompt('extraction', 'final')`` -> extraction_final.md;
     ``get_prompt('repair')`` -> repair.md."""
     fname = f"{name}_{version}.md" if version else f"{name}.md"
     path = _DIR / fname

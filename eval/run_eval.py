@@ -14,7 +14,9 @@ dataset provides ``gold`` labels.
 Usage:
     python -m eval.prepare_hf_dataset            # build the eval set first
     python -m eval.run_eval
-    python -m eval.run_eval --dataset eval/datasets/medical_dialogs_notes.jsonl --prompt-version v2 --limit 100
+    python -m eval.run_eval --dataset eval/datasets/medical_dialogs_notes.jsonl --limit 100
+    python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode deterministic
+    python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --model openai/gpt-oss-120b
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from medextract.brief import to_brief  # noqa: E402
 from medextract.config import get_settings  # noqa: E402
+from medextract.icd10.source import NlmOnlineSource  # noqa: E402
 from medextract.llm.base import LLMError  # noqa: E402
 from medextract.orchestrator import run  # noqa: E402
 from medextract.schemas import ExtractionFailed, Status  # noqa: E402
@@ -55,7 +58,8 @@ def _matches(g: str, preds: set) -> bool:
 
 
 def run_version(
-    dataset: Path, prompt_version: str, limit: int | None = None
+    dataset: Path, prompt_version: str, limit: int | None = None,
+    icd10_mode: str | None = None, model: str | None = None,
 ) -> tuple[Dict, List[dict]]:
     """Run the pipeline for one prompt version over the dataset.
 
@@ -63,7 +67,16 @@ def run_version(
     (note, flat JSON output, and run meta) so each prompt version's output can be
     saved and inspected, not just its aggregate metrics.
     """
-    cfg = get_settings().model_copy(update={"prompt_version": prompt_version})
+    update: Dict[str, object] = {"prompt_version": prompt_version}
+    if icd10_mode:
+        update["icd10_mode"] = icd10_mode
+    if model:
+        update["model"] = model
+    cfg = get_settings().model_copy(update=update)
+    # Independent validity check for every emitted code (separate from the
+    # validate_code step inside the pipeline, so the metric is not tautological).
+    checker = NlmOnlineSource()
+    valid_cache: Dict[str, bool] = {}
     rows = load(dataset)
     if limit:
         rows = rows[:limit]
@@ -93,9 +106,19 @@ def run_version(
         acc.repaired += 1 if resp.meta.repair_attempts > 0 else 0
         acc.tool_calls.append(resp.meta.icd10_tool_calls)
 
+        for c in resp.icd10_codes:
+            if c.code:
+                key = c.code.upper()
+                if key not in valid_cache:
+                    valid_cache[key] = checker.validate(c.code)
+                acc.icd_emitted += 1
+                acc.icd_invalid += 0 if valid_cache[key] else 1
+
         outputs.append({
+            "id": row.get("id"),
             "note": row["note"],
             "output": to_brief(resp),
+            "icd10": [c.model_dump() for c in resp.icd10_codes],
             "repair_attempts": resp.meta.repair_attempts,
             "unsupported_dropped": resp.meta.unsupported_dropped,
             "latency_ms": round(latency, 1),
@@ -127,30 +150,46 @@ def run_version(
                 acc.icd_abstain += 1
             elif c.code.upper() == code.upper():
                 acc.icd_tp += 1
+            else:
+                acc.icd_wrong += 1
 
         if "urgency" in gold:
             acc.urg_total += 1
             if resp.urgency == gold["urgency"]:
                 acc.urg_correct += 1
 
-    return acc.report(prompt_version, cfg.model), outputs
+    return acc.report(prompt_version, cfg.model, cfg.icd10_mode, str(dataset)), outputs
 
 
-def evaluate(dataset: Path, prompt_version: str, limit: int | None = None) -> Dict:
-    report, _ = run_version(dataset, prompt_version, limit)
+def evaluate(dataset: Path, prompt_version: str, limit: int | None = None,
+             icd10_mode: str | None = None, model: str | None = None) -> Dict:
+    report, _ = run_version(dataset, prompt_version, limit, icd10_mode, model)
     return report
 
 
-def write_reports(report: Dict) -> Path:
+def write_reports(report: Dict, command: str = "", outputs: List[dict] | None = None) -> Path:
     REPORTS.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if outputs is not None:
+        # per-note outputs (not tracked; see .gitignore) for error analysis
+        runs = REPORTS / "runs"
+        runs.mkdir(parents=True, exist_ok=True)
+        (runs / f"eval_{ts}.jsonl").write_text(
+            "\n".join(json.dumps(o, ensure_ascii=False) for o in outputs) + "\n",
+            encoding="utf-8")
+    report = {"generated": ts, "command": command, **report}
     (REPORTS / f"eval_{ts}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     md = ["# Eval report", "", f"- generated: {ts}",
+          f"- command: `{command}`" if command else "- command: (not recorded)",
+          f"- dataset: {report.get('dataset', '')}",
           f"- prompt_version: {report['prompt_version']}",
-          f"- model: {report['model']}", f"- notes: {report['notes']}", "",
+          f"- model: {report['model']}",
+          f"- icd10_mode: {report.get('icd10_mode', '')}",
+          f"- notes: {report['notes']}", "",
           "| metric | value |", "|---|---|"]
     for k, v in report.items():
-        if k in ("prompt_version", "model", "notes"):
+        if k in ("prompt_version", "model", "notes", "generated", "command",
+                 "dataset", "icd10_mode"):
             continue
         md.append(f"| {k} | {v} |")
     md_path = REPORTS / f"eval_{ts}.md"
@@ -163,10 +202,14 @@ def main() -> None:
     ap.add_argument("--dataset", default=str(DEFAULT_DATASET))
     ap.add_argument("--prompt-version", default=get_settings().prompt_version)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--icd10-mode", choices=["rag", "deterministic"], default=None,
+                    help="override MEDEXTRACT_ICD10_MODE for this run")
+    ap.add_argument("--model", default=None, help="override MEDEXTRACT_MODEL for this run")
     args = ap.parse_args()
-    report = evaluate(Path(args.dataset), args.prompt_version, args.limit)
+    report, outputs = run_version(Path(args.dataset), args.prompt_version, args.limit,
+                                  args.icd10_mode, args.model)
     print(json.dumps(report, indent=2))
-    md = write_reports(report)
+    md = write_reports(report, "python -m eval.run_eval " + " ".join(sys.argv[1:]), outputs)
     print(f"\nreports written to {md.parent}")
 
 

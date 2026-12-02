@@ -1,0 +1,28 @@
+{
+  "generated": "20261202T053619Z",
+  "command": "python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode deterministic",
+  "notes": 30,
+  "failed_notes": 0,
+  "prompt_version": "final",
+  "model": "openai/gpt-oss-20b",
+  "icd10_mode": "deterministic",
+  "dataset": "eval\\datasets\\labeled_mini.jsonl",
+  "extraction": {
+    "precision": 0.819,
+    "recall": 0.728,
+    "f1": 0.771
+  },
+  "unsupported_extraction_rate": 0.069,
+  "incoherent_extraction_rate": 0.0,
+  "schema_first_pass_validity": 1.0,
+  "repair_rate": 0.0,
+  "icd10_top1_accuracy": 0.0,
+  "icd10_abstention_rate": 0.111,
+  "icd10_wrong_code_rate": 0.889,
+  "icd10_invalid_code_rate": 0.0,
+  "icd10_codes_checked": 24,
+  "urgency_accuracy": 0.714,
+  "latency_ms_p50": 9276.1,
+  "latency_ms_p95": 17387.7,
+  "mean_icd10_tool_calls": 1.97
+}

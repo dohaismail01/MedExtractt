@@ -20,9 +20,10 @@ class Icd10Tools:
     def supports_pcs(self) -> bool:
         return self.source.supports_pcs
 
-    def search_codes(self, query: str, code_type: str = "CM", search_by: str = "description") -> List[Candidate]:
+    def search_codes(self, query: str, code_type: str = "CM", search_by: str = "description",
+                     limit: int = 5) -> List[Candidate]:
         self.calls += 1
-        return self.source.search(query, code_type=code_type)
+        return self.source.search(query, code_type=code_type, limit=limit)
 
     def lookup_code(self, code: str) -> Optional[Candidate]:
         self.calls += 1

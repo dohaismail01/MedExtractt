@@ -1,0 +1,35 @@
+{
+  "chief_complaint": "severe cough and fever",
+  "symptoms": [
+    "cough",
+    "fever"
+  ],
+  "diagnosis": [],
+  "medical_history": [
+    "asthma"
+  ],
+  "medications": [
+    {
+      "name": "salbutamol",
+      "dose": null,
+      "frequency": null,
+      "duration": null
+    }
+  ],
+  "procedures": [],
+  "follow_up": "Follow up in one week",
+  "summary": "Chief complaint: severe cough and fever. Reported symptoms: cough, fever. History: asthma. Medications: salbutamol.",
+  "risk_indicators": [
+    "severe"
+  ],
+  "urgency": "high",
+  "icd10_codes": [
+    {
+      "diagnosis": "asthma",
+      "code": "J45.909",
+      "description": "Unspecified asthma, uncomplicated",
+      "confidence": 0.95,
+      "needs_review": false
+    }
+  ]
+}
