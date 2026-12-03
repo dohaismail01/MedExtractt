@@ -44,9 +44,6 @@ class _Source:
         self.validated.append(code)
         return code.upper() in self.valid
 
-    def get_category(self, code):
-        return []
-
 
 def _rag_cfg(**kw):
     return get_settings().model_copy(update={"icd10_mode": "rag", **kw})

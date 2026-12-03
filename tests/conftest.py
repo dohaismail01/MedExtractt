@@ -77,9 +77,6 @@ class FakeIcd10Source:
     def validate(self, code):
         return bool(code) and code.upper() in self._codes
 
-    def get_category(self, code):
-        return []
-
 
 @pytest.fixture(autouse=True)
 def _offline_icd10(monkeypatch):

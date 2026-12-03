@@ -46,7 +46,6 @@ class Icd10Source(Protocol):
     def search(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]: ...
     def lookup(self, code: str) -> Optional[Candidate]: ...
     def validate(self, code: str) -> bool: ...
-    def get_category(self, code: str) -> List[Candidate]: ...
 
 
 class NlmOnlineSource:
@@ -112,15 +111,6 @@ class NlmOnlineSource:
 
     def validate(self, code: str) -> bool:
         return self.lookup(code) is not None
-
-    def get_category(self, code: str) -> List[Candidate]:
-        prefix = code.split(".")[0].upper()
-        data = self._get({"terms": prefix, "sf": "code", "df": "code,name", "maxList": 20})
-        if data is None:
-            return []
-        pairs = data[3] if len(data) > 3 and isinstance(data[3], list) else []
-        return [Candidate(code=r[0], description=r[1] if len(r) > 1 else "", score=0.5)
-                for r in pairs if r and r[0].upper().split(".")[0] == prefix]
 
 
 def get_source(name: str = "nlm") -> Icd10Source:

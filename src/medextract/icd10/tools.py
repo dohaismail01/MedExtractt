@@ -6,7 +6,7 @@ per-term and per-note bounds are enforced. No LLM calls happen here.
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List
 
 from .source import Candidate, Icd10Source
 
@@ -25,14 +25,6 @@ class Icd10Tools:
         self.calls += 1
         return self.source.search(query, code_type=code_type, limit=limit)
 
-    def lookup_code(self, code: str) -> Optional[Candidate]:
-        self.calls += 1
-        return self.source.lookup(code)
-
     def validate_code(self, code: str) -> bool:
         self.calls += 1
         return self.source.validate(code)
-
-    def get_category(self, code: str) -> List[Candidate]:
-        self.calls += 1
-        return self.source.get_category(code)

@@ -130,9 +130,6 @@ class _FakeSource:
     def validate(self, code):
         return code.upper() in self._valid
 
-    def get_category(self, code):
-        return []
-
 
 def test_strong_candidate_accepted():
     src = _FakeSource({"pneumonia": [Candidate("J18.9", "Pneumonia", 0.95)]}, {"J18.9"})
