@@ -81,7 +81,7 @@ class FakeIcd10Source:
 @pytest.fixture(autouse=True)
 def _offline_icd10(monkeypatch):
     """No test may hit the network for ICD-10. Any agent built via get_source()
-    (e.g. inside orchestrator.run) gets the deterministic FakeIcd10Source."""
+    (e.g. inside service.run) gets the deterministic FakeIcd10Source."""
     from medextract.icd10 import agent as agent_mod
     monkeypatch.setattr(agent_mod, "get_source", lambda name="nlm": FakeIcd10Source())
 
@@ -111,14 +111,14 @@ _DEFAULT_OUTPUT = "{}"  # a valid but empty extraction
 
 @pytest.fixture(autouse=True)
 def mock_llm(monkeypatch):
-    """No test makes a real LLM call. ``orchestrator.get_client`` is patched to
+    """No test makes a real LLM call. ``service.get_client`` is patched to
     return a ScriptedClient. Returns a setter ``mock_llm(*outputs)`` so a test can
     supply the exact model output(s) it needs; unset, the LLM returns an empty
     (but valid) extraction."""
-    from medextract import orchestrator
+    from medextract import service
 
     state = {"client": ScriptedClient([_DEFAULT_OUTPUT])}
-    monkeypatch.setattr(orchestrator, "get_client", lambda cfg=None: state["client"])
+    monkeypatch.setattr(service, "get_client", lambda cfg=None: state["client"])
 
     def set_output(*outputs):
         state["client"] = ScriptedClient(list(outputs) or [_DEFAULT_OUTPUT])
@@ -129,13 +129,13 @@ def mock_llm(monkeypatch):
 
 @pytest.fixture
 def scripted_run(mock_llm):
-    """Return ``run_with(note, outputs, **kwargs)`` that runs the real orchestrator
+    """Return ``run_with(note, outputs, **kwargs)`` that runs the real pipeline
     pipeline with a ScriptedClient (built from ``outputs``) standing in for the LLM."""
-    from medextract import orchestrator
+    from medextract import service
 
     def run_with(note, outputs, **kwargs):
         client = mock_llm(*outputs)
-        resp = orchestrator.run(note, **kwargs)
+        resp = service.run(note, **kwargs)
         return resp, client
 
     return run_with

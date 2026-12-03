@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .brief import to_brief
-from .orchestrator import run
+from .service import run
 from .safety import NoteValidationError
 from .schemas import ExtractionFailed
 

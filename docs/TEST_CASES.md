@@ -20,12 +20,12 @@ Twelve cases, each with input, expected result, actual output and verdict.
 
 | TC | What it tests | Result | How verified |
 |---|---|---|---|
-| TC01 | Basic extraction | PASS | live run; `test_orchestrator_api.py`, `test_status.py` |
+| TC01 | Basic extraction | PASS | live run; `test_service_api.py`, `test_status.py` |
 | TC02 | Unsupported fact rejection | PASS | live run (not triggered); forced in `test_grounding_coherence.py`, `test_adversarial.py`, `eval/grounding_eval.py` |
 | TC03 | Denied and family-history diagnosis | PASS | live run; `test_status.py`, `test_risk_summary.py` |
 | TC04 | Negation | PASS | live run; `test_status.py`, `test_adversarial.py` |
-| TC05 | Medication fields | PASS | live run; `test_adversarial.py`, `test_orchestrator_api.py` |
-| TC06 | Missing information | PASS | live run; `test_orchestrator_api.py` |
+| TC05 | Medication fields | PASS | live run; `test_adversarial.py`, `test_service_api.py` |
+| TC06 | Missing information | PASS | live run; `test_service_api.py` |
 | TC07 | Schema repair | PASS | not triggered in TC07; triggered live in TC09; forced in `test_repair.py` |
 | TC08 | Risk / urgency | PASS | live run; `test_risk_summary.py` |
 | TC09 | ICD-10 abstention | PASS | live run; `test_icd10.py`, `test_icd10_rag.py::test_null_pick_abstains` |

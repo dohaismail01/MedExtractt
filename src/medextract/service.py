@@ -1,4 +1,4 @@
-"""Wires the full pipeline.
+"""Runs the full pipeline for one note: `run(note)` is what the API, CLI and eval scripts call.
 
     note -> validate/redact -> extract -> validate + repair -> validated data
          -> icd10 RAG (retrieve -> LLM select -> validate) + summary + risk -> MedExtractResponse

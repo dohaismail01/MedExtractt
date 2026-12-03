@@ -20,7 +20,7 @@ from .. import __version__
 from ..brief import to_brief
 from ..config import settings
 from ..llm.base import LLMError, LLMTimeout
-from ..orchestrator import run
+from ..service import run
 from ..safety import DISCLAIMER, LogSafeNote, NoteValidationError, redact_phi
 from ..schemas import MedExtractResponse, ExtractionFailed
 

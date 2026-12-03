@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from medextract.api.app import create_app
 from medextract.config import get_settings
-from medextract.orchestrator import run
+from medextract.service import run
 from medextract.safety import NoteValidationError
 from medextract.schemas import Status
 
@@ -39,7 +39,7 @@ COUGH_PNEUMONIA = {
 }
 
 
-def test_orchestrator_end_to_end(scripted_run):
+def test_service_end_to_end(scripted_run):
     resp, _ = scripted_run(NOTE, [NOTE_OUTPUT])
     assert any(s.text == "chest pain" and s.status == Status.PRESENT for s in resp.symptoms)
     assert any(h.text == "hypertension" for h in resp.medical_history)
@@ -52,14 +52,14 @@ def test_orchestrator_end_to_end(scripted_run):
     assert resp.meta.icd10_tool_calls >= 1
 
 
-def test_orchestrator_offsets_are_valid(scripted_run):
+def test_service_offsets_are_valid(scripted_run):
     resp, _ = scripted_run(NOTE, [NOTE_OUTPUT])
     for s in resp.symptoms:
         if s.evidence.start is not None:
             assert NOTE[s.evidence.start:s.evidence.end].lower() == s.evidence.text.lower()
 
 
-def test_orchestrator_validation_error():
+def test_service_validation_error():
     with pytest.raises(NoteValidationError):
         run("   ")  # empty note fails before any LLM call
 

@@ -111,7 +111,7 @@ cannot add clinical facts.
 | Component | Location | What it does |
 |---|---|---|
 | API | `api/` | FastAPI: `POST /extract` (flat JSON), `POST /extract/rich` (statuses, evidence offsets, ICD-10 audit trail), `POST /redact`, `GET /health`. |
-| Orchestrator | `orchestrator.py` | Runs the stages in order and builds the response with run metadata (model, prompt version, repair attempts, dropped facts, latency). |
+| Pipeline runner | `service.py` | Runs the stages in order and builds the response with run metadata (model, prompt version, repair attempts, dropped facts, latency). |
 | Extraction | `pipeline/extract.py`, `llm/` | One chat call with the extraction prompt, temperature 0, JSON mode. Falls back to plain mode if the provider rejects JSON mode. Retries HTTP 429/5xx with backoff. |
 | Validation and grounding | `pipeline/validate.py`, `schemas.py` | Checks the JSON against Pydantic models, then checks every fact against the note ([5.3](#53-output-control)). |
 | Repair | `pipeline/repair.py` | On a schema error, sends the errors and the model's own output back for correction. At most 2 attempts. |

@@ -150,7 +150,7 @@ MEDExtract/
 │   ├── icd10/              # ICD-10 RAG and NLM source
 │   ├── llm/                # OpenAI-compatible client
 │   ├── prompts/            # extraction v1–v3 + final, repair, icd10_select, CHANGELOG
-│   └── orchestrator.py     # runs the stages in order
+│   └── service.py          # run(note): runs the stages in order
 ├── eval/                   # evaluation scripts, datasets/, reports/
 ├── examples/test_cases/    # saved outputs for TC01–TC11
 ├── tests/                  # pytest suite (offline)

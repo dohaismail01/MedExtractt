@@ -141,7 +141,7 @@ def run(dataset: Path, n: int, k: int, icd10_mode: Optional[str], sleep: float,
     from medextract.brief import to_brief
     from medextract.config import get_settings
     from medextract.llm.base import LLMError
-    from medextract.orchestrator import run as run_pipeline
+    from medextract.service import run as run_pipeline
     from medextract.schemas import ExtractionFailed
 
     update: Dict[str, Any] = {}

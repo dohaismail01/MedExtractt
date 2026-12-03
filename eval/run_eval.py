@@ -35,7 +35,7 @@ from medextract.brief import to_brief  # noqa: E402
 from medextract.config import get_settings  # noqa: E402
 from medextract.icd10.source import NlmOnlineSource  # noqa: E402
 from medextract.llm.base import LLMError  # noqa: E402
-from medextract.orchestrator import run  # noqa: E402
+from medextract.service import run  # noqa: E402
 from medextract.schemas import ExtractionFailed, Status  # noqa: E402
 from eval.metrics import Accumulator  # noqa: E402
 
