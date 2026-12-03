@@ -59,13 +59,14 @@ def _matches(g: str, preds: set) -> bool:
 
 def run_version(
     dataset: Path, prompt_version: str, limit: int | None = None,
-    icd10_mode: str | None = None, model: str | None = None,
+    icd10_mode: str | None = None, model: str | None = None, pause_s: float = 0.0,
 ) -> tuple[Dict, List[dict]]:
     """Run the pipeline for one prompt version over the dataset.
 
     Returns ``(report, outputs)`` where ``outputs`` is the per-note record
     (note, flat JSON output, and run meta) so each prompt version's output can be
-    saved and inspected, not just its aggregate metrics.
+    saved and inspected, not just its aggregate metrics. ``pause_s`` sleeps
+    between notes to stay under a provider's tokens-per-minute limit.
     """
     update: Dict[str, object] = {"prompt_version": prompt_version}
     if icd10_mode:
@@ -83,7 +84,9 @@ def run_version(
     acc = Accumulator()
     outputs: List[dict] = []
 
-    for row in rows:
+    for i, row in enumerate(rows):
+        if pause_s and i:
+            time.sleep(pause_s)
         gold = row.get("gold", {})
         t0 = time.perf_counter()
         # A note that still fails after the client's retries (persistent rate
@@ -205,9 +208,11 @@ def main() -> None:
     ap.add_argument("--icd10-mode", choices=["rag", "deterministic"], default=None,
                     help="override MEDEXTRACT_ICD10_MODE for this run")
     ap.add_argument("--model", default=None, help="override MEDEXTRACT_MODEL for this run")
+    ap.add_argument("--sleep", type=float, default=0.0,
+                    help="seconds between notes (pacing for a tokens-per-minute limit)")
     args = ap.parse_args()
     report, outputs = run_version(Path(args.dataset), args.prompt_version, args.limit,
-                                  args.icd10_mode, args.model)
+                                  args.icd10_mode, args.model, pause_s=args.sleep)
     print(json.dumps(report, indent=2))
     md = write_reports(report, "python -m eval.run_eval " + " ".join(sys.argv[1:]), outputs)
     print(f"\nreports written to {md.parent}")

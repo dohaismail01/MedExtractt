@@ -18,7 +18,7 @@ internet. Results of running each case are in [TEST_RESULTS.md](TEST_RESULTS.md)
 | **TC08** | Risk / urgency | `Patient presents with severe abdominal pain and acute vomiting.` | Configured risk indicators are detected and the deterministic urgency logic produces the appropriate urgency level. |
 | **TC09** | ICD-10 abstention | `Patient reports an unusual symptom with no clear documented diagnosis.` | The ICD-10 stage does **not** invent a diagnosis/code; it abstains / marks the result for review when it cannot confidently resolve a code. |
 | **TC10** | Full end-to-end | `Patient presents with severe cough and fever for 3 days. History of asthma. Currently taking salbutamol. Follow-up in one week.` | Complete response contains structured extraction, grounded evidence, summary, risk/urgency, ICD-10 candidates where applicable, and metadata. |
-| **TC11** | ICD-10 RAG selection | `Patient reports increased thirst and frequent urination. Diagnosis: type 2 diabetes mellitus with hyperglycemia. Started metformin 500 mg twice daily.` | The ICD-10 stage retrieves several E11.x candidates from NLM and the LLM picks the specific **E11.65** (with hyperglycemia) rather than the generic **E11.9** (without complications). `resolution_path` shows the candidate list, the LLM choice and its reason, and the `validate:E11.65:ok` step. |
+| **TC11** | ICD-10 RAG selection | `Patient reports increased thirst and frequent urination. Diagnosis: type 2 diabetes mellitus with hyperglycemia. Started metformin 500 mg twice daily.` | The ICD-10 stage retrieves several E11.x candidates from NLM and the LLM picks the specific **E11.65** (with hyperglycemia) rather than the generic **E11.9** (without complications). If extraction splits the diagnosis into "type 2 diabetes mellitus" + "hyperglycemia", both terms resolve to the combination code E11.65 (not E11.9 + R73.9) and the second is marked `shared_code_with:…`. `resolution_path` shows the candidate list, the LLM choice and its reason, and the `validate:E11.65:ok` step. |
 | **TC12** | RAG rejects a code outside the candidates | Mocked LLM returns `{"index": 2, "code": "E11.649", ...}` where E11.649 was never retrieved. | The pick is rejected (`reject:code_not_in_candidates`), nothing is validated or emitted, and the result is `code: null`, `needs_review: true`. Same for an out-of-range index, a null pick, or confidence below 0.6. |
 
 ## Where each is covered automatically
@@ -34,7 +34,7 @@ internet. Results of running each case are in [TEST_RESULTS.md](TEST_RESULTS.md)
 | TC08 | `test_risk_summary.py` |
 | TC09 | `test_icd10.py` (abstention / never-invents cases), `test_icd10_rag.py` (null pick) |
 | TC10 | `test_e2e.py` |
-| TC11 | `test_icd10_rag.py::test_valid_pick_selects_specific_candidate`, `::test_sparse_exact_hit_is_merged_with_core_term_candidates` |
+| TC11 | `test_icd10_rag.py::test_valid_pick_selects_specific_candidate`, `::test_sparse_exact_hit_is_merged_with_core_term_candidates`, `::test_prompt_lists_other_documented_conditions`, `::test_shared_combination_code_is_recorded` |
 | TC12 | `test_icd10_rag.py::test_hallucinated_code_not_in_candidates_is_rejected` (+ out-of-range, null, low-confidence tests) |
 
 ## Notes

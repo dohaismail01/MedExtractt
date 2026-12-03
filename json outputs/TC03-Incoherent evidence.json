@@ -44,9 +44,7 @@
     "chief_complaint": null,
     "symptoms": [],
     "diagnosis": [],
-    "medical_history": [
-      "diabetes"
-    ],
+    "medical_history": [],
     "medications": [],
     "procedures": [],
     "follow_up": null,

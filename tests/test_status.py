@@ -110,6 +110,9 @@ def test_family_history_diabetes_not_a_patient_diagnosis(scripted_run):
     assert to_brief(resp)["diagnosis"] == []
     assert any(h.text == "diabetes" and h.status == Status.FAMILY_HISTORY
                for h in resp.medical_history)
+    # the flat schema has no status field, so a relative's condition must not
+    # appear in the patient's medical_history list either
+    assert to_brief(resp)["medical_history"] == []
 
 
 def test_combined_denied_and_family_history_no_positive_diagnosis(scripted_run):

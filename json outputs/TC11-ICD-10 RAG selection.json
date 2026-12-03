@@ -1,11 +1,53 @@
 {
-  "chief_complaint": "increased thirst and frequent urination",
+  "note": "Patient reports increased thirst and frequent urination. Diagnosis: type 2 diabetes mellitus with hyperglycemia. Started metformin 500 mg twice daily.",
+  "chief_complaint": {
+    "text": "increased thirst and frequent urination",
+    "status": "present",
+    "evidence": {
+      "text": "increased thirst and frequent urination",
+      "start": 16,
+      "end": 55
+    }
+  },
   "symptoms": [
-    "increased thirst",
-    "frequent urination"
+    {
+      "text": "increased thirst",
+      "status": "present",
+      "evidence": {
+        "text": "increased thirst",
+        "start": 16,
+        "end": 32
+      }
+    },
+    {
+      "text": "frequent urination",
+      "status": "present",
+      "evidence": {
+        "text": "frequent urination",
+        "start": 37,
+        "end": 55
+      }
+    }
   ],
   "diagnosis": [
-    "type 2 diabetes mellitus with hyperglycemia"
+    {
+      "text": "type 2 diabetes mellitus",
+      "status": "present",
+      "evidence": {
+        "text": "type 2 diabetes mellitus",
+        "start": 68,
+        "end": 92
+      }
+    },
+    {
+      "text": "hyperglycemia",
+      "status": "present",
+      "evidence": {
+        "text": "hyperglycemia",
+        "start": 98,
+        "end": 111
+      }
+    }
   ],
   "medical_history": [],
   "medications": [
@@ -13,21 +55,103 @@
       "name": "metformin",
       "dose": "500 mg",
       "frequency": "twice daily",
-      "duration": null
+      "duration": null,
+      "evidence": {
+        "text": "metformin 500 mg twice daily",
+        "start": 121,
+        "end": 149
+      }
     }
   ],
   "procedures": [],
   "follow_up": null,
-  "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus with hyperglycemia. Medications: metformin.",
+  "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus, hyperglycemia. Medications: metformin.",
   "risk_indicators": [],
-  "urgency": "low",
+  "urgency": "routine",
   "icd10_codes": [
     {
-      "diagnosis": "type 2 diabetes mellitus with hyperglycemia",
+      "source_term": "type 2 diabetes mellitus",
       "code": "E11.65",
       "description": "Type 2 diabetes mellitus with hyperglycemia",
-      "confidence": 0.99,
-      "needs_review": false
+      "code_system": "ICD-10-CM",
+      "confidence": 1.0,
+      "needs_review": false,
+      "resolution_path": [
+        "mode:rag",
+        "retrieve:type 2 diabetes mellitus:5",
+        "candidates:1=E11.621 Type 2 diabetes mellitus with foot ulcer | 2=E11.65 Type 2 diabetes mellitus with hyperglycemia | 3=E11.9 Type 2 diabetes mellitus without complications | 4=E11.622 Type 2 diabetes mellitus with other skin ulcer | 5=E11.36 Type 2 diabetes mellitus with diabetic cataract",
+        "llm_select:2=E11.65 conf=1.00 reason=The note documents type 2 diabetes mellitus and hyperglycemia, which corresponds to the combination code E11.65.",
+        "validate:E11.65:ok",
+        "accept"
+      ]
+    },
+    {
+      "source_term": "hyperglycemia",
+      "code": "R73.9",
+      "description": "Hyperglycemia, unspecified",
+      "code_system": "ICD-10-CM",
+      "confidence": 0.667,
+      "needs_review": true,
+      "resolution_path": [
+        "mode:rag",
+        "retrieve:hyperglycemia:5",
+        "candidates:1=R73.9 Hyperglycemia, unspecified | 2=E10.65 Type 1 diabetes mellitus with hyperglycemia | 3=E11.65 Type 2 diabetes mellitus with hyperglycemia | 4=E13.65 Other specified diabetes mellitus with hyperglycemia | 5=E09.65 Drug or chemical induced diabetes mellitus with hyperglycemia",
+        "llm_error:LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8...",
+        "fallback:deterministic",
+        "search:hyperglycemia",
+        "validate:R73.9:ok",
+        "accept:needs_review"
+      ]
     }
-  ]
+  ],
+  "meta": {
+    "prompt_version": "final",
+    "model": "qwen/qwen3.8-27b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 0,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 5,
+    "latency_ms": 65564
+  },
+  "flat": {
+    "chief_complaint": "increased thirst and frequent urination",
+    "symptoms": [
+      "increased thirst",
+      "frequent urination"
+    ],
+    "diagnosis": [
+      "type 2 diabetes mellitus",
+      "hyperglycemia"
+    ],
+    "medical_history": [],
+    "medications": [
+      {
+        "name": "metformin",
+        "dose": "500 mg",
+        "frequency": "twice daily",
+        "duration": null
+      }
+    ],
+    "procedures": [],
+    "follow_up": null,
+    "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus, hyperglycemia. Medications: metformin.",
+    "risk_indicators": [],
+    "urgency": "low",
+    "icd10_codes": [
+      {
+        "diagnosis": "type 2 diabetes mellitus",
+        "code": "E11.65",
+        "description": "Type 2 diabetes mellitus with hyperglycemia",
+        "confidence": 1.0,
+        "needs_review": false
+      },
+      {
+        "diagnosis": "hyperglycemia",
+        "code": "R73.9",
+        "description": "Hyperglycemia, unspecified",
+        "confidence": 0.667,
+        "needs_review": true
+      }
+    ]
+  }
 }

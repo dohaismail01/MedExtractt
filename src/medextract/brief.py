@@ -56,7 +56,7 @@ def to_brief(resp: MedExtractResponse) -> Dict[str, Any]:
         "chief_complaint": resp.chief_complaint.text if resp.chief_complaint else None,
         "symptoms": _texts(resp.symptoms),
         "diagnosis": _texts(resp.diagnosis),
-        "medical_history": [f.text for f in resp.medical_history],
+        "medical_history": _texts(resp.medical_history),
         "medications": [
             {
                 "name": m.name,

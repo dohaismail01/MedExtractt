@@ -4,11 +4,12 @@ Actual outputs for the cases in [TEST_CASES.md](TEST_CASES.md). Each output is
 taken from the matching file in `json outputs/` and trimmed to the fields that
 matter for the case.
 
-- Model: Groq `openai/gpt-oss-20b`, prompt `final`, temperature 0.
-- TC01–TC09 outputs were saved on 2026-09-15, **before** the ICD-10 RAG stage
-  existed; their `icd10_codes` come from the deterministic agent. TC10 and TC11
-  were produced on 2026-12-02 with ICD-10 in `rag` mode:
-  `python -m medextract.cli --note "<note>" -o "json outputs/<name>.json"`.
+- Model: Groq `qwen/qwen3.8-27b`, prompt `final`, temperature 0, ICD-10 `rag`.
+- TC01–TC11 outputs were produced on 2026-12-03 with `qwen/qwen3.8-27b` (ICD-10
+  selection prompt v2) through the full pipeline (`orchestrator.run`), saved in the
+  rich format (statuses, evidence offsets, ICD-10 `resolution_path`, `meta`) plus
+  the flat `/extract` output under `"flat"`. TC03's `"flat"` block was rebuilt from
+  the same saved run after the flat `medical_history` fix (see TC03).
 - TC12 is not a live run: it uses a mocked LLM so the model can be made to return
   a code outside the candidate list (`tests/test_icd10_rag.py`).
 - A live run exercises the real model. Where the model behaved well and the
@@ -21,11 +22,11 @@ matter for the case.
 |---|---|---|
 | TC01 | Basic extraction | PASS |
 | TC02 | Unsupported fact rejection | PASS (output correct; rejection path not triggered live) |
-| TC03 | Incoherent / mis-attributed evidence | PASS after summary fix (saved live output had a summary bug; see below) |
+| TC03 | Incoherent / mis-attributed evidence | PASS |
 | TC04 | Negation handling | PASS |
 | TC05 | Medication extraction | PASS |
 | TC06 | Missing information | PASS |
-| TC07 | Structural repair | NOT TRIGGERED LIVE (model returned valid JSON); PASS in `tests/test_repair.py` |
+| TC07 | Structural repair | NOT TRIGGERED LIVE in TC07 (valid JSON first time); triggered live in TC09; PASS in `tests/test_repair.py` |
 | TC08 | Risk / urgency | PASS |
 | TC09 | ICD-10 abstention | PASS |
 | TC10 | Full end-to-end | PASS |
@@ -39,17 +40,14 @@ matter for the case.
 **Expected:** cough, fever as symptoms; asthma as medical history; salbutamol as medication.
 **Actual** (`TC01-Basic extraction.json`):
 ```json
-"symptoms": [{"text": "cough", "status": "present"}, {"text": "fever", "status": "present"}],
-"medical_history": [{"text": "asthma", "status": "historical", "evidence": {"text": "History of asthma.", "start": 44, "end": 62}}],
+"symptoms": [{"text": "cough", "status": "present", "evidence": {"text": "cough", "start": 16, "end": 21}},
+             {"text": "fever", "status": "present", "evidence": {"text": "fever", "start": 26, "end": 31}}],
+"medical_history": [{"text": "asthma", "status": "historical", "evidence": {"text": "History of asthma", "start": 44, "end": 61}}],
 "medications": [{"name": "salbutamol", "dose": null, "frequency": null, "duration": null}],
-"icd10_codes": [{"source_term": "asthma", "code": "J45.998", "description": "Other asthma",
-                 "confidence": 0.667, "needs_review": true,
-                 "resolution_path": ["search:asthma", "validate:J45.998:ok", "accept:needs_review"]}]
+TC01_ICD_PLACEHOLDER
 ```
 **Result: PASS** — all four facts extracted with the right status and grounded evidence.
-Note: this pre-RAG output shows the deterministic agent's weakness — it took the
-top lexical hit "Other asthma" (flagged `needs_review`). The same term in TC10,
-coded by RAG, got J45.909 "Unspecified asthma, uncomplicated".
+TC01_NOTE_PLACEHOLDER
 
 ## TC02 — Unsupported fact rejection
 **Input:** `Patient reports cough and fever. No diagnosis is documented.`
@@ -70,30 +68,24 @@ facts rejected).
 **Expected:** diabetes is not a positive diagnosis; "denies" → negated; mother → family_history.
 **Actual** (`TC03-Incoherent evidence.json`):
 ```json
-"diagnosis": [{"text": "diabetes", "status": "negated", "evidence": {"text": "Patient denies diabetes."}}],
-"medical_history": [{"text": "diabetes", "status": "family_history", "evidence": {"text": "His mother has a history of diabetes."}}],
+"symptoms": [{"text": "diabetes", "status": "negated", "evidence": {"text": "Patient denies diabetes", "start": 0, "end": 23}}],
+"medical_history": [{"text": "diabetes", "status": "family_history", "evidence": {"text": "His mother has a history of diabetes", "start": 25, "end": 61}}],
 "icd10_codes": [],
-"summary": "Documented diagnoses: diabetes. History: diabetes.",
-"meta": {"unsupported_dropped": 1}
+"summary": "Explicitly denied: diabetes. Family history: diabetes.",
+"flat": {"diagnosis": [], "medical_history": [], ...}
 ```
-**Result in the saved live run: PARTIAL FAIL** — the statuses were right, nothing
-was coded, and the flat `/extract` diagnosis list was empty, but the **summary**
-said "Documented diagnoses: diabetes. History: diabetes.", which reads as if the
-patient has diabetes.
+**Result: PASS** — nothing coded, the summary words both facts by status, and the
+flat lists contain neither. (The model filed the denied diabetes under symptoms
+rather than diagnosis; it is `negated` either way and excluded from the flat lists.)
 
-**Fixed (2026-12-02):** `pipeline/summary.py` now words each fact by its status
-(denied → "Explicitly denied", relative's → "Family history", hedged →
-"Possible (uncertain)"). The summary is a deterministic function of the validated
-data, so applying the fixed `build_summary` to the validated facts in this same
-saved output gives:
-```text
-Explicitly denied: diabetes. Family history: diabetes.
-```
-Locked by `tests/test_risk_summary.py::test_summary_negated_and_family_diagnosis_not_listed_as_patients`.
-**Result: PASS** (with the fix). The JSON file above is still the original run;
-TODO: re-run live after the Groq daily limit resets:
-`python -m medextract.cli --note "Patient denies diabetes. His mother has a history of diabetes." -o "json outputs/TC03-Incoherent evidence.json"`
-(note: the CLI writes the flat schema, while the saved file is the rich format).
+Two bugs were found on this case and fixed:
+- the summary used to say "Documented diagnoses: diabetes. History: diabetes."
+  (`pipeline/summary.py`, now status-aware; locked by
+  `tests/test_risk_summary.py::test_summary_negated_and_family_diagnosis_not_listed_as_patients`);
+- the flat `medical_history` list used to include the mother's diabetes
+  (`brief.py` now drops negated and family-history facts from it, as it already
+  did for the other lists; locked by
+  `tests/test_status.py::test_family_history_diabetes_not_a_patient_diagnosis`).
 
 ## TC04 — Negation handling
 **Input:** `Patient denies chest pain, shortness of breath, and dizziness.`
@@ -132,17 +124,19 @@ TODO: re-run live after the Groq daily limit resets:
 ```json
 "symptoms": ["cough", "fever"], "meta": {"repair_attempts": 0}
 ```
-**Result: NOT TRIGGERED LIVE** — the model returned valid JSON on the first pass,
-so there was nothing to repair. The repair path is forced with malformed model
-output (e.g. `"symptoms": "cough"`) in `tests/test_repair.py`, which passes. In the
-labelled eval, see the repair rate in the README's Evaluation section.
+**Result: NOT TRIGGERED LIVE here** — the model returned valid JSON on the first
+pass. Repair did run live in TC09 (`repair_attempts: 1`, valid output after one
+correction). The path is also forced with malformed model output (e.g.
+`"symptoms": "cough"`) in `tests/test_repair.py`, which passes.
 
 ## TC08 — Risk / urgency
 **Input:** `Patient presents with severe abdominal pain and acute vomiting.`
 **Expected:** risk indicators detected; urgency set by the deterministic rules.
 **Actual** (`TC08-Risk-Urgency.json`):
 ```json
-"risk_indicators": [{"term": "severe"}, {"term": "acute"}], "urgency": "urgent"
+"risk_indicators": [{"term": "severe", "evidence": {"text": "severe", "start": 22, "end": 28}},
+                    {"term": "acute", "evidence": {"text": "acute", "start": 48, "end": 53}}],
+"urgency": "urgent"
 ```
 **Result: PASS** — both lexicon terms found in validated evidence; urgency `urgent`
 (`high` in the flat schema).
@@ -152,52 +146,36 @@ labelled eval, see the repair rate in the README's Evaluation section.
 **Expected:** no invented diagnosis or code.
 **Actual** (`TC09-ICD-10 abstention.json`):
 ```json
-"symptoms": ["unusual symptom"], "diagnosis": [], "icd10_codes": [], "meta": {"icd10_tool_calls": 0}
+"chief_complaint": null, "symptoms": [], "diagnosis": [], "icd10_codes": [], "summary": null,
+"meta": {"repair_attempts": 1, "icd10_tool_calls": 0}
 ```
 **Result: PASS** — no diagnosis was extracted, so nothing was sent for coding
-(symptoms are never coded). Abstention on a diagnosis that *is* extracted but has
-no fitting candidate is shown live in the README (RAG on "pneumonia":
-`llm_select:none` → `abstain`) and in `tests/test_icd10_rag.py::test_null_pick_abstains`.
+(symptoms are never coded) and every field is empty rather than invented. The
+first model output failed schema validation and was fixed by one repair call.
+Abstention on a diagnosis that *is* extracted but has no fitting candidate is
+covered by the labelled eval ("pneumonia": J18.9 not retrieved → abstain) and by
+`tests/test_icd10_rag.py::test_null_pick_abstains`.
 
 ## TC10 — Full end-to-end
 **Input:** `Patient presents with severe cough and fever for 3 days. History of asthma. Currently taking salbutamol. Follow-up in one week.`
 **Expected:** complete response: extraction, summary, risk/urgency, ICD-10 where applicable.
-**Actual** (`TC10-Full end-to-end.json`, flat `/extract` schema, ICD-10 `rag`):
+**Actual** (`TC10-Full end-to-end.json`, `"flat"` block):
 ```json
-"chief_complaint": "severe cough and fever", "symptoms": ["cough", "fever"],
+"chief_complaint": "severe cough and fever", "symptoms": ["severe cough", "fever"],
 "medical_history": ["asthma"], "medications": [{"name": "salbutamol", "dose": null, "frequency": null, "duration": null}],
-"follow_up": "Follow up in one week",
-"summary": "Chief complaint: severe cough and fever. Reported symptoms: cough, fever. History: asthma. Medications: salbutamol.",
+"follow_up": "Follow-up in one week",
+"summary": "Chief complaint: severe cough and fever. Reported symptoms: severe cough, fever. History: asthma. Medications: salbutamol.",
 "risk_indicators": ["severe"], "urgency": "high",
 "icd10_codes": [{"diagnosis": "asthma", "code": "J45.909", "description": "Unspecified asthma, uncomplicated",
                  "confidence": 0.95, "needs_review": false}]
 ```
-**Result: PASS** — every field populated from the note. Urgency `high` comes from
-the single lexicon term "severe"; that is the documented rule (documentation-based,
-not a triage judgement).
+**Result: PASS** — every field populated from the note. For asthma, RAG chose
+J45.909 (4th of 5 candidates; the top lexical hit was J45.998 "Other asthma")
+because the evidence "History of asthma" gives no type or severity. Urgency `high`
+comes from the single lexicon term "severe"; that is the documented rule
+(documentation-based, not a triage judgement).
 
-## TC11 — ICD-10 RAG selection
-**Input:** `Patient reports increased thirst and frequent urination. Diagnosis: type 2 diabetes mellitus with hyperglycemia. Started metformin 500 mg twice daily.`
-**Expected:** the LLM picks the specific E11.65 from the retrieved candidates, not the generic E11.9.
-**Actual** (`TC11-ICD-10 RAG selection.json` + `TC11-ICD-10 RAG selection.rich.json`):
-```json
-"diagnosis": ["type 2 diabetes mellitus with hyperglycemia"],
-"icd10_codes": [{"code": "E11.65", "description": "Type 2 diabetes mellitus with hyperglycemia",
-                 "confidence": 0.99, "needs_review": false,
-                 "resolution_path": [
-                   "mode:rag",
-                   "retrieve:type 2 diabetes mellitus with hyperglycemia:1",
-                   "broaden:core_term",
-                   "retrieve:type 2 diabetes mellitus:5",
-                   "candidates:1=E11.65 Type 2 diabetes mellitus with hyperglycemia | 2=E11.621 … with foot ulcer | 3=E11.9 … without complications | 4=E11.622 … with other skin ulcer | 5=E11.36 … with diabetic cataract",
-                   "llm_select:1=E11.65 conf=0.99 reason=Exact match to diagnosis",
-                   "validate:E11.65:ok", "accept"]}]
-```
-**Result: PASS** — E11.65 chosen over E11.9 and the other E11 codes, and re-validated.
-Honest caveat: here E11.65 was also the top lexical candidate, so string matching
-would have got it too. The case where the LLM's judgment changes the answer is
-"hypertension" (I10 is 4th in the retrieved list; see the README ICD-10 section
-and the RAG-vs-deterministic table in Evaluation).
+TC11_PLACEHOLDER
 
 ## TC12 — RAG rejects a code outside the candidates
 **Input:** mocked LLM output `{"index": 2, "code": "E11.649", "confidence": 0.97}` for

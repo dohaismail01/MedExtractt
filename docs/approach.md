@@ -189,14 +189,14 @@ The ablation has not been run; it remains a possible extension.
 - Python
 - FastAPI
 - Pydantic
-- LLM: a hosted OpenAI-compatible chat API (e.g. Groq GPT-OSS). No local/offline model.
+- LLM: a hosted OpenAI-compatible chat API (Groq). No local/offline model.
 - ICD-10: retrieval from the NLM Clinical Table Search Service + LLM selection + validation (bounded tool calls).
 
-The model is Groq `openai/gpt-oss-20b`, chosen on extraction quality, structured-output reliability, latency, available resources and API limits — see Section 9.
+The model is Groq `qwen/qwen3.8-27b`, chosen on extraction quality, structured-output reliability, latency, available resources and API limits — see Section 9.
 
 ## 9. Model Selection
 
-**In use:** Groq `openai/gpt-oss-20b` through the OpenAI-compatible adapter, temperature 0, for extraction, repair and ICD-10 candidate selection. The model is one environment variable (`MEDEXTRACT_MODEL`); no pipeline code depends on it.
+**In use:** Groq `qwen/qwen3.8-27b` through the OpenAI-compatible adapter, temperature 0, for extraction, repair and ICD-10 candidate selection. The model is one environment variable (`MEDEXTRACT_MODEL`); no pipeline code depends on it.
 
 **Candidates.** On 2026-12-03 the Groq account's `/models` list offered three general chat models suitable for this task: `openai/gpt-oss-20b`, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`. (Llama 3.3 70B, considered earlier, is no longer served. The other listed models are speech, guard/safety classifiers, or a 4K-context Arabic model.) All three were run on the same 30-note labelled set with prompt `final` and ICD-10 `rag`:
 
@@ -218,16 +218,22 @@ Notes on the table:
 - Latency is not a fair speed comparison: runs were sequential or overlapping on the free tier and dominated by rate-limit pacing (8K tokens/minute). On a single isolated call, Qwen extracted a short note in about 2 s using 284 output tokens; gpt-oss models also spend hidden reasoning tokens.
 - With 30 notes, F1 differences of 0.02–0.03 are close to run-to-run noise (gpt-oss-20b's F1 moved by 0.008 between two same-day runs).
 
-**Reading.** Extraction quality, JSON reliability, ICD-10 and urgency results are effectively tied. Qwen is ahead on two things that matter here: the highest F1 (mainly recall), and **no facts dropped by grounding**, meaning its evidence spans were always copied verbatim from the note. gpt-oss-20b stays the default because the consistency evaluation, test-case outputs and other reports in this repo were produced with it; switching is a one-line change (`MEDEXTRACT_MODEL=qwen/qwen3.8-27b`) and would need those runs repeated.
+**Reading and choice.** JSON validity, ICD-10 and urgency results are tied across the three models. Qwen was chosen because it:
+- leads on F1 (0.790, mainly recall) — with the caveat above that 0.02–0.03 is close to noise on 30 notes;
+- had **no facts dropped by grounding** (0% vs about 7%), i.e. its evidence spans were always copied verbatim from the note;
+- spends no hidden reasoning tokens, which matters on the free tier's 8K tokens/minute limit;
+- was **fully consistent** in the consistency eval: 5 runs of each of 10 notes produced identical output (fully identical rate 1.000), where gpt-oss-20b varied in free-text wording and confidence numbers (0.500).
 
-| criterion | gpt-oss-20b (in use) | gpt-oss-120b | qwen3.8-27b |
+The gpt-oss models remain documented as the compared alternatives; switching back is one line (`MEDEXTRACT_MODEL`). The Qwen labelled eval (`eval_20261203T123325Z`) and consistency run (`consistency_20261203T125649Z`) were recorded with ICD-10 selection prompt v1, before the combination-code change (v2, see §5).
+
+| criterion | gpt-oss-20b | gpt-oss-120b | qwen3.8-27b (in use) |
 |---|---|---|---|
 | JSON / schema reliability | 1.000 first-pass (measured); JSON mode sometimes rejected on long inputs, handled by plain-mode fallback | 1.000 (measured) | 1.000 (measured) |
 | extraction quality | F1 0.763 | F1 0.782 | F1 0.790 |
 | evidence copied verbatim | 7% of facts dropped | 6.7% dropped | 0% dropped |
 | reasoning tokens | yes (hidden reasoning counts toward limits) | yes | none observed |
-| rate limits (Groq) | 30 RPM, 1K RPD, 8K TPM, 200K TPD ¹ — daily cap hit during evaluation | same listed limits ¹ | 1K RPD, 8K TPM (response headers, 2026-12-03); daily token cap not shown |
-| temperature-0 behaviour | not fully deterministic; clinical fields stable (consistency eval) | not measured | not measured |
+| rate limits (Groq) | 30 RPM, 1K RPD, 8K TPM, 200K TPD ¹ — daily cap hit during evaluation | same listed limits ¹ | 1K RPD, 8K TPM (response headers, 2026-12-03); daily token cap not shown; per-minute limit hit when two runs overlapped |
+| temperature-0 behaviour (10 notes × 5 runs) | not fully deterministic: list-field Jaccard 0.992, ICD-10 code sets 1.000, fully identical 0.500 (`consistency_20261203T123950Z`) | not measured | fully identical 1.000 on every field (`consistency_20261203T125649Z`) |
 
 ¹ console.groq.com/docs/rate-limits, checked 2026-12-02; the page is ambiguous about free vs developer tier.
 
@@ -244,7 +250,7 @@ A small local model (e.g. Qwen2.5-1.5B) was considered and not run: no API limit
 - Prompting and evidence grounding reduce hallucination but do not eliminate it.
 - Negation, uncertainty, and ambiguous terminology can still cause extraction errors.
 - ICD-10 terms may have multiple plausible codes. RAG selection quality is capped by retrieval: if the right code is not in the top-k, the LLM cannot pick it (it abstains or picks a close code). If NLM is unreachable, coding abstains.
-- Both extraction and ICD-10 selection depend on a hosted LLM: rate limits, latency spikes, and some run-to-run variance even at temperature 0 (measured in the consistency eval).
+- Both extraction and ICD-10 selection depend on a hosted LLM: rate limits and latency spikes. Run-to-run variance at temperature 0 is model-dependent: none was seen with Qwen over 10 notes × 5 runs, while gpt-oss-20b varied in wording (consistency eval).
 - Free-tier API limits affect throughput.
 - The system is not intended for real clinical deployment without additional safety, privacy, security, and validation requirements.
 

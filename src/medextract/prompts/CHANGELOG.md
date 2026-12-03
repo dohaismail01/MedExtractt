@@ -2,13 +2,40 @@
 
 | File | Used by | Purpose |
 |---|---|---|
-| `extraction_final.md` | `pipeline/extract.py` | Clinical note → LLM-facing JSON (`{text, status, evidence}` facts) |
+| `extraction_final.md` | `pipeline/extract.py` (default) | Clinical note → LLM-facing JSON (`{text, status, evidence}` facts) |
+| `extraction_v1.md`, `_v2.md`, `_v3.md` | `pipeline/extract.py` when `MEDEXTRACT_PROMPT_VERSION=v1`/`v2`/`v3` | Earlier drafts, kept for the prompt comparison |
 | `repair.md` | `pipeline/repair.py` | Bounded re-prompt when the output fails schema validation |
 | `icd10_select.md` | `icd10/agent.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
 
-Only the final extraction prompt is kept. Earlier drafts (V1–V3) were removed from
-the repository; the notes below record what they taught and why the final prompt
-is structured the way it is.
+The final extraction prompt is the one in use. V1–V3 are kept so the iteration
+can be re-run and compared:
+`python -m eval.compare_prompts --dataset eval/datasets/labeled_mini.jsonl --n 10 --model qwen/qwen3.8-27b`
+(results: PROMPT_REPORT_LINK).
+
+## Extraction prompt versions
+
+### V1 — baseline (`extraction_v1.md`)
+Minimal instructions: extract-only, evidence required, status enum, missing-value
+rules, output shape.
+Failed on: status listed but not defined, so negation and history were
+mislabelled; dose and frequency merged into one field; no example, so the output
+shape drifted and prose appeared around the JSON.
+
+### V2 — assertion status defined (`extraction_v2.md`)
+Adds a physician-facing role, defines each status with trigger cues, and tightens
+the "when in doubt, leave it out" and verbatim-evidence rules.
+Still failed on: denied findings sometimes dropped instead of emitted as
+`negated`; medications under-split, invented frequencies; inconsistent
+symptom-vs-diagnosis placement; no worked example.
+
+### V3 — stronger constraints + worked example (`extraction_v3.md`)
+Adds negation/uncertainty, medication, ambiguity and consistency rule blocks, and a
+one-shot worked example (a negated finding and a split medication). Targets the V2
+failures directly.
+
+### Final (`extraction_final.md`)
+Same substance as V3, reorganized into labelled sections (one per rule), with the
+worked example ending in a populated `follow_up`. Described below.
 
 ---
 

@@ -19,7 +19,7 @@ triage or final coding.
 | # | Requirement | Where |
 |---|---|---|
 | 1 | Clear idea and purpose | Intro above; [What It Does](#what-it-does) |
-| 2 | Generative AI model | Groq `openai/gpt-oss-20b` (extraction, repair, ICD-10 selection) — [Model Selection](#model-selection) |
+| 2 | Generative AI model | Groq `qwen/qwen3.8-27b` (extraction, repair, ICD-10 selection); gpt-oss-20b and gpt-oss-120b compared — [Model Selection](#model-selection) |
 | 3 | Complete system: input → output | React UI, FastAPI (`/extract`, `/extract/rich`), CLI — [Quick Start](#quick-start) |
 | 4 | Prompt engineering / RAG | [Prompt Engineering](#prompt-engineering) and [ICD-10 RAG](#icd-10-rag) |
 | 5 | Test cases; quality, relevance, consistency | [Test Cases](#test-cases) (TC01–TC12), [Evaluation](#evaluation), `tests/` (148 tests) |
@@ -30,7 +30,7 @@ triage or final coding.
 
 ## What It Does
 
-**Input:** one clinical note. **Output** (real run, TC10):
+**Input:** one clinical note. **Output** (real run, TC10, `qwen/qwen3.8-27b`):
 
 ```text
 Patient presents with severe cough and fever for 3 days. History of asthma.
@@ -40,13 +40,13 @@ Currently taking salbutamol. Follow-up in one week.
 ```json
 {
   "chief_complaint": "severe cough and fever",
-  "symptoms": ["cough", "fever"],
+  "symptoms": ["severe cough", "fever"],
   "diagnosis": [],
   "medical_history": ["asthma"],
   "medications": [{"name": "salbutamol", "dose": null, "frequency": null, "duration": null}],
   "procedures": [],
-  "follow_up": "Follow up in one week",
-  "summary": "Chief complaint: severe cough and fever. Reported symptoms: cough, fever. History: asthma. Medications: salbutamol.",
+  "follow_up": "Follow-up in one week",
+  "summary": "Chief complaint: severe cough and fever. Reported symptoms: severe cough, fever. History: asthma. Medications: salbutamol.",
   "risk_indicators": ["severe"],
   "urgency": "high",
   "icd10_codes": [{"diagnosis": "asthma", "code": "J45.909",
@@ -139,9 +139,11 @@ Prompts live in `src/medextract/prompts/` (design notes in `CHANGELOG.md`).
 - **Repair prompt** (`repair.md`): feeds back the validation errors and asks for a
   correction without new facts.
 
-Earlier drafts of the extraction prompt mislabelled negation and history and merged
-medication fields; those fixes are what the numbered rules and the example address.
-Only the final version is kept.
+The extraction prompt went through four versions, all kept in
+`src/medextract/prompts/` and selectable with `MEDEXTRACT_PROMPT_VERSION`
+(`v1`|`v2`|`v3`|`final`):
+
+PROMPT_TABLE_PLACEHOLDER
 
 ---
 
@@ -173,12 +175,35 @@ complications), E11.622, E11.36 → LLM picks **E11.65**, confidence 0.99 → va
 
 ## Model Selection
 
-{{MODEL_SELECTION}}
+**In use:** Groq `qwen/qwen3.8-27b`, temperature 0, for extraction, repair and
+ICD-10 selection. The model is one environment variable (`MEDEXTRACT_MODEL`); no
+pipeline code depends on it.
+
+Three models on the Groq account were compared on the same 30 labelled notes
+(prompt `final`, ICD-10 `rag`) and, for consistency, 10 notes × 5 runs:
+
+| | gpt-oss-20b | gpt-oss-120b | **qwen3.8-27b** |
+|---|---|---|---|
+| F1 | 0.763 | 0.782 | **0.790** |
+| valid JSON on first try | 1.000 | 1.000 | 1.000 |
+| facts dropped as unsupported | 0.070 | 0.067 | **0.000** |
+| ICD-10 top-1 (9 gold terms) | 0.778 | 0.778 | 0.778 |
+| fully identical across 5 runs | 0.500 | not measured | **1.000** |
+| report | `eval_20261202T053104Z`, `consistency_20261203T123950Z` | `eval_20261202T060559Z` | `eval_20261203T123325Z`, `consistency_20261203T125649Z` |
+
+- JSON validity, ICD-10 and urgency are tied; Qwen leads on F1 and is the only model
+  whose evidence spans were always verbatim (no facts dropped by grounding).
+- Qwen spends no hidden reasoning tokens (lighter on the 8K tokens/minute free-tier
+  limit) and gave byte-identical output across repeated runs.
+- With 30 notes, F1 differences of 0.02–0.03 are close to run-to-run noise.
+
+The Qwen runs above used ICD-10 selection prompt v1, recorded before the
+combination-code change (v2).
 
 **Why not fine-tuning:** there is no labelled training data (the 30 labelled notes
 are needed for testing); facts must come from the note and codes from the code
 service, not from model weights; and prompts, models and codes update without
-retraining. Full comparison: `docs/approach.md` §9.
+retraining. Full comparison: [`docs/approach.md` §9](docs/approach.md#9-model-selection).
 
 ---
 
@@ -211,7 +236,7 @@ String matching against live NLM codes "type 2 diabetes" as diabetes insipidus a
 
 | metric | value | command |
 |---|---|---|
-| facts dropped as unsupported | 7.0% | `run_eval` (above) |
+| facts dropped as unsupported (qwen3.8-27b) | 0.0% | `run_eval --icd10-mode rag --model qwen/qwen3.8-27b` (`eval_20261203T123325Z`; gpt-oss-20b: 7.0%) |
 | unsupported facts rejected (adversarial set) | 8/8 | `python -m eval.grounding_eval` |
 | supported facts kept (adversarial set) | 8/8 | `python -m eval.grounding_eval` |
 
@@ -219,7 +244,24 @@ Nothing reaches the output without evidence found in the note.
 
 ### Consistency — same input, same output?
 
-{{CONSISTENCY}}
+`python -m eval.consistency_eval --dataset eval/datasets/labeled_mini.jsonl --n 10 --k 5 --icd10-mode rag [--model <id>]`
+
+Each of the first 10 notes run 5 times with identical settings (temperature 0);
+0 failed runs in both reports.
+
+| measure | qwen3.8-27b (`consistency_20261203T125649Z`) | gpt-oss-20b (`consistency_20261203T123950Z`) |
+|---|---|---|
+| symptoms / diagnosis / history / medications (pairwise Jaccard) | 1.000 | 1.000 |
+| procedures (pairwise Jaccard) | 1.000 | 0.960 |
+| chief_complaint (pairwise exact match) | 1.000 | 0.960 |
+| follow_up (pairwise exact match) | 1.000 | 0.940 |
+| mean list-field Jaccard | 1.000 | 0.992 |
+| ICD-10 code-set agreement | 1.000 | 1.000 |
+| urgency agreement | 1.000 | 1.000 |
+| fully identical output | 1.000 | 0.500 (0.700 ignoring ICD-10 confidence) |
+
+Clinical content and codes were stable for both models. gpt-oss-20b varied in the
+wording of free-text fields and in confidence numbers; Qwen was byte-identical.
 
 ---
 
@@ -232,11 +274,11 @@ Nothing reaches the output without evidence found in the note.
 |---|---|---|
 | 01 | Basic extraction | PASS |
 | 02 | Unsupported fact rejection | PASS (forced in tests) |
-| 03 | Denied / family-history diagnosis | PASS after summary fix |
+| 03 | Denied / family-history diagnosis | PASS |
 | 04 | Negation | PASS |
 | 05 | Medication fields | PASS |
 | 06 | Missing information | PASS |
-| 07 | Schema repair | PASS in tests (model never failed live) |
+| 07 | Schema repair | PASS in tests; triggered live in TC09 |
 | 08 | Risk / urgency | PASS |
 | 09 | ICD-10 abstention | PASS |
 | 10 | Full end-to-end | PASS |
@@ -265,7 +307,7 @@ pytest                                      # 148 tests, offline
 UI (second terminal, API running): `cd frontend`, `npm install`, `npm run dev` →
 http://localhost:5173
 
-Main settings (`.env`): `MEDEXTRACT_MODEL` (default `openai/gpt-oss-20b`),
+Main settings (`.env`): `MEDEXTRACT_MODEL` (`qwen/qwen3.8-27b` in `.env.example`),
 `MEDEXTRACT_LLM_BASE_URL` (`https://api.groq.com/openai/v1`),
 `MEDEXTRACT_LLM_API_KEY`, `MEDEXTRACT_ICD10_MODE` (`rag`), `MEDEXTRACT_ICD10_TOP_K`
 (5), `MEDEXTRACT_ICD10_MIN_CONF` (0.6). Never commit `.env`.
@@ -277,8 +319,9 @@ Main settings (`.env`): `MEDEXTRACT_MODEL` (default `openai/gpt-oss-20b`),
 - **Grounding is word-based.** It can't prove medical truth, and it rejects true
   synonyms and abbreviations ("afib" vs "atrial fibrillation").
 - **Small test set.** 30 author-written notes — a floor, not a real-world accuracy claim.
-- **Hosted LLM.** Free-tier rate limits (a daily token cap was hit during
-  evaluation), latency spikes, and some run-to-run variation even at temperature 0.
+- **Hosted LLM.** Free-tier rate limits (8K tokens/minute; runs that overlap get
+  HTTP 429) and latency spikes. Run-to-run variation at temperature 0 depends on the
+  model: none with Qwen in the consistency eval, some wording changes with gpt-oss-20b.
 - **RAG depends on retrieval.** If NLM is down, coding abstains; if the right code
   isn't in the top 5 (e.g. "pneumonia" → J18.9), the LLM can't pick it. Procedures
   aren't coded.
@@ -293,7 +336,7 @@ Main settings (`.env`): `MEDEXTRACT_MODEL` (default `openai/gpt-oss-20b`),
 ```text
 src/medextract/   api/  pipeline/  icd10/  llm/  prompts/  schemas.py  orchestrator.py  cli.py
 frontend/         React UI
-eval/             run_eval.py  consistency_eval.py  grounding_eval.py  datasets/  reports/
+eval/             run_eval.py  consistency_eval.py  compare_prompts.py  grounding_eval.py  datasets/  reports/
 tests/            pytest suite (offline)
 docs/             approach.md  TEST_CASES.md  TEST_RESULTS.md
 json outputs/     saved test-case outputs (TC01–TC11)
