@@ -13,12 +13,12 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "model": "qwen/qwen3.8-27b",
     "repair_attempts": 1,
-    "unsupported_dropped": 1,
+    "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 15315
+    "latency_ms": 10830
   },
   "flat": {
     "chief_complaint": null,

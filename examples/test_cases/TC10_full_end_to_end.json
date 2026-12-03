@@ -80,7 +80,7 @@
         "mode:rag",
         "retrieve:asthma:5",
         "candidates:1=J45.998 Other asthma | 2=J82.83 Eosinophilic asthma | 3=J45.991 Cough variant asthma | 4=J45.909 Unspecified asthma, uncomplicated | 5=J45.901 Unspecified asthma with (acute) exacerbation",
-        "llm_select:4=J45.909 conf=0.95 reason=The evidence documents only a history of asthma with no type, acuity, or complications, so the unspecified uncomplicated asthma code is the best match.",
+        "llm_select:4=J45.909 conf=0.95 reason=The evidence 'History of asthma' provides no details on type, severity, or exacerbation, making 'Unspecified asthma, uncomplicated' the most appropriate code.",
         "validate:J45.909:ok",
         "accept"
       ]
@@ -88,12 +88,12 @@
   ],
   "meta": {
     "prompt_version": "final",
-    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "model": "qwen/qwen3.8-27b",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 2,
-    "latency_ms": 25448
+    "latency_ms": 15278
   },
   "flat": {
     "chief_complaint": "severe cough and fever",
