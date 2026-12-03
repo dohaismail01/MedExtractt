@@ -62,31 +62,29 @@
   "icd10_codes": [
     {
       "source_term": "asthma",
-      "code": "J45.998",
-      "description": "Other asthma",
+      "code": "J45.909",
+      "description": "Unspecified asthma, uncomplicated",
       "code_system": "ICD-10-CM",
-      "confidence": 0.667,
-      "needs_review": true,
+      "confidence": 0.95,
+      "needs_review": false,
       "resolution_path": [
         "mode:rag",
         "retrieve:asthma:5",
         "candidates:1=J45.998 Other asthma | 2=J82.83 Eosinophilic asthma | 3=J45.991 Cough variant asthma | 4=J45.909 Unspecified asthma, uncomplicated | 5=J45.901 Unspecified asthma with (acute) exacerbation",
-        "llm_error:LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8...",
-        "fallback:deterministic",
-        "search:asthma",
-        "validate:J45.998:ok",
-        "accept:needs_review"
+        "llm_select:4=J45.909 conf=0.95 reason=The evidence documents only a history of asthma with no type, acuity, or complications, so the unspecified uncomplicated asthma code is the best supported ca...",
+        "validate:J45.909:ok",
+        "accept"
       ]
     }
   ],
   "meta": {
     "prompt_version": "final",
-    "model": "qwen/qwen3.8-27b",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
-    "icd10_tool_calls": 3,
-    "latency_ms": 62457
+    "icd10_tool_calls": 2,
+    "latency_ms": 28233
   },
   "flat": {
     "chief_complaint": "cough and fever",
@@ -114,10 +112,10 @@
     "icd10_codes": [
       {
         "diagnosis": "asthma",
-        "code": "J45.998",
-        "description": "Other asthma",
-        "confidence": 0.667,
-        "needs_review": true
+        "code": "J45.909",
+        "description": "Unspecified asthma, uncomplicated",
+        "confidence": 0.95,
+        "needs_review": false
       }
     ]
   }

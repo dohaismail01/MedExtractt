@@ -6,27 +6,27 @@
       "text": "chest pain",
       "status": "negated",
       "evidence": {
-        "text": "denies chest pain",
-        "start": 8,
-        "end": 25
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
       }
     },
     {
       "text": "shortness of breath",
       "status": "negated",
       "evidence": {
-        "text": "shortness of breath",
-        "start": 27,
-        "end": 46
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
       }
     },
     {
       "text": "dizziness",
       "status": "negated",
       "evidence": {
-        "text": "dizziness",
-        "start": 52,
-        "end": 61
+        "text": "Patient denies chest pain, shortness of breath, and dizziness.",
+        "start": 0,
+        "end": 62
       }
     }
   ],
@@ -41,12 +41,12 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "qwen/qwen3.8-27b",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 5853
+    "latency_ms": 26097
   },
   "flat": {
     "chief_complaint": null,

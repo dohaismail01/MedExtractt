@@ -1,12 +1,12 @@
 {
   "note": "Patient presents with severe abdominal pain and acute vomiting.",
   "chief_complaint": {
-    "text": "severe abdominal pain and acute vomiting",
+    "text": "severe abdominal pain",
     "status": "present",
     "evidence": {
-      "text": "severe abdominal pain and acute vomiting",
+      "text": "severe abdominal pain",
       "start": 22,
-      "end": 62
+      "end": 43
     }
   },
   "symptoms": [
@@ -34,7 +34,7 @@
   "medications": [],
   "procedures": [],
   "follow_up": null,
-  "summary": "Chief complaint: severe abdominal pain and acute vomiting. Reported symptoms: severe abdominal pain, acute vomiting.",
+  "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain, acute vomiting.",
   "risk_indicators": [
     {
       "term": "severe",
@@ -57,15 +57,15 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "qwen/qwen3.8-27b",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 12929
+    "latency_ms": 7014
   },
   "flat": {
-    "chief_complaint": "severe abdominal pain and acute vomiting",
+    "chief_complaint": "severe abdominal pain",
     "symptoms": [
       "severe abdominal pain",
       "acute vomiting"
@@ -75,7 +75,7 @@
     "medications": [],
     "procedures": [],
     "follow_up": null,
-    "summary": "Chief complaint: severe abdominal pain and acute vomiting. Reported symptoms: severe abdominal pain, acute vomiting.",
+    "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain, acute vomiting.",
     "risk_indicators": [
       "severe",
       "acute"

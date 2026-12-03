@@ -13,32 +13,22 @@
     }
   ],
   "diagnosis": [],
-  "medical_history": [
-    {
-      "text": "diabetes",
-      "status": "family_history",
-      "evidence": {
-        "text": "His mother has a history of diabetes",
-        "start": 25,
-        "end": 61
-      }
-    }
-  ],
+  "medical_history": [],
   "medications": [],
   "procedures": [],
   "follow_up": null,
-  "summary": "Explicitly denied: diabetes. Family history: diabetes.",
+  "summary": "Explicitly denied: diabetes.",
   "risk_indicators": [],
   "urgency": "routine",
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "qwen/qwen3.8-27b",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 8188
+    "latency_ms": 19658
   },
   "flat": {
     "chief_complaint": null,
@@ -48,7 +38,7 @@
     "medications": [],
     "procedures": [],
     "follow_up": null,
-    "summary": "Explicitly denied: diabetes. Family history: diabetes.",
+    "summary": "Explicitly denied: diabetes.",
     "risk_indicators": [],
     "urgency": "low",
     "icd10_codes": []

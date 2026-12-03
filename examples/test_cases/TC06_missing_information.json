@@ -31,12 +31,12 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "qwen/qwen3.8-27b",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 5416
+    "latency_ms": 5485
   },
   "flat": {
     "chief_complaint": "headache",
