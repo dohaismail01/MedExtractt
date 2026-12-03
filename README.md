@@ -15,8 +15,8 @@ diagnosis, triage or final coding.
 | 1 | Clear idea and purpose | Structure clinical notes fast, without invented facts or codes | [REPORT §1](docs/REPORT.md#1-idea-and-purpose) |
 | 2 | Integrated generative AI model | Groq `qwen/qwen3.8-27b` for extraction, repair and ICD-10 selection; compared with gpt-oss-20b and gpt-oss-120b | [REPORT §2](docs/REPORT.md#2-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [REPORT §3](docs/REPORT.md#3-system-architecture), [Quick start](#quick-start) |
-| 4 | Techniques | Prompt engineering (4 prompt versions, V1→Final), RAG for ICD-10, schema repair, evidence grounding | [REPORT §5](docs/REPORT.md#5-genai-techniques) |
-| 5 | Test cases; quality, relevance, consistency | 12 test cases, 156 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
+| 4 | Techniques | Prompt engineering (structured extraction prompt), RAG for ICD-10, schema repair, evidence grounding | [REPORT §5](docs/REPORT.md#5-genai-techniques) |
+| 5 | Test cases; quality, relevance, consistency | 12 test cases, 152 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
 | 6 | Model selection, architecture, implementation, limitations | Each has its own section | [REPORT §2–4, §7](docs/REPORT.md) |
 | 7 | Not a basic chatbot | A pipeline: LLM output is validated, repaired, grounded in the note; codes come only from retrieved, re-checked candidates | [REPORT §3](docs/REPORT.md#3-system-architecture) |
 
@@ -72,7 +72,7 @@ flowchart LR
 ```
 
 - **Prompt engineering:** a structured extraction prompt (role, labelled rules,
-  output schema, one worked example), developed over four versions (V1→Final).
+  output schema, one worked example).
 - **Structured output:** JSON mode, Pydantic schema validation, and an LLM repair
   step that gets the validation errors back (at most 2 tries).
 - **Evidence grounding:** every fact must cite text found in the note, and that
@@ -117,7 +117,7 @@ uvicorn medextract.api.app:app --reload        # API: http://127.0.0.1:8000/docs
 npm --prefix frontend install                   # once
 npm --prefix frontend run dev                   # UI: http://localhost:5173 (second terminal, API running)
 python -m medextract.cli --note "Patient reports cough and fever. History of asthma." -o out.json
-pytest                                          # 156 tests, offline
+pytest                                          # 152 tests, offline
 ```
 
 ---
@@ -166,5 +166,5 @@ MEDExtract/
 - [docs/REPORT.md](docs/REPORT.md) — idea, model selection, architecture, implementation, techniques, limitations
 - [docs/TEST_CASES.md](docs/TEST_CASES.md) — the 12 test cases with actual outputs
 - [docs/EVALUATION.md](docs/EVALUATION.md) — quality, relevance and consistency results
-- [src/medextract/prompts/CHANGELOG.md](src/medextract/prompts/CHANGELOG.md) — prompt versions
+- [src/medextract/prompts/CHANGELOG.md](src/medextract/prompts/CHANGELOG.md) — prompt design notes
 - [eval/README.md](eval/README.md) — evaluation commands and report index

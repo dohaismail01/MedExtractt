@@ -158,22 +158,23 @@ Paths are relative to `src/medextract/`.
 
 ### 5.1 Prompt engineering
 
-Prompts live in [`src/medextract/prompts/`](../src/medextract/prompts/). Version
-notes: [CHANGELOG.md](../src/medextract/prompts/CHANGELOG.md).
+Prompts live in [`src/medextract/prompts/`](../src/medextract/prompts/), with
+design notes in [CHANGELOG.md](../src/medextract/prompts/CHANGELOG.md). One
+extraction prompt is used: `extraction_final.md`.
 
-**Extraction prompt.** Four versions, all kept and selectable with
-`MEDEXTRACT_PROMPT_VERSION`:
+**Extraction prompt.** Labelled sections, one per rule: role, explicit facts only,
+verbatim evidence, assertion status with trigger words ("denies", "h/o",
+"mother", "possible"), negation, medication fields, ambiguity, missing values,
+consistency and scope; then the output schema and one worked example. It was
+written iteratively; each rule exists because an earlier draft failed without it:
 
-| Version | What changed | What it fixed |
-|---|---|---|
-| V1 | Baseline: extract-only, evidence required, status list, output shape. | — |
-| V2 | Physician-facing role; each status defined with trigger words ("denies", "h/o", "mother", "possible"); stricter verbatim-evidence rule. | V1 mislabelled negation and history. |
-| V3 | Rule blocks for negation, medications, ambiguity and consistency; one worked example. | V2 dropped denied findings, merged dose and frequency, and drifted in shape. |
-| Final | Same rules as V3, reorganised into labelled sections; example ends with a populated `follow_up`. | Makes each rule checkable on its own. |
-
-Not yet measured: the Groq free-tier daily token limit was reached during evaluation. The harness is ready; run:
-`python -m eval.compare_prompts --dataset eval/datasets/labeled_mini.jsonl --n 10 --model qwen/qwen3.8-27b --icd10-mode deterministic --sleep 8`
-The table above records what each version changed and which failure it fixed, observed while developing the prompts.
+| Rule | Failure it prevents |
+|---|---|
+| Each status defined with trigger words | Negation and history mislabelled |
+| Denied findings kept as `negated` | Denied findings dropped or listed as present |
+| Medication fields split explicitly | Dose and frequency merged; frequencies invented |
+| One worked example | Output shape drifted; prose around the JSON |
+| Consistency rules (lowercase, no duplicates) | Record-to-record variation |
 
 Other techniques in the prompts:
 - **Role prompting:** the output is "checked by physicians and an automated validator".
@@ -232,7 +233,7 @@ term + evidence
 | Consistency | Qwen: identical output in 5 runs of each of 10 notes | [EVALUATION.md › Consistency](EVALUATION.md#consistency) |
 
 Twelve test cases (TC01–TC12) with input, expected and actual output are in
-[TEST_CASES.md](TEST_CASES.md). The `tests/` suite (156 tests) runs offline with
+[TEST_CASES.md](TEST_CASES.md). The `tests/` suite (152 tests) runs offline with
 a scripted LLM and a fake code source.
 
 ---

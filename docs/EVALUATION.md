@@ -70,12 +70,6 @@ Reading: string matching takes NLM's top lexical hit and is wrong on 8 of 9 term
 diabetes insipidus). RAG picks the right code or abstains. This pair is on
 gpt-oss-20b; a Qwen string-matching run is not recorded.
 
-### Prompt comparison (V1 → Final)
-
-Not yet measured: the Groq free-tier daily token limit was reached during evaluation. The harness is ready; run:
-`python -m eval.compare_prompts --dataset eval/datasets/labeled_mini.jsonl --n 10 --model qwen/qwen3.8-27b --icd10-mode deterministic --sleep 8`
-The table in [REPORT §5.1](REPORT.md#51-prompt-engineering) records what each version changed and which failure it fixed, observed while developing the prompts.
-
 ---
 
 ## Relevance

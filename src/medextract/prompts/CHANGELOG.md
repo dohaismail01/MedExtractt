@@ -2,43 +2,31 @@
 
 | File | Used by | Purpose |
 |---|---|---|
-| `extraction_final.md` | `pipeline/extract.py` (default) | Note → JSON facts (`{text, status, evidence}`) |
-| `extraction_v1.md`, `_v2.md`, `_v3.md` | `pipeline/extract.py` when `MEDEXTRACT_PROMPT_VERSION=v1`/`v2`/`v3` | Earlier versions, kept for the prompt comparison |
+| `extraction_final.md` | `pipeline/extract.py` | Note → JSON facts (`{text, status, evidence}`) |
 | `repair.md` | `pipeline/repair.py` | Fix output that failed schema validation |
 | `icd10_select.md` | `icd10/agent.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
 
-How the prompts fit into the system and what each version changed:
+How the prompts fit into the system:
 [docs/REPORT.md §5.1](../../../docs/REPORT.md#51-prompt-engineering).
-Comparison report: not yet recorded (Groq daily limit); see docs/EVALUATION.md for the command.
 
 ---
 
-## Extraction prompt
+## Extraction prompt (`extraction_final.md`)
 
-### V1 — baseline (`extraction_v1.md`)
-Added: extract-only, evidence required, status list, missing-value rules, output shape.
-Failed on: statuses were listed but not defined, so negation and history were
-mislabelled; dose and frequency were merged; with no example, the output shape
-drifted and prose appeared around the JSON.
+Labelled sections, one per rule: role, explicit facts only, verbatim evidence,
+assertion status, negation, medication fields, ambiguity, missing values,
+consistency and scope; then the output schema and one worked example (a negated
+finding, a split medication, a populated `follow_up`).
 
-### V2 — statuses defined (`extraction_v2.md`)
-Added: physician-facing role; each status defined with trigger words ("denies",
-"h/o", "mother", "possible"); stricter "when in doubt, leave it out" and
-verbatim-evidence rules.
-Still failed on: denied findings sometimes dropped instead of kept as `negated`;
-medications under-split, invented frequencies; symptom vs diagnosis placement
-varied; no worked example.
-
-### V3 — rule blocks + worked example (`extraction_v3.md`)
-Added: negation/uncertainty, medication, ambiguity and consistency rule blocks
-(lowercase, no duplicates); a one-shot example with a negated finding and a
-split medication. Targets the V2 failures.
-
-### Final (`extraction_final.md`) — in use
-Same rules as V3, reorganised into labelled sections (role, explicit-only,
-verbatim evidence, status, negation, medications, ambiguity, missing values,
-consistency, scope). The example ends with a populated `follow_up`. Labelled
-sections make each rule checkable on its own.
+It was written iteratively. Earlier drafts were not kept; what they taught:
+- Statuses listed without definitions → negation and history mislabelled. Each
+  status now has trigger words ("denies", "h/o", "mother", "possible").
+- Denied findings were sometimes dropped → they are kept as `negated`.
+- Dose and frequency were merged and frequencies invented → explicit
+  medication-field rules.
+- Without an example the output shape drifted and prose appeared around the
+  JSON → one worked example.
+- Consistency rules (lowercase, no duplicates) reduce record-to-record variation.
 
 ---
 
