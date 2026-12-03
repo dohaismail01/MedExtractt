@@ -3,8 +3,7 @@
 Four harnesses. The extraction runs (1, 2, 4) require a real LLM configured
 via env (see `.env.example`); the grounding-robustness run (3) is fully offline
 (no LLM). Reports go to `eval/reports/` with a timestamp, the exact command, the
-dataset, model and ICD-10 mode. `eval/reports/archive_stub/` holds old reports
-produced by the since-removed stub provider; they are not results.
+dataset, model and ICD-10 mode.
 
 ## 1. Label-free run (real, unlabelled notes)
 

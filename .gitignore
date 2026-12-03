@@ -10,8 +10,8 @@ venv/
 *.egg-info/
 .DS_Store
 
-# eval reports: final real runs are tracked as evidence (eval_*, consistency_*,
-# archive_stub/). Per-note run dumps (runs/) are not.
+# eval reports: final real runs are tracked as evidence (eval_*, consistency_*).
+# Per-note run dumps (runs/) are not.
 eval/reports/runs/
 
 # developer-only local dev log

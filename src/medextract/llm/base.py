@@ -1,4 +1,4 @@
-"""LLMClient protocol + factory (SPEC.md §8).
+"""LLMClient protocol + factory.
 
 The client is an adapter: pipeline code depends only on ``LLMClient.complete``.
 A hosted OpenAI-compatible API (openai_compat, e.g. Groq GPT-OSS) is required;

@@ -1,4 +1,4 @@
-"""Evaluation metrics (SPEC.md §6)."""
+"""Evaluation metrics."""
 
 from __future__ import annotations
 

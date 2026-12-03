@@ -292,7 +292,7 @@ MEDExtract/
 │   ├── pipeline/       # extract, validate, repair, summary, risk
 │   ├── icd10/          # NLM source, tools, RAG selection + deterministic agent
 │   ├── llm/            # provider adapter: openai_compat (hosted GPT API)
-│   ├── prompts/        # extraction_final.md, icd10_select.md, repair.md, summary.md + CHANGELOG
+│   ├── prompts/        # extraction_final.md, icd10_select.md, repair.md + CHANGELOG
 │   ├── schemas.py      # Pydantic models (single source of truth)
 │   ├── brief.py        # flatten internal model → flat response schema
 │   ├── safety.py       # PHI redaction, validation, disclaimer
@@ -302,7 +302,7 @@ MEDExtract/
 ├── frontend/           # React + TypeScript + Vite UI
 ├── eval/               # run_eval, consistency_eval, grounding_eval, reports/
 ├── tests/              # test suite mirroring the package
-├── docs/               # approach.md, TEST_CASES.md, TEST_RESULTS.md, SPEC.md
+├── docs/               # approach.md, TEST_CASES.md, TEST_RESULTS.md
 ├── pyproject.toml
 └── .env.example
 ```

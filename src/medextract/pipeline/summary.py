@@ -1,9 +1,8 @@
-"""Stage 5: grounded summary (SPEC.md §3.4).
+"""Stage 5: grounded summary.
 
 Input: the validated ExtractionResult only - the raw note is NOT passed. Output:
 2-4 sentences that introduce no term absent from the structured data (asserted
-by a token-overlap test). Deterministic by default; a real LLM summarizer can be
-wired via prompts/summary.md without changing this contract.
+by a token-overlap test). Deterministic template; no LLM call.
 """
 
 from __future__ import annotations
@@ -60,5 +59,5 @@ def build_summary(result: ExtractionResult) -> Optional[str]:
     if result.follow_up:
         parts.append(f"Plan/follow-up: {result.follow_up}")
 
-    # SPEC.md §3.4: 2-4 sentences. parts are in priority order; cap the tail.
+    # 2-4 sentences. parts are in priority order; cap the tail.
     return " ".join(parts[:4]) if parts else None

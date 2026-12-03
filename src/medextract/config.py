@@ -1,4 +1,4 @@
-"""Env-driven configuration (SPEC.md §8) via pydantic-settings.
+"""Env-driven configuration via pydantic-settings.
 
 A real LLM provider/model/base URL must be configured (see .env.example); the
 client is an adapter, so switching models never touches pipeline code. There is
@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     # Minimum LLM-reported confidence to accept a RAG pick; below it the agent abstains.
     icd10_min_conf: float = Field(default=0.6, ge=0.0, le=1.0, alias="MEDEXTRACT_ICD10_MIN_CONF")
 
-    # --- Safety / privacy / security (SPEC.md §0 rule 6, §5) ---
+    # --- Safety / privacy / security ---
     max_note_bytes: int = Field(default=50_000, alias="MEDEXTRACT_MAX_NOTE_BYTES")
     api_key: str = Field(default="", alias="MEDEXTRACT_API_KEY")
     allowed_origins: str = Field(default="*", alias="MEDEXTRACT_ALLOWED_ORIGINS")

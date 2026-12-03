@@ -1,4 +1,4 @@
-"""API routes (SPEC.md §5).
+"""API routes.
 
 POST /extract       -> flat brief schema (assignment contract)
 POST /extract/rich  -> full MedExtractResponse (status + evidence offsets +

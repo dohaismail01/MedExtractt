@@ -4,7 +4,6 @@
 |---|---|---|
 | `extraction_final.md` | `pipeline/extract.py` | Clinical note → LLM-facing JSON (`{text, status, evidence}` facts) |
 | `repair.md` | `pipeline/repair.py` | Bounded re-prompt when the output fails schema validation |
-| `summary.md` | not loaded | Kept for an LLM-written summary; today the summary is a deterministic template over validated data (`pipeline/summary.py`) |
 | `icd10_select.md` | `icd10/agent.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
 
 Only the final extraction prompt is kept. Earlier drafts (V1–V3) were removed from

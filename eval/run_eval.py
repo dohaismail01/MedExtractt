@@ -1,4 +1,4 @@
-"""Offline evaluation harness (SPEC.md §6).
+"""Offline evaluation harness.
 
 Runs the full pipeline over a JSONL gold set and writes a timestamped JSON +
 Markdown report to eval/reports/. Works with whichever real LLM provider is

@@ -1,4 +1,4 @@
-"""ICD-10 data backend adapter (SPEC.md §4).
+"""ICD-10 data backend adapter.
 
 The ICD-10 coding agent's mission is to **search online** for a code — there is
 no local code database and no local fallback. ``NlmOnlineSource`` queries the
