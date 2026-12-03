@@ -11,7 +11,7 @@ Two modes (``MEDEXTRACT_ICD10_MODE``):
   "reason"}``. The pick is rejected unless the index is in range, the confidence
   is at least ``MEDEXTRACT_ICD10_MIN_CONF`` and the code re-validates. The LLM
   can only choose among retrieved codes; it cannot introduce one.
-* ``deterministic`` - the original bounded string-match agent (no LLM). Also used
+* ``deterministic`` - the original bounded string-match coder (no LLM). Also used
   as the fallback when no LLM client is available or the selection call errors.
 
 Neither mode can create clinical facts: both only resolve already-validated
@@ -63,7 +63,7 @@ def _short(text: object, n: int = 160) -> str:
     return out if len(out) <= n else out[: n - 3] + "..."
 
 
-class Icd10Agent:
+class Icd10Coder:
     def __init__(self, source: Optional[Icd10Source] = None, cfg: Optional[Settings] = None,
                  client: Optional[LLMClient] = None):
         from ..config import settings as default

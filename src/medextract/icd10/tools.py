@@ -1,6 +1,6 @@
-"""Tool definitions exposed to the ICD-10 agent loop.
+"""Tool definitions exposed to the ICD-10 coder.
 
-Thin wrappers over the source adapter. Each call is counted by the agent so the
+Thin wrappers over the source adapter. Each call is counted by the coder so the
 per-term and per-note bounds are enforced. No LLM calls happen here.
 """
 

@@ -2,8 +2,8 @@ import type { RichIcd10 } from "../types";
 
 // Bonus feature (brief §10): each validated diagnosis/procedure mapped to an
 // ICD-10 candidate — or an explicit abstention (code: null, needs_review) when
-// the agent could not resolve one confidently. Low-confidence suggestions are
-// never styled as certain. Each row exposes the agent's audit trail
+// the coder could not resolve one confidently. Low-confidence suggestions are
+// never styled as certain. Each row exposes the coder's audit trail
 // (resolution_path) so the coding decision is explainable.
 
 function conf(c: number): string {

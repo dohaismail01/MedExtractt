@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     coherence_min_coverage: float = Field(default=0.5, alias="COHERENCE_MIN_COVERAGE")
     coherence_token_fuzz: int = Field(default=85, alias="COHERENCE_TOKEN_FUZZ")
 
-    # --- ICD-10 agent ---
+    # --- ICD-10 coder ---
     max_icd10_tool_calls_per_term: int = Field(
         default=5, alias="MAX_ICD10_TOOL_CALLS_PER_TERM"
     )
@@ -61,21 +61,21 @@ class Settings(BaseSettings):
         default=0.6, alias="ICD10_CONFIDENCE_THRESHOLD"
     )
     icd10_accept_threshold: float = Field(default=0.8, alias="ICD10_ACCEPT_THRESHOLD")
-    # The ICD-10 agent is online-only (NLM Clinical Table Search Service); there is
+    # The ICD-10 coder is online-only (NLM Clinical Table Search Service); there is
     # no local backend or fallback. Kept as a field for /health visibility.
     icd10_backend: Literal["nlm", "online"] = Field(
         default="nlm", alias="ICD10_BACKEND"
     )
     # ICD-10 selection mode. "rag" (default): retrieve the top-k NLM candidates,
     # let the LLM pick one of them (or none), then re-validate the pick.
-    # "deterministic": the original string-match agent, no LLM involved. RAG also
+    # "deterministic": the original string-match coder, no LLM involved. RAG also
     # falls back to the deterministic path when no LLM client is available or the
     # LLM call itself errors.
     icd10_mode: Literal["rag", "deterministic"] = Field(
         default="rag", alias="MEDEXTRACT_ICD10_MODE"
     )
     icd10_top_k: int = Field(default=5, ge=1, le=20, alias="MEDEXTRACT_ICD10_TOP_K")
-    # Minimum LLM-reported confidence to accept a RAG pick; below it the agent abstains.
+    # Minimum LLM-reported confidence to accept a RAG pick; below it the coder abstains.
     icd10_min_conf: float = Field(default=0.6, ge=0.0, le=1.0, alias="MEDEXTRACT_ICD10_MIN_CONF")
 
     # --- Safety / privacy / security ---

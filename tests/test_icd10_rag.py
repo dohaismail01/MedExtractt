@@ -11,7 +11,7 @@ import json
 from conftest import ScriptedClient
 
 from medextract.config import get_settings
-from medextract.icd10.agent import Icd10Agent
+from medextract.icd10.coder import Icd10Coder
 from medextract.icd10.source import Candidate
 from medextract.icd10.tools import Icd10Tools
 from medextract.llm.base import LLMError
@@ -53,8 +53,8 @@ def _run(llm_output, results=None, valid=None, **cfg_kw):
     src = _Source(results if results is not None else {TERM: DM_CANDS},
                   valid if valid is not None else {"E11.9", "E11.65", "E11.8"})
     client = ScriptedClient([llm_output])
-    agent = Icd10Agent(source=src, cfg=_rag_cfg(**cfg_kw), client=client)
-    return agent.resolve(TERM, Icd10Tools(src), evidence=EVIDENCE), client, src
+    coder = Icd10Coder(source=src, cfg=_rag_cfg(**cfg_kw), client=client)
+    return coder.resolve(TERM, Icd10Tools(src), evidence=EVIDENCE), client, src
 
 
 def test_valid_pick_selects_specific_candidate():
@@ -79,7 +79,7 @@ def test_prompt_contains_term_evidence_and_numbered_candidates():
 
     src = _Source({TERM: DM_CANDS}, {"E11.65"})
     client = Capture([{"index": 2, "confidence": 0.9, "reason": "x"}])
-    Icd10Agent(source=src, cfg=_rag_cfg(), client=client).resolve(
+    Icd10Coder(source=src, cfg=_rag_cfg(), client=client).resolve(
         TERM, Icd10Tools(src), evidence=EVIDENCE)
     assert EVIDENCE in client.user
     assert "1. E11.9" in client.user and "2. E11.65" in client.user
@@ -165,7 +165,7 @@ def test_llm_error_falls_back_to_deterministic():
 
     src = _Source({"pneumonia": [Candidate("J18.9", "Pneumonia, unspecified organism", 1.0)]},
                   {"J18.9"})
-    c = Icd10Agent(source=src, cfg=_rag_cfg(), client=Boom()).resolve(
+    c = Icd10Coder(source=src, cfg=_rag_cfg(), client=Boom()).resolve(
         "pneumonia", Icd10Tools(src), evidence="Diagnosis: pneumonia")
     assert c.code == "J18.9"
     assert "fallback:deterministic" in c.resolution_path
@@ -175,7 +175,7 @@ def test_deterministic_mode_makes_no_llm_call():
     src = _Source({TERM: DM_CANDS}, {"E11.9", "E11.65", "E11.8"})
     client = ScriptedClient([{"index": 2, "confidence": 0.9, "reason": "x"}])
     cfg = get_settings().model_copy(update={"icd10_mode": "deterministic"})
-    Icd10Agent(source=src, cfg=cfg, client=client).resolve(TERM, Icd10Tools(src))
+    Icd10Coder(source=src, cfg=cfg, client=client).resolve(TERM, Icd10Tools(src))
     assert client.calls == 0
 
 
@@ -194,7 +194,7 @@ def test_code_result_sends_evidence_and_never_symptoms():
         symptoms=[ClinicalFact(text="polyuria", status=Status.PRESENT, evidence=ev)],
         diagnosis=[ClinicalFact(text=TERM, status=Status.PRESENT, evidence=ev)],
     )
-    codes, _ = Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(r)
+    codes, _ = Icd10Coder(source=src, cfg=_rag_cfg(), client=client).code_result(r)
     assert [c.source_term for c in codes] == [TERM]
     assert codes[0].code == "E11.65"
     assert len(client.prompts) == 1 and EVIDENCE in client.prompts[0]
@@ -207,7 +207,7 @@ def test_per_note_bound_still_enforced_in_rag():
     cfg = _rag_cfg(max_icd10_tool_calls_per_note=2)
     ev = Evidence(text="t", start=0, end=1)
     r = ExtractionResult(diagnosis=[ClinicalFact(text=t, evidence=ev) for t in terms])
-    _, calls = Icd10Agent(source=src, cfg=cfg, client=client).code_result(r)
+    _, calls = Icd10Coder(source=src, cfg=cfg, client=client).code_result(r)
     assert calls <= 2
 
 
@@ -257,7 +257,7 @@ def test_prompt_lists_other_documented_conditions():
                        {"index": 2, "confidence": 0.9, "reason": "combination"}])
     r = _split_note((dm, Status.PRESENT), ("hyperglycemia", Status.PRESENT),
                     ("asthma", Status.NEGATED))
-    Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(r)
+    Icd10Coder(source=src, cfg=_rag_cfg(), client=client).code_result(r)
     assert "Other conditions documented in this note: hyperglycemia" in client.prompts[0]
     assert "Other conditions documented in this note: type 2 diabetes mellitus" in client.prompts[1]
     # negated conditions are not offered as combination partners
@@ -267,7 +267,7 @@ def test_prompt_lists_other_documented_conditions():
 def test_single_condition_prompt_says_none():
     client = _Capture([{"index": 1, "confidence": 0.9, "reason": "x"}])
     src = _Source({TERM: DM_CANDS}, {"E11.9"})
-    Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(
+    Icd10Coder(source=src, cfg=_rag_cfg(), client=client).code_result(
         _split_note((TERM, Status.PRESENT)))
     assert "Other conditions documented in this note: none" in client.prompts[0]
 
@@ -277,7 +277,7 @@ def test_shared_combination_code_is_recorded():
     src = _Source({dm: DM_CANDS, "hyperglycemia": HG_CANDS}, {"E11.65"})
     client = _Capture([{"index": 2, "confidence": 0.9, "reason": "combination"},
                        {"index": 2, "confidence": 0.9, "reason": "combination"}])
-    codes, _ = Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(
+    codes, _ = Icd10Coder(source=src, cfg=_rag_cfg(), client=client).code_result(
         _split_note((dm, Status.PRESENT), ("hyperglycemia", Status.PRESENT)))
     assert [c.code for c in codes] == ["E11.65", "E11.65"]
     assert not any(p.startswith("shared_code_with") for p in codes[0].resolution_path)

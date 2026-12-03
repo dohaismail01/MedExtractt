@@ -4,7 +4,7 @@
 |---|---|---|
 | `extraction_final.md` | `pipeline/extract.py` | Note → JSON facts (`{text, status, evidence}`) |
 | `repair.md` | `pipeline/repair.py` | Fix output that failed schema validation |
-| `icd10_select.md` | `icd10/agent.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
+| `icd10_select.md` | `icd10/coder.py` (RAG mode) | Pick one retrieved ICD-10-CM candidate, or none |
 
 How the prompts fit into the system:
 [docs/REPORT.md §5.1](../../../docs/REPORT.md#51-prompt-engineering).

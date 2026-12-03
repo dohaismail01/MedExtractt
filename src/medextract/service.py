@@ -13,7 +13,7 @@ import time
 from typing import Optional
 
 from .config import Settings, settings as default_settings
-from .icd10.agent import Icd10Agent
+from .icd10.coder import Icd10Coder
 from .llm.base import get_client
 from .pipeline.repair import run_extract_validated
 from .pipeline.risk import assess
@@ -42,7 +42,7 @@ def run(
     icd10_codes, tool_calls = [], 0
     if include_icd10:
         # RAG mode reuses the extraction client for the candidate-selection call.
-        icd10_codes, tool_calls = Icd10Agent(cfg=cfg, client=client).code_result(result)
+        icd10_codes, tool_calls = Icd10Coder(cfg=cfg, client=client).code_result(result)
 
     summary = build_summary(result) if include_summary else None
     risk_indicators, urgency = assess(result)

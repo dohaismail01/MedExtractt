@@ -1,14 +1,14 @@
 """ICD-10 data backend adapter.
 
-The ICD-10 coding agent's mission is to **search online** for a code — there is
+The ICD-10 coder's mission is to **search online** for a code — there is
 no local code database and no local fallback. ``NlmOnlineSource`` queries the
 public US National Library of Medicine Clinical Table Search Service for
 ICD-10-CM (diagnosis) codes. If the service cannot be reached, the source
-returns nothing and the agent abstains (``code: null``, ``needs_review: true``)
+returns nothing and the coder abstains (``code: null``, ``needs_review: true``)
 rather than serving canned data.
 
 ICD-10-PCS (procedures) has no free online search service, so ``supports_pcs``
-is False and the agent leaves procedures uncoded (``resolution_path`` entry
+is False and the coder leaves procedures uncoded (``resolution_path`` entry
 ``"pcs_unsupported"``). Only the extracted clinical *term* (e.g. "hypertension")
 is ever sent to the service — never the note or any PHI.
 """
@@ -55,7 +55,7 @@ class NlmOnlineSource:
     https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search
 
     Online-only: on any network/HTTP error the call returns nothing (search ->
-    [], lookup -> None, validate -> False), so the agent abstains rather than
+    [], lookup -> None, validate -> False), so the coder abstains rather than
     inventing or serving local data. ICD-10-CM (diagnosis) only; ``supports_pcs``
     is False because there is no comparable free online ICD-10-PCS service.
     """
@@ -77,11 +77,11 @@ class NlmOnlineSource:
 
     def search(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]:
         if code_type != "CM":
-            return []  # no online ICD-10-PCS service; agent abstains on procedures
+            return []  # no online ICD-10-PCS service; coder abstains on procedures
         data = self._get({"terms": query, "sf": "code,name", "df": "code,name",
                           "maxList": max(limit, 7)})
         if data is None:
-            return []  # service unreachable -> no candidates -> agent abstains
+            return []  # service unreachable -> no candidates -> coder abstains
         # shape: [total, [codes], null|hash, [[code, name], ...]]
         pairs = data[3] if len(data) > 3 and isinstance(data[3], list) else []
         q = query.lower().strip()
@@ -93,7 +93,7 @@ class NlmOnlineSource:
             cands.append(Candidate(code=code, description=name, score=_nlm_score(q, name)))
         # token_sort_ratio differentiates candidates (unlike token_set_ratio, which
         # returns 1.0 for any subset match); a generic single-word term stays below
-        # the accept threshold so the agent flags it needs_review rather than
+        # the accept threshold so the coder flags it needs_review rather than
         # over-committing to one of many plausible codes.
         cands.sort(key=lambda c: c.score, reverse=True)
         return cands[:limit]
@@ -115,6 +115,6 @@ class NlmOnlineSource:
 
 def get_source(name: str = "nlm") -> Icd10Source:
     """The ICD-10 backend. Online-only: always the live NLM Clinical Table Search
-    Service. There is no local backend or fallback by design (the agent's mission
+    Service. There is no local backend or fallback by design (the coder's mission
     is to search online); tests inject a fake source instead of hitting the network."""
     return NlmOnlineSource()

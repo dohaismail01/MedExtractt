@@ -17,7 +17,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="MedExtract",
         version=__version__,
-        description="Structured clinical-note extraction with an ICD-10 coding agent.",
+        description="Structured clinical-note extraction and ICD-10 code suggestions.",
     )
     app.add_middleware(
         CORSMiddleware,

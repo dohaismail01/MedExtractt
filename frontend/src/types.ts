@@ -43,7 +43,7 @@ export interface ExtractRequest {
 // The full internal model: every fact keeps its assertion `status` and the
 // grounded `evidence` span (with note offsets), so the UI can display the
 // backend-validated evidence instead of re-searching the note. ICD-10
-// suggestions keep confidence, needs_review, and the agent's resolution_path.
+// suggestions keep confidence, needs_review, and the coder's resolution_path.
 
 export type FactStatus =
   | "present"

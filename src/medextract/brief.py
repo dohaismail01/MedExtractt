@@ -72,7 +72,7 @@ def to_brief(resp: MedExtractResponse) -> Dict[str, Any]:
         "risk_indicators": [r.term for r in resp.risk_indicators],
         "urgency": urgency,
         # Bonus (brief §10): map each extracted diagnosis/procedure to a code, or
-        # null when the agent could not confidently resolve one.
+        # null when the coder could not confidently resolve one.
         "icd10_codes": [
             {
                 "diagnosis": c.source_term,

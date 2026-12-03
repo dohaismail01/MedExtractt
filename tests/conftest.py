@@ -27,7 +27,7 @@ import pytest
 from medextract.icd10.source import Candidate
 
 
-# The ICD-10 agent is online-only (NLM) in production; there is no local backend.
+# The ICD-10 coder is online-only (NLM) in production; there is no local backend.
 # For hermetic tests we inject this deterministic fake source instead of hitting
 # the network — it maps a handful of clinical terms to their real CM codes.
 _FAKE_CM = {
@@ -80,10 +80,10 @@ class FakeIcd10Source:
 
 @pytest.fixture(autouse=True)
 def _offline_icd10(monkeypatch):
-    """No test may hit the network for ICD-10. Any agent built via get_source()
+    """No test may hit the network for ICD-10. Any coder built via get_source()
     (e.g. inside service.run) gets the deterministic FakeIcd10Source."""
-    from medextract.icd10 import agent as agent_mod
-    monkeypatch.setattr(agent_mod, "get_source", lambda name="nlm": FakeIcd10Source())
+    from medextract.icd10 import coder as coder_mod
+    monkeypatch.setattr(coder_mod, "get_source", lambda name="nlm": FakeIcd10Source())
 
 
 class ScriptedClient:

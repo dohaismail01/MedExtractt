@@ -1,6 +1,6 @@
 """PRIORITY 5 + 9 - deterministic end-to-end pipeline tests.
 
-Fully offline: the LLM is a ScriptedClient and the ICD-10 agent uses the injected
+Fully offline: the LLM is a ScriptedClient and the ICD-10 coder uses the injected
 FakeIcd10Source (conftest autouse fixture) instead of the real online service.
 These prove that only VALIDATED, grounded facts reach the summary, risk, and
 ICD-10 stages - and that a hallucinated fact removed at grounding cannot resurface
@@ -69,7 +69,7 @@ def test_e2e_failure_path_hallucination_contained(scripted_run):
     # 2) it does not appear in the summary
     assert resp.summary is None or "pneumonia" not in resp.summary.lower()
 
-    # 3) it was never sent to the ICD-10 agent
+    # 3) it was never sent to the ICD-10 coder
     assert all(c.source_term.lower() != "pneumonia" for c in resp.icd10_codes)
 
     # 4) the supported fact still flows through
