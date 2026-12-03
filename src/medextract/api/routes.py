@@ -59,14 +59,19 @@ def health() -> Dict[str, object]:
     }
 
 
+def _check_size(text: str, what: str) -> None:
+    """413 when the text is over the MEDEXTRACT_MAX_NOTE_BYTES cap."""
+    if len(text.encode("utf-8")) > settings.max_note_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"{what} exceeds {settings.max_note_bytes} byte cap",
+        )
+
+
 def _run_or_http(req: ExtractRequest) -> MedExtractResponse:
     """Shared request handling for both /extract surfaces: size cap, log-safe
     logging, and the run() -> HTTP error-code mapping."""
-    if len(req.note.encode("utf-8")) > settings.max_note_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"note exceeds {settings.max_note_bytes} byte cap",
-        )
+    _check_size(req.note, "note")
 
     safe = LogSafeNote.from_note(req.note)  # never log the raw note
     logger.info("extract len=%d redactions=%s", safe.length, safe.redactions)
@@ -111,5 +116,6 @@ def extract_rich(req: ExtractRequest, _: None = Depends(require_api_key)) -> Med
 
 @router.post("/redact")
 def redact(req: RedactRequest, _: None = Depends(require_api_key)) -> Dict[str, object]:
+    _check_size(req.text, "text")
     redacted, counts = redact_phi(req.text)
     return {"redacted": redacted, "redactions": counts}

@@ -117,7 +117,7 @@ cannot add clinical facts.
 | Repair | `pipeline/repair.py` | On a schema error, sends the errors and the model's own output back for correction. At most 2 attempts. |
 | ICD-10 RAG | `icd10/` | Retrieves candidates from NLM, lets the LLM pick one or none, re-validates ([5.2](#52-rag-for-icd-10)). |
 | Summary and risk | `pipeline/summary.py`, `pipeline/risk.py` | Deterministic. The summary is a template worded by status. Risk matches a word list (`data/risk_lexicon.json`) against validated evidence. |
-| Safety | `safety.py`, `api/` | Rejects empty or oversized notes (50 KB), optional identifier masking, optional API key, CORS limits. Note text is never logged. |
+| Safety | `safety.py`, `api/` | Rejects empty or oversized input (50 KB, on `/extract` and `/redact`), optional identifier masking, optional API key; by default only the local UI may call the API from a browser. Note text is never logged. |
 | Frontend | `frontend/` | React + TypeScript UI: paste a note, see facts by status with highlighted evidence, medications, urgency and ICD-10 codes with their audit trail. |
 
 Paths are relative to `src/medextract/`.
@@ -233,7 +233,7 @@ term + evidence
 | Consistency | Qwen: identical output in 5 runs of each of 10 notes | [EVALUATION.md › Consistency](EVALUATION.md#consistency) |
 
 Twelve test cases (TC01–TC12) with input, expected and actual output are in
-[TEST_CASES.md](TEST_CASES.md). The `tests/` suite (152 tests) runs offline with
+[TEST_CASES.md](TEST_CASES.md). The `tests/` suite (155 tests) runs offline with
 a scripted LLM and a fake code source.
 
 ---

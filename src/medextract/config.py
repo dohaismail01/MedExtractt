@@ -13,6 +13,8 @@ from typing import List, Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The React dev server (npm --prefix frontend run dev).
+DEFAULT_UI_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", env_file=".env", extra="ignore")
@@ -81,16 +83,20 @@ class Settings(BaseSettings):
     # --- Safety / privacy / security ---
     max_note_bytes: int = Field(default=50_000, alias="MEDEXTRACT_MAX_NOTE_BYTES")
     api_key: str = Field(default="", alias="MEDEXTRACT_API_KEY")
-    allowed_origins: str = Field(default="*", alias="MEDEXTRACT_ALLOWED_ORIGINS")
+    # Default: only the local React UI may call the API from a browser. "*" must be
+    # set explicitly; it lets any website's scripts use the API (and the LLM quota).
+    allowed_origins: str = Field(default=DEFAULT_UI_ORIGINS, alias="MEDEXTRACT_ALLOWED_ORIGINS")
     redact_input: bool = Field(default=False, alias="MEDEXTRACT_REDACT_INPUT")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     @property
     def cors_origins(self) -> List[str]:
         raw = self.allowed_origins.strip()
-        if raw in ("", "*"):
+        if raw == "*":
             return ["*"]
-        return [o.strip() for o in raw.split(",") if o.strip()]
+        origins = [o.strip() for o in raw.split(",") if o.strip()]
+        # An empty value falls back to the local UI, never to "any origin".
+        return origins or DEFAULT_UI_ORIGINS.split(",")
 
 
 @lru_cache

@@ -126,6 +126,37 @@ def test_api_redact():
     assert r.status_code == 200 and "555-123-4567" not in r.json()["redacted"]
 
 
+def test_api_redact_too_large_413():
+    r = client.post("/redact", json={"text": "call 555-123-4567. " * 5000})
+    assert r.status_code == 413
+
+
+def test_cors_default_allows_only_the_local_ui():
+    from medextract.config import Settings
+
+    origins = Settings(_env_file=None).cors_origins
+    assert origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
+    assert Settings(_env_file=None, MEDEXTRACT_ALLOWED_ORIGINS="").cors_origins == origins
+    assert Settings(_env_file=None, MEDEXTRACT_ALLOWED_ORIGINS="*").cors_origins == ["*"]
+
+
+def test_cors_rejects_other_sites(monkeypatch):
+    import importlib
+
+    app_mod = importlib.import_module("medextract.api.app")
+    from medextract.config import DEFAULT_UI_ORIGINS
+
+    # Build the app with the default origins, whatever a local .env says.
+    monkeypatch.setattr(app_mod.settings, "allowed_origins", DEFAULT_UI_ORIGINS)
+    cors_client = TestClient(app_mod.create_app())
+    preflight = {"Access-Control-Request-Method": "POST",
+                 "Access-Control-Request-Headers": "content-type"}
+    ok = cors_client.options("/extract", headers={"Origin": "http://localhost:5173", **preflight})
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    bad = cors_client.options("/extract", headers={"Origin": "https://evil.example", **preflight})
+    assert "access-control-allow-origin" not in bad.headers
+
+
 def test_api_include_flags():
     r = client.post("/extract", json={"note": "cough", "include_icd10": False, "include_summary": False})
     body = r.json()

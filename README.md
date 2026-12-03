@@ -16,7 +16,7 @@ diagnosis, triage or final coding.
 | 2 | Integrated generative AI model | Groq `qwen/qwen3.8-27b` for extraction, repair and ICD-10 selection; compared with gpt-oss-20b and gpt-oss-120b | [REPORT §2](docs/REPORT.md#2-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [REPORT §3](docs/REPORT.md#3-system-architecture), [Quick start](#quick-start) |
 | 4 | Techniques | Prompt engineering (structured extraction prompt), RAG for ICD-10, schema repair, evidence grounding | [REPORT §5](docs/REPORT.md#5-genai-techniques) |
-| 5 | Test cases; quality, relevance, consistency | 12 test cases, 152 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
+| 5 | Test cases; quality, relevance, consistency | 12 test cases, 155 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
 | 6 | Model selection, architecture, implementation, limitations | Each has its own section | [REPORT §2–4, §7](docs/REPORT.md) |
 | 7 | Not a basic chatbot | A pipeline: LLM output is validated, repaired, grounded in the note; codes come only from retrieved, re-checked candidates | [REPORT §3](docs/REPORT.md#3-system-architecture) |
 
@@ -117,7 +117,7 @@ uvicorn medextract.api.app:app --reload        # API: http://127.0.0.1:8000/docs
 npm --prefix frontend install                   # once
 npm --prefix frontend run dev                   # UI: http://localhost:5173 (second terminal, API running)
 python -m medextract.cli --note "Patient reports cough and fever. History of asthma." -o out.json
-pytest                                          # 152 tests, offline
+pytest                                          # 155 tests, offline
 ```
 
 ---
