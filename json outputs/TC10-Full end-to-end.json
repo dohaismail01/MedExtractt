@@ -1,35 +1,133 @@
 {
-  "chief_complaint": "severe cough and fever",
+  "note": "Patient presents with severe cough and fever for 3 days. History of asthma. Currently taking salbutamol. Follow-up in one week.",
+  "chief_complaint": {
+    "text": "severe cough and fever",
+    "status": "present",
+    "evidence": {
+      "text": "severe cough and fever",
+      "start": 22,
+      "end": 44
+    }
+  },
   "symptoms": [
-    "cough",
-    "fever"
+    {
+      "text": "severe cough",
+      "status": "present",
+      "evidence": {
+        "text": "severe cough",
+        "start": 22,
+        "end": 34
+      }
+    },
+    {
+      "text": "fever",
+      "status": "present",
+      "evidence": {
+        "text": "fever",
+        "start": 39,
+        "end": 44
+      }
+    }
   ],
   "diagnosis": [],
   "medical_history": [
-    "asthma"
+    {
+      "text": "asthma",
+      "status": "historical",
+      "evidence": {
+        "text": "History of asthma",
+        "start": 57,
+        "end": 74
+      }
+    }
   ],
   "medications": [
     {
       "name": "salbutamol",
       "dose": null,
       "frequency": null,
-      "duration": null
+      "duration": null,
+      "evidence": {
+        "text": "Currently taking salbutamol",
+        "start": 76,
+        "end": 103
+      }
     }
   ],
   "procedures": [],
-  "follow_up": "Follow up in one week",
-  "summary": "Chief complaint: severe cough and fever. Reported symptoms: cough, fever. History: asthma. Medications: salbutamol.",
+  "follow_up": "Follow-up in one week",
+  "summary": "Chief complaint: severe cough and fever. Reported symptoms: severe cough, fever. History: asthma. Medications: salbutamol.",
   "risk_indicators": [
-    "severe"
+    {
+      "term": "severe",
+      "evidence": {
+        "text": "severe",
+        "start": 22,
+        "end": 28
+      }
+    }
   ],
-  "urgency": "high",
+  "urgency": "urgent",
   "icd10_codes": [
     {
-      "diagnosis": "asthma",
+      "source_term": "asthma",
       "code": "J45.909",
       "description": "Unspecified asthma, uncomplicated",
+      "code_system": "ICD-10-CM",
       "confidence": 0.95,
-      "needs_review": false
+      "needs_review": false,
+      "resolution_path": [
+        "mode:rag",
+        "retrieve:asthma:5",
+        "candidates:1=J45.998 Other asthma | 2=J82.83 Eosinophilic asthma | 3=J45.991 Cough variant asthma | 4=J45.909 Unspecified asthma, uncomplicated | 5=J45.901 Unspecified asthma with (acute) exacerbation",
+        "llm_select:4=J45.909 conf=0.95 reason=The evidence 'History of asthma' provides no details on type, severity, or exacerbation, making 'Unspecified asthma, uncomplicated' the most appropriate code.",
+        "validate:J45.909:ok",
+        "accept"
+      ]
     }
-  ]
+  ],
+  "meta": {
+    "prompt_version": "final",
+    "model": "qwen/qwen3.8-27b",
+    "repair_attempts": 0,
+    "unsupported_dropped": 0,
+    "incoherent_dropped": 0,
+    "icd10_tool_calls": 2,
+    "latency_ms": 15278
+  },
+  "flat": {
+    "chief_complaint": "severe cough and fever",
+    "symptoms": [
+      "severe cough",
+      "fever"
+    ],
+    "diagnosis": [],
+    "medical_history": [
+      "asthma"
+    ],
+    "medications": [
+      {
+        "name": "salbutamol",
+        "dose": null,
+        "frequency": null,
+        "duration": null
+      }
+    ],
+    "procedures": [],
+    "follow_up": "Follow-up in one week",
+    "summary": "Chief complaint: severe cough and fever. Reported symptoms: severe cough, fever. History: asthma. Medications: salbutamol.",
+    "risk_indicators": [
+      "severe"
+    ],
+    "urgency": "high",
+    "icd10_codes": [
+      {
+        "diagnosis": "asthma",
+        "code": "J45.909",
+        "description": "Unspecified asthma, uncomplicated",
+        "confidence": 0.95,
+        "needs_review": false
+      }
+    ]
+  }
 }

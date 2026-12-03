@@ -5,7 +5,9 @@ Two modes (``MEDEXTRACT_ICD10_MODE``):
 * ``rag`` (default) - retrieve -> LLM select -> validate. For each validated
   diagnosis term the top-k ICD-10-CM candidates are retrieved from the live NLM
   service; the LLM sees the term, its evidence span and the numbered candidate
-  list (prompt ``icd10_select.md``) and returns ``{"index", "confidence",
+  list, plus the other conditions coded from the same note so it can pick a
+  combination code (e.g. E11.65 for diabetes + hyperglycemia) (prompt
+  ``icd10_select.md``), and returns ``{"index", "confidence",
   "reason"}``. The pick is rejected unless the index is in range, the confidence
   is at least ``MEDEXTRACT_ICD10_MIN_CONF`` and the code re-validates. The LLM
   can only choose among retrieved codes; it cannot introduce one.
@@ -85,16 +87,21 @@ class Icd10Agent:
                                resolution_path=path)
 
     def resolve(self, term: str, tools: Icd10Tools, code_type: str = "CM",
-                evidence: Optional[str] = None, status: str = "present") -> ICD10Suggestion:
+                evidence: Optional[str] = None, status: str = "present",
+                context: Optional[List[str]] = None) -> ICD10Suggestion:
         if self.mode == "rag":
             return self.resolve_rag(term, tools, code_type=code_type,
-                                    evidence=evidence, status=status)
+                                    evidence=evidence, status=status, context=context)
         return self.resolve_deterministic(term, tools, code_type=code_type)
 
     # ------------------------------------------------------------------ RAG
     def resolve_rag(self, term: str, tools: Icd10Tools, code_type: str = "CM",
-                    evidence: Optional[str] = None, status: str = "present") -> ICD10Suggestion:
-        """Retrieve top-k candidates -> LLM selects one (or none) -> validate."""
+                    evidence: Optional[str] = None, status: str = "present",
+                    context: Optional[List[str]] = None) -> ICD10Suggestion:
+        """Retrieve top-k candidates -> LLM selects one (or none) -> validate.
+
+        ``context`` lists the other codeable conditions from the same note; the
+        prompt uses it to prefer a combination code that names one of them."""
         cfg = self.cfg
         path: List[str] = ["mode:rag"]
         code_system = "ICD-10-CM" if code_type == "CM" else "ICD-10-PCS"
@@ -163,6 +170,7 @@ class Icd10Agent:
                   .replace("{term}", term)
                   .replace("{status}", status)
                   .replace("{evidence}", _short(evidence or term, 400))
+                  .replace("{other_conditions}", ", ".join(context) if context else "none")
                   .replace("{candidates}", listing))
         try:
             raw = self.client.complete(_SELECT_SYSTEM, prompt)  # type: ignore[union-attr]
@@ -338,10 +346,26 @@ class Icd10Agent:
                 if key in seen:
                     continue
                 seen.add(key)
-                out.append(self.resolve(f.text, tools, code_type=code_type,
-                                        evidence=f.evidence.text,
-                                        status=f.status.value))
+                others = [t for t in terms if t.lower() != f.text.lower()]
+                sug = self.resolve(f.text, tools, code_type=code_type,
+                                   evidence=f.evidence.text, status=f.status.value,
+                                   context=others)
+                # A combination code can cover two documented terms; record it
+                # so the second entry reads as shared, not as a duplicate.
+                if sug.code:
+                    for prev in out:
+                        if prev.code and prev.code.upper() == sug.code.upper():
+                            sug.resolution_path.append(f"shared_code_with:{prev.source_term}")
+                            break
+                out.append(sug)
 
-        handle(list(result.diagnosis) + list(result.medical_history), "CM")
+        cm_facts = [f for f in list(result.diagnosis) + list(result.medical_history)
+                    if f.status in _CODEABLE]
+        terms: List[str] = []
+        for f in cm_facts:
+            if f.text.lower() not in {t.lower() for t in terms}:
+                terms.append(f.text)
+        handle(cm_facts, "CM")
+        terms = []
         handle(list(result.procedures), "PCS")
         return out, tools.calls

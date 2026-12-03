@@ -1,4 +1,5 @@
 {
+  "note": "Patient presents with headache.",
   "chief_complaint": {
     "text": "headache",
     "status": "present",
@@ -30,11 +31,26 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "openai/gpt-oss-20b",
+    "model": "qwen/qwen3.8-27b",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 19807
+    "latency_ms": 5416
+  },
+  "flat": {
+    "chief_complaint": "headache",
+    "symptoms": [
+      "headache"
+    ],
+    "diagnosis": [],
+    "medical_history": [],
+    "medications": [],
+    "procedures": [],
+    "follow_up": null,
+    "summary": "Chief complaint: headache. Reported symptoms: headache.",
+    "risk_indicators": [],
+    "urgency": "low",
+    "icd10_codes": []
   }
 }

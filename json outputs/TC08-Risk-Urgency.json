@@ -1,4 +1,5 @@
 {
+  "note": "Patient presents with severe abdominal pain and acute vomiting.",
   "chief_complaint": {
     "text": "severe abdominal pain and acute vomiting",
     "status": "present",
@@ -56,11 +57,30 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "openai/gpt-oss-20b",
+    "model": "qwen/qwen3.8-27b",
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 4669
+    "latency_ms": 12929
+  },
+  "flat": {
+    "chief_complaint": "severe abdominal pain and acute vomiting",
+    "symptoms": [
+      "severe abdominal pain",
+      "acute vomiting"
+    ],
+    "diagnosis": [],
+    "medical_history": [],
+    "medications": [],
+    "procedures": [],
+    "follow_up": null,
+    "summary": "Chief complaint: severe abdominal pain and acute vomiting. Reported symptoms: severe abdominal pain, acute vomiting.",
+    "risk_indicators": [
+      "severe",
+      "acute"
+    ],
+    "urgency": "high",
+    "icd10_codes": []
   }
 }

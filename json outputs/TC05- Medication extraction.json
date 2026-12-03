@@ -1,4 +1,5 @@
 {
+  "note": "Patient is taking amoxicillin 500 mg twice daily for 7 days.",
   "chief_complaint": null,
   "symptoms": [],
   "diagnosis": [],
@@ -10,8 +11,8 @@
       "frequency": "twice daily",
       "duration": "7 days",
       "evidence": {
-        "text": "Patient is taking amoxicillin 500 mg twice daily for 7 days",
-        "start": 0,
+        "text": "amoxicillin 500 mg twice daily for 7 days",
+        "start": 18,
         "end": 59
       }
     }
@@ -24,11 +25,31 @@
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "openai/gpt-oss-20b",
+    "model": "qwen/qwen3.8-27b",
     "repair_attempts": 0,
-    "unsupported_dropped": 1,
+    "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 19227
+    "latency_ms": 47792
+  },
+  "flat": {
+    "chief_complaint": null,
+    "symptoms": [],
+    "diagnosis": [],
+    "medical_history": [],
+    "medications": [
+      {
+        "name": "amoxicillin",
+        "dose": "500 mg",
+        "frequency": "twice daily",
+        "duration": "7 days"
+      }
+    ],
+    "procedures": [],
+    "follow_up": null,
+    "summary": "Medications: amoxicillin.",
+    "risk_indicators": [],
+    "urgency": "low",
+    "icd10_codes": []
   }
 }

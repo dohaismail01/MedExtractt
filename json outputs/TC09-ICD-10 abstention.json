@@ -1,40 +1,36 @@
 {
-  "chief_complaint": {
-    "text": "unusual symptom",
-    "status": "present",
-    "evidence": {
-      "text": "Patient reports an unusual symptom",
-      "start": 0,
-      "end": 34
-    }
-  },
-  "symptoms": [
-    {
-      "text": "unusual symptom",
-      "status": "present",
-      "evidence": {
-        "text": "Patient reports an unusual symptom",
-        "start": 0,
-        "end": 34
-      }
-    }
-  ],
+  "note": "Patient reports an unusual symptom with no clear documented diagnosis.",
+  "chief_complaint": null,
+  "symptoms": [],
   "diagnosis": [],
   "medical_history": [],
   "medications": [],
   "procedures": [],
   "follow_up": null,
-  "summary": "Chief complaint: unusual symptom. Reported symptoms: unusual symptom.",
+  "summary": null,
   "risk_indicators": [],
-  "urgency": "routine",
+  "urgency": null,
   "icd10_codes": [],
   "meta": {
     "prompt_version": "final",
-    "model": "openai/gpt-oss-20b",
-    "repair_attempts": 0,
+    "model": "qwen/qwen3.8-27b",
+    "repair_attempts": 1,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
     "icd10_tool_calls": 0,
-    "latency_ms": 2315
+    "latency_ms": 10830
+  },
+  "flat": {
+    "chief_complaint": null,
+    "symptoms": [],
+    "diagnosis": [],
+    "medical_history": [],
+    "medications": [],
+    "procedures": [],
+    "follow_up": null,
+    "summary": null,
+    "risk_indicators": [],
+    "urgency": null,
+    "icd10_codes": []
   }
 }

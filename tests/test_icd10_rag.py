@@ -228,3 +228,60 @@ def test_sparse_exact_hit_is_merged_with_core_term_candidates():
     assert cand_line.startswith("candidates:1=E11.65") and "2=E11.9" in cand_line
     assert "3=E11.8" in cand_line and cand_line.count("E11.65") == 1
     assert c.code == "E11.65"
+
+
+# ---------------------------------------------------------------- combination codes
+HG_CANDS = [
+    Candidate("R73.9", "Hyperglycemia, unspecified", 0.9),
+    Candidate("E11.65", "Type 2 diabetes mellitus with hyperglycemia", 0.8),
+]
+
+
+class _Capture(ScriptedClient):
+    def __init__(self, outputs):
+        super().__init__(outputs)
+        self.prompts = []
+
+    def complete(self, system, user):
+        self.prompts.append(user)
+        return super().complete(system, user)
+
+
+def _split_note(*facts):
+    ev = Evidence(text="t", start=0, end=1)
+    return ExtractionResult(diagnosis=[ClinicalFact(text=t, status=s, evidence=ev)
+                                       for t, s in facts])
+
+
+def test_prompt_lists_other_documented_conditions():
+    dm = "type 2 diabetes mellitus"
+    src = _Source({dm: DM_CANDS, "hyperglycemia": HG_CANDS}, {"E11.65"})
+    client = _Capture([{"index": 2, "confidence": 0.9, "reason": "combination"},
+                       {"index": 2, "confidence": 0.9, "reason": "combination"}])
+    r = _split_note((dm, Status.PRESENT), ("hyperglycemia", Status.PRESENT),
+                    ("asthma", Status.NEGATED))
+    Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(r)
+    assert "Other conditions documented in this note: hyperglycemia" in client.prompts[0]
+    assert "Other conditions documented in this note: type 2 diabetes mellitus" in client.prompts[1]
+    # negated conditions are not offered as combination partners
+    assert all("asthma" not in p for p in client.prompts)
+
+
+def test_single_condition_prompt_says_none():
+    client = _Capture([{"index": 1, "confidence": 0.9, "reason": "x"}])
+    src = _Source({TERM: DM_CANDS}, {"E11.9"})
+    Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(
+        _split_note((TERM, Status.PRESENT)))
+    assert "Other conditions documented in this note: none" in client.prompts[0]
+
+
+def test_shared_combination_code_is_recorded():
+    dm = "type 2 diabetes mellitus"
+    src = _Source({dm: DM_CANDS, "hyperglycemia": HG_CANDS}, {"E11.65"})
+    client = _Capture([{"index": 2, "confidence": 0.9, "reason": "combination"},
+                       {"index": 2, "confidence": 0.9, "reason": "combination"}])
+    codes, _ = Icd10Agent(source=src, cfg=_rag_cfg(), client=client).code_result(
+        _split_note((dm, Status.PRESENT), ("hyperglycemia", Status.PRESENT)))
+    assert [c.code for c in codes] == ["E11.65", "E11.65"]
+    assert not any(p.startswith("shared_code_with") for p in codes[0].resolution_path)
+    assert codes[1].resolution_path[-1] == f"shared_code_with:{dm}"

@@ -44,6 +44,17 @@ rate, run-to-run consistency) is in the README's
 
 # ICD-10 selection prompt — `icd10_select.md`
 
+## icd10_select v2 (2026-12-03)
+Adds the other codeable conditions from the same note (diagnosis + history
+terms, never symptoms) as an input, and a rule to prefer a candidate whose
+description names one of them (a combination code).
+
+Why: with qwen3.8-27b, TC11 ("type 2 diabetes mellitus with hyperglycemia") was
+extracted as two diagnoses. Each was coded in isolation, giving E11.9 + R73.9,
+although E11.65 ("Type 2 diabetes mellitus with hyperglycemia") was in both
+candidate lists. When two terms resolve to the same code, the second entry's
+`resolution_path` ends with `shared_code_with:<term>`.
+
 ## icd10_select v1 (2026-12-02)
 New prompt for the RAG step of the ICD-10 stage (retrieve → LLM select →
 validate). Inputs: the validated diagnosis term, its assertion status, its
@@ -61,4 +72,5 @@ Design choices:
 - **Explicit null.** "None fits" is a valid answer and leads to abstention
   (`code: null`, `needs_review: true`), as does confidence below
   `MEDEXTRACT_ICD10_MIN_CONF` (default 0.6).
-- Only the term, status and evidence span are sent — never the full note.
+- Only the term, status and evidence span are sent — never the full note (v2 also
+  sends the other condition terms, not their text).

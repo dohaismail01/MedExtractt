@@ -108,8 +108,9 @@ Retrieve: top-k ICD-10-CM candidates from the live NLM service (k = MEDEXTRACT_I
       │   exact term first; if it returns fewer than k, merge a broader query
       │   (modifiers dropped, "with …" clause dropped); head noun as last resort
       ↓
-Augment + generate: prompt icd10_select.md gets the term, status, evidence span
-      │   and the numbered candidate list → LLM returns {"index", "confidence", "reason"}
+Augment + generate: prompt icd10_select.md gets the term, status, evidence span,
+      │   the other conditions coded from the same note, and the numbered candidate
+      │   list → LLM returns {"index", "confidence", "reason"}
       ↓
 Validate: index in range? code matches the candidate at that index?
       │   confidence ≥ MEDEXTRACT_ICD10_MIN_CONF (0.6)? validate_code(code) ok?
@@ -118,6 +119,7 @@ Accept (needs_review if confidence < 0.8)  ──or──  Abstain (code: null, 
 ```
 
 - The LLM returns an **index**, not a code, so it can only pick a retrieved code. A code it adds that differs from the candidate at its index is rejected as hallucinated.
+- Combination codes: the prompt lists the note's other codeable conditions (diagnosis and history, not symptoms, denied or family-history items) and tells the model to prefer a candidate whose description names one of them. Without this, a note documenting "type 2 diabetes mellitus with hyperglycemia" that extraction split into two diagnoses was coded E11.9 + R73.9; with it both terms resolve to E11.65, and the second entry's `resolution_path` ends with `shared_code_with:<term>`.
 - An out-of-range index, a null pick, unparseable output or low confidence all lead to abstention.
 - Candidates, the LLM's choice, its confidence and its reason are written to `resolution_path`, so `/extract/rich` and the UI show the full audit trail.
 - Tool calls stay bounded (5 per term, 25 per note). The LLM call is one per coded term.
@@ -194,47 +196,47 @@ The model is Groq `openai/gpt-oss-20b`, chosen on extraction quality, structured
 
 ## 9. Model Selection
 
-**Chosen:** Groq `openai/gpt-oss-20b` through the OpenAI-compatible adapter, temperature 0, used for extraction, repair and ICD-10 candidate selection. Switching model is one environment variable (`MEDEXTRACT_MODEL`); no pipeline code changes.
+**In use:** Groq `openai/gpt-oss-20b` through the OpenAI-compatible adapter, temperature 0, for extraction, repair and ICD-10 candidate selection. The model is one environment variable (`MEDEXTRACT_MODEL`); no pipeline code depends on it.
 
-**Measured comparison** (same 30-note labelled set, prompt `final`, ICD-10 `rag`, 2026-12-02; reports in `eval/reports/`):
+**Candidates.** On 2026-12-03 the Groq account's `/models` list offered three general chat models suitable for this task: `openai/gpt-oss-20b`, `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`. (Llama 3.3 70B, considered earlier, is no longer served. The other listed models are speech, guard/safety classifiers, or a 4K-context Arabic model.) All three were run on the same 30-note labelled set with prompt `final` and ICD-10 `rag`:
 
-| metric | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` |
-|---|---|---|
-| command | `python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode rag` | same + `--model openai/gpt-oss-120b` |
-| report | `eval_20261202T053104Z` | `eval_20261202T060559Z` |
-| precision / recall / F1 | 0.817 / 0.716 / 0.763 | 0.813 / 0.753 / 0.782 |
-| schema first-pass validity | 1.000 | 1.000 |
-| repair rate | 0.000 | 0.000 |
-| unsupported-extraction rate | 0.070 | 0.067 |
-| ICD-10 top-1 / abstention / wrong-code | 0.778 / 0.222 / 0.000 | 0.778 / 0.222 / 0.000 ¹ |
-| urgency accuracy | 0.714 | 0.714 |
-| latency p50 / p95 (ms) | 17,139 / 29,268 | 13,584 / 24,680 |
-| failed notes | 0 | 0 |
+| metric | gpt-oss-20b | gpt-oss-120b | qwen3.8-27b |
+|---|---|---|---|
+| report (`eval/reports/`) | `eval_20261202T053104Z` | `eval_20261202T060559Z` | `eval_20261203T123325Z` |
+| precision / recall / F1 | 0.817 / 0.716 / 0.763 | 0.813 / 0.753 / 0.782 | 0.816 / 0.765 / **0.790** |
+| valid JSON on first try | 1.000 | 1.000 | 1.000 |
+| facts dropped as unsupported | 0.070 | 0.067 | **0.000** |
+| ICD-10 top-1 / abstain / wrong (harness) | 0.778 / 0.222 / 0 | 0.778 / 0.222 / 0 | 0.778 / 0.222 / 0 |
+| urgency accuracy | 0.714 | 0.714 | 0.714 |
+| latency p50 (ms) | 17,139 | 13,584 | 16,736 |
+| failed notes | 0 | 0 | 0 |
 
-¹ One of the two 120b "abstentions" is a scoring artefact: extraction named the term "acute myocardial infarction" and RAG coded it I21.9 (the gold code), but `run_eval` matches gold ICD-10 terms by exact string ("myocardial infarction"). The other is "pneumonia", where J18.9 was not among the retrieved candidates.
+Command: `python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode rag [--model <id>]`.
 
-Reading: on this set the two models are close. 120b has slightly higher recall (F1 +0.019), but the 20b model's own F1 moved by 0.008 between two runs on the same day, so a 30-note set cannot separate them with confidence. Both produced valid JSON on the first pass for every note, with identical ICD-10 and urgency results. Latency here is dominated by rate-limit pacing (the runs were sequential and share the free-tier per-minute cap), so it is not a fair speed comparison.
+Notes on the table:
+- ICD-10: all three abstained on "pneumonia" (J18.9 is not in NLM's top retrieved candidates). For 120b and Qwen the second "abstention" is a scoring artefact: extraction wrote "acute myocardial infarction" and RAG coded it I21.9 (the gold code), but the harness matches gold terms by exact string.
+- Latency is not a fair speed comparison: runs were sequential or overlapping on the free tier and dominated by rate-limit pacing (8K tokens/minute). On a single isolated call, Qwen extracted a short note in about 2 s using 284 output tokens; gpt-oss models also spend hidden reasoning tokens.
+- With 30 notes, F1 differences of 0.02–0.03 are close to run-to-run noise (gpt-oss-20b's F1 moved by 0.008 between two same-day runs).
 
-`llama-3.3-70b-versatile` (Groq) and a small local model (e.g. Qwen2.5-1.5B) were considered but **not run**; the points below are qualitative.
+**Reading.** Extraction quality, JSON reliability, ICD-10 and urgency results are effectively tied. Qwen is ahead on two things that matter here: the highest F1 (mainly recall), and **no facts dropped by grounding**, meaning its evidence spans were always copied verbatim from the note. gpt-oss-20b stays the default because the consistency evaluation, test-case outputs and other reports in this repo were produced with it; switching is a one-line change (`MEDEXTRACT_MODEL=qwen/qwen3.8-27b`) and would need those runs repeated.
 
-| criterion | gpt-oss-20b (chosen) | gpt-oss-120b | Llama 3.3 70B (Groq) | Qwen2.5-1.5B (local) |
-|---|---|---|---|---|
-| JSON / schema reliability | 1.000 first-pass validity measured; JSON mode sometimes rejected on long inputs, handled by a plain-mode fallback + repair | 1.000 measured | not measured; supports JSON mode | not measured; small models drift from complex schemas more often |
-| extraction quality | F1 0.763 (measured) | F1 0.782 (measured) | not measured | not measured; expected weaker on negation/status rules |
-| latency | hosted, fast inference; reasoning tokens add time | larger model, more compute per token | hosted | CPU/GPU on the user's machine; no network, but slow without a GPU |
-| cost / free tier | free tier sufficient for development; lowest price of the three hosted options | higher per-token price | higher per-token price | no API cost; needs local hardware |
-| rate limits | Groq lists 30 RPM, 1K RPD, 8K TPM, 200K TPD ² — the daily cap was hit during this evaluation | same listed limits ² | separate limits, not checked | none |
-| temperature-0 extraction | works; not fully deterministic (consistency eval: 3/9 notes byte-identical over 5 runs, clinical fields stable) | not measured | not measured | deterministic decoding possible locally |
+| criterion | gpt-oss-20b (in use) | gpt-oss-120b | qwen3.8-27b |
+|---|---|---|---|
+| JSON / schema reliability | 1.000 first-pass (measured); JSON mode sometimes rejected on long inputs, handled by plain-mode fallback | 1.000 (measured) | 1.000 (measured) |
+| extraction quality | F1 0.763 | F1 0.782 | F1 0.790 |
+| evidence copied verbatim | 7% of facts dropped | 6.7% dropped | 0% dropped |
+| reasoning tokens | yes (hidden reasoning counts toward limits) | yes | none observed |
+| rate limits (Groq) | 30 RPM, 1K RPD, 8K TPM, 200K TPD ¹ — daily cap hit during evaluation | same listed limits ¹ | 1K RPD, 8K TPM (response headers, 2026-12-03); daily token cap not shown |
+| temperature-0 behaviour | not fully deterministic; clinical fields stable (consistency eval) | not measured | not measured |
 
-² From console.groq.com/docs/rate-limits, checked 2026-12-02; the page lists the same values for both gpt-oss models and is ambiguous about whether they are free- or developer-tier limits.
+¹ console.groq.com/docs/rate-limits, checked 2026-12-02; the page is ambiguous about free vs developer tier.
 
-**Why gpt-oss-20b.** It met the reliability bar (every note valid on the first pass, no invalid codes) at the lowest hosted cost, and the measured gap to 120b is within run-to-run variance on this set. Both models have the same listed rate limits, so 120b gives no throughput advantage. 120b is a reasonable drop-in if a larger evaluation shows its recall gain holds.
+A small local model (e.g. Qwen2.5-1.5B) was considered and not run: no API limits or cost, but slow without a GPU and likely weaker at following a long schema and status rules.
 
 **Why an instruction-tuned LLM + prompt engineering + RAG, not fine-tuning.**
 - No labelled training data: the only labels are 30 author-written notes, far too few to fine-tune on and needed for evaluation.
 - The facts must come from the note, and the codes from the code database — not from model weights. Grounding enforces the first; RAG over the live NLM service enforces the second. A fine-tuned model would still have to be checked the same way.
 - Updates need no retraining: ICD-10 changes every year and NLM reflects that; a prompt change or a model swap is a config change.
-
 
 ## 10. Risks & Limitations
 

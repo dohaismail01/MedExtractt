@@ -1,5 +1,5 @@
 {
-  "generated": "20261202T055853Z",
+  "generated": "20261203T123950Z",
   "command": "python -m eval.consistency_eval --dataset eval/datasets/labeled_mini.jsonl --n 10 --k 5 --icd10-mode rag",
   "dataset": "eval\\datasets\\labeled_mini.jsonl",
   "model": "openai/gpt-oss-20b",
@@ -7,26 +7,26 @@
   "icd10_mode": "rag",
   "n_notes": 10,
   "k_runs": 5,
-  "failed_runs": 4,
-  "latency_ms_p50": 10641.1,
+  "failed_runs": 0,
+  "latency_ms_p50": 17734.9,
   "summary": {
-    "notes_scored": 9,
+    "notes_scored": 10,
     "field_agreement": {
-      "symptoms": 0.956,
+      "symptoms": 1.0,
       "diagnosis": 1.0,
       "medical_history": 1.0,
       "medications": 1.0,
-      "procedures": 1.0,
-      "chief_complaint": 1.0,
+      "procedures": 0.96,
+      "chief_complaint": 0.96,
       "urgency": 1.0,
-      "follow_up": 0.933
+      "follow_up": 0.94
     },
-    "mean_list_field_jaccard": 0.991,
-    "icd10_code_set_agreement": 0.778,
-    "icd10_mean_pairwise_jaccard": 0.911,
+    "mean_list_field_jaccard": 0.992,
+    "icd10_code_set_agreement": 1.0,
+    "icd10_mean_pairwise_jaccard": 1.0,
     "urgency_agreement": 1.0,
-    "fully_identical_rate": 0.333,
-    "identical_ignoring_icd10_confidence_rate": 0.556
+    "fully_identical_rate": 0.5,
+    "identical_ignoring_icd10_confidence_rate": 0.7
   },
   "per_note": [
     {
@@ -34,58 +34,22 @@
       "errors": [],
       "runs": 5,
       "fields": {
-        "symptoms": 0.6,
+        "symptoms": 1.0,
         "diagnosis": 1.0,
         "medical_history": 1.0,
         "medications": 1.0,
         "procedures": 1.0,
         "chief_complaint": 1.0,
         "urgency": 1.0,
-        "follow_up": 0.4
+        "follow_up": 1.0
       },
       "icd10_same_codes": true,
       "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": false,
-      "identical_ignoring_icd10_confidence": false,
-      "distinct_outputs": 3,
+      "identical": true,
+      "identical_ignoring_icd10_confidence": true,
+      "distinct_outputs": 1,
       "outputs": [
-        {
-          "chief_complaint": "chest pain",
-          "symptoms": [
-            "severe chest pain",
-            "pain radiating to the left arm"
-          ],
-          "diagnosis": [],
-          "medical_history": [
-            "hypertension"
-          ],
-          "medications": [
-            {
-              "name": "amlodipine",
-              "dose": "5 mg",
-              "frequency": "daily",
-              "duration": null
-            }
-          ],
-          "procedures": [],
-          "follow_up": "Follow up in 1 week",
-          "summary": "Chief complaint: chest pain. Reported symptoms: severe chest pain, pain radiating to the left arm. Explicitly denied: shortness of breath. History: hypertension.",
-          "risk_indicators": [
-            "severe",
-            "radiating"
-          ],
-          "urgency": "high",
-          "icd10_codes": [
-            {
-              "diagnosis": "hypertension",
-              "code": "I10",
-              "description": "Essential (primary) hypertension",
-              "confidence": 0.99,
-              "needs_review": false
-            }
-          ]
-        },
         {
           "chief_complaint": "chest pain",
           "symptoms": [
@@ -104,7 +68,7 @@
             }
           ],
           "procedures": [],
-          "follow_up": "Follow up in 1 week.",
+          "follow_up": "Follow up in 1 week",
           "summary": "Chief complaint: chest pain. Reported symptoms: severe chest pain radiating to the left arm. Explicitly denied: shortness of breath. History: hypertension.",
           "risk_indicators": [
             "severe",
@@ -139,7 +103,42 @@
             }
           ],
           "procedures": [],
-          "follow_up": "Follow up in 1 week.",
+          "follow_up": "Follow up in 1 week",
+          "summary": "Chief complaint: chest pain. Reported symptoms: severe chest pain radiating to the left arm. Explicitly denied: shortness of breath. History: hypertension.",
+          "risk_indicators": [
+            "severe",
+            "radiating"
+          ],
+          "urgency": "high",
+          "icd10_codes": [
+            {
+              "diagnosis": "hypertension",
+              "code": "I10",
+              "description": "Essential (primary) hypertension",
+              "confidence": 0.99,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": "chest pain",
+          "symptoms": [
+            "severe chest pain radiating to the left arm"
+          ],
+          "diagnosis": [],
+          "medical_history": [
+            "hypertension"
+          ],
+          "medications": [
+            {
+              "name": "amlodipine",
+              "dose": "5 mg",
+              "frequency": "daily",
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": "Follow up in 1 week",
           "summary": "Chief complaint: chest pain. Reported symptoms: severe chest pain radiating to the left arm. Explicitly denied: shortness of breath. History: hypertension.",
           "risk_indicators": [
             "severe",
@@ -245,9 +244,9 @@
       "icd10_same_codes": true,
       "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": true,
-      "identical_ignoring_icd10_confidence": true,
-      "distinct_outputs": 1,
+      "identical": false,
+      "identical_ignoring_icd10_confidence": false,
+      "distinct_outputs": 2,
       "outputs": [
         {
           "chief_complaint": "cough and fever",
@@ -268,7 +267,7 @@
             }
           ],
           "procedures": [
-            "Chest x-ray ordered"
+            "chest x-ray ordered"
           ],
           "follow_up": null,
           "summary": "Chief complaint: cough and fever. Reported symptoms: cough, fever. Documented diagnoses: pneumonia. Medications: azithromycin.",
@@ -283,7 +282,7 @@
               "needs_review": true
             },
             {
-              "diagnosis": "Chest x-ray ordered",
+              "diagnosis": "chest x-ray ordered",
               "code": null,
               "description": null,
               "confidence": 0.0,
@@ -352,7 +351,7 @@
             }
           ],
           "procedures": [
-            "Chest x-ray ordered"
+            "chest x-ray ordered"
           ],
           "follow_up": null,
           "summary": "Chief complaint: cough and fever. Reported symptoms: cough, fever. Documented diagnoses: pneumonia. Medications: azithromycin.",
@@ -367,7 +366,7 @@
               "needs_review": true
             },
             {
-              "diagnosis": "Chest x-ray ordered",
+              "diagnosis": "chest x-ray ordered",
               "code": null,
               "description": null,
               "confidence": 0.0,
@@ -394,7 +393,7 @@
             }
           ],
           "procedures": [
-            "Chest x-ray ordered"
+            "chest x-ray ordered"
           ],
           "follow_up": null,
           "summary": "Chief complaint: cough and fever. Reported symptoms: cough, fever. Documented diagnoses: pneumonia. Medications: azithromycin.",
@@ -409,7 +408,7 @@
               "needs_review": true
             },
             {
-              "diagnosis": "Chest x-ray ordered",
+              "diagnosis": "chest x-ray ordered",
               "code": null,
               "description": null,
               "confidence": 0.0,
@@ -509,70 +508,6 @@
               "diagnosis": "atrial fibrillation",
               "code": "I48.91",
               "description": "Unspecified atrial fibrillation",
-              "confidence": 0.9,
-              "needs_review": false
-            }
-          ]
-        },
-        {
-          "chief_complaint": "palpitations",
-          "symptoms": [
-            "palpitations"
-          ],
-          "diagnosis": [],
-          "medical_history": [
-            "atrial fibrillation"
-          ],
-          "medications": [
-            {
-              "name": "warfarin",
-              "dose": null,
-              "frequency": null,
-              "duration": null
-            }
-          ],
-          "procedures": [],
-          "follow_up": null,
-          "summary": "Chief complaint: palpitations. Reported symptoms: palpitations. Explicitly denied: chest pain. History: atrial fibrillation.",
-          "risk_indicators": [],
-          "urgency": "low",
-          "icd10_codes": [
-            {
-              "diagnosis": "atrial fibrillation",
-              "code": "I48.91",
-              "description": "Unspecified atrial fibrillation",
-              "confidence": 0.95,
-              "needs_review": false
-            }
-          ]
-        },
-        {
-          "chief_complaint": "palpitations",
-          "symptoms": [
-            "palpitations"
-          ],
-          "diagnosis": [],
-          "medical_history": [
-            "atrial fibrillation"
-          ],
-          "medications": [
-            {
-              "name": "warfarin",
-              "dose": null,
-              "frequency": null,
-              "duration": null
-            }
-          ],
-          "procedures": [],
-          "follow_up": null,
-          "summary": "Chief complaint: palpitations. Reported symptoms: palpitations. Explicitly denied: chest pain. History: atrial fibrillation.",
-          "risk_indicators": [],
-          "urgency": "low",
-          "icd10_codes": [
-            {
-              "diagnosis": "atrial fibrillation",
-              "code": "I48.91",
-              "description": "Unspecified atrial fibrillation",
               "confidence": 0.95,
               "needs_review": false
             }
@@ -638,6 +573,70 @@
               "code": "I48.91",
               "description": "Unspecified atrial fibrillation",
               "confidence": 0.95,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": "palpitations",
+          "symptoms": [
+            "palpitations"
+          ],
+          "diagnosis": [],
+          "medical_history": [
+            "atrial fibrillation"
+          ],
+          "medications": [
+            {
+              "name": "warfarin",
+              "dose": null,
+              "frequency": null,
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": null,
+          "summary": "Chief complaint: palpitations. Reported symptoms: palpitations. Explicitly denied: chest pain. History: atrial fibrillation.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "atrial fibrillation",
+              "code": "I48.91",
+              "description": "Unspecified atrial fibrillation",
+              "confidence": 0.9,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": "palpitations",
+          "symptoms": [
+            "palpitations"
+          ],
+          "diagnosis": [],
+          "medical_history": [
+            "atrial fibrillation"
+          ],
+          "medications": [
+            {
+              "name": "warfarin",
+              "dose": null,
+              "frequency": null,
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": null,
+          "summary": "Chief complaint: palpitations. Reported symptoms: palpitations. Explicitly denied: chest pain. History: atrial fibrillation.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "atrial fibrillation",
+              "code": "I48.91",
+              "description": "Unspecified atrial fibrillation",
+              "confidence": 0.9,
               "needs_review": false
             }
           ]
@@ -658,12 +657,12 @@
         "urgency": 1.0,
         "follow_up": 1.0
       },
-      "icd10_same_codes": false,
-      "icd10_pairwise_jaccard": 0.6,
+      "icd10_same_codes": true,
+      "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": false,
-      "identical_ignoring_icd10_confidence": false,
-      "distinct_outputs": 2,
+      "identical": true,
+      "identical_ignoring_icd10_confidence": true,
+      "distinct_outputs": 1,
       "outputs": [
         {
           "chief_complaint": "headache",
@@ -678,7 +677,7 @@
           "medications": [],
           "procedures": [],
           "follow_up": null,
-          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. History: stroke.",
+          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. Family history: stroke.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": []
@@ -696,7 +695,7 @@
           "medications": [],
           "procedures": [],
           "follow_up": null,
-          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. History: stroke.",
+          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. Family history: stroke.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": []
@@ -714,7 +713,7 @@
           "medications": [],
           "procedures": [],
           "follow_up": null,
-          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. History: stroke.",
+          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. Family history: stroke.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": []
@@ -732,7 +731,7 @@
           "medications": [],
           "procedures": [],
           "follow_up": null,
-          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. History: stroke.",
+          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. Family history: stroke.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": []
@@ -750,18 +749,10 @@
           "medications": [],
           "procedures": [],
           "follow_up": null,
-          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. History: stroke.",
+          "summary": "Chief complaint: headache. Reported symptoms: headache, blood pressure elevated. Family history: stroke.",
           "risk_indicators": [],
           "urgency": "low",
-          "icd10_codes": [
-            {
-              "diagnosis": "stroke",
-              "code": "Z82.3",
-              "description": "Family history of stroke",
-              "confidence": 0.99,
-              "needs_review": false
-            }
-          ]
+          "icd10_codes": []
         }
       ]
     },
@@ -774,17 +765,17 @@
         "diagnosis": 1.0,
         "medical_history": 1.0,
         "medications": 1.0,
-        "procedures": 1.0,
-        "chief_complaint": 1.0,
+        "procedures": 0.6,
+        "chief_complaint": 0.6,
         "urgency": 1.0,
         "follow_up": 1.0
       },
       "icd10_same_codes": true,
       "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": true,
-      "identical_ignoring_icd10_confidence": true,
-      "distinct_outputs": 1,
+      "identical": false,
+      "identical_ignoring_icd10_confidence": false,
+      "distinct_outputs": 2,
       "outputs": [
         {
           "chief_complaint": "productive cough and malaise",
@@ -801,7 +792,7 @@
             "blood culture"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Documented diagnoses: pneumonia. Procedures: blood culture.",
+          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Possible (uncertain): pneumonia. Procedures: blood culture.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
@@ -836,7 +827,7 @@
             "blood culture"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Documented diagnoses: pneumonia. Procedures: blood culture.",
+          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Possible (uncertain): pneumonia. Procedures: blood culture.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
@@ -871,7 +862,7 @@
             "blood culture"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Documented diagnoses: pneumonia. Procedures: blood culture.",
+          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Possible (uncertain): pneumonia. Procedures: blood culture.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
@@ -884,6 +875,32 @@
             },
             {
               "diagnosis": "blood culture",
+              "code": null,
+              "description": null,
+              "confidence": 0.0,
+              "needs_review": true
+            }
+          ]
+        },
+        {
+          "chief_complaint": null,
+          "symptoms": [
+            "productive cough",
+            "malaise"
+          ],
+          "diagnosis": [
+            "pneumonia"
+          ],
+          "medical_history": [],
+          "medications": [],
+          "procedures": [],
+          "follow_up": null,
+          "summary": "Reported symptoms: productive cough, malaise. Possible (uncertain): pneumonia.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "pneumonia",
               "code": null,
               "description": null,
               "confidence": 0.0,
@@ -906,42 +923,7 @@
             "blood culture"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Documented diagnoses: pneumonia. Procedures: blood culture.",
-          "risk_indicators": [],
-          "urgency": "low",
-          "icd10_codes": [
-            {
-              "diagnosis": "pneumonia",
-              "code": null,
-              "description": null,
-              "confidence": 0.0,
-              "needs_review": true
-            },
-            {
-              "diagnosis": "blood culture",
-              "code": null,
-              "description": null,
-              "confidence": 0.0,
-              "needs_review": true
-            }
-          ]
-        },
-        {
-          "chief_complaint": "productive cough and malaise",
-          "symptoms": [
-            "productive cough",
-            "malaise"
-          ],
-          "diagnosis": [
-            "pneumonia"
-          ],
-          "medical_history": [],
-          "medications": [],
-          "procedures": [
-            "blood culture"
-          ],
-          "follow_up": null,
-          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Documented diagnoses: pneumonia. Procedures: blood culture.",
+          "summary": "Chief complaint: productive cough and malaise. Reported symptoms: productive cough, malaise. Possible (uncertain): pneumonia. Procedures: blood culture.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
@@ -980,9 +962,9 @@
       "icd10_same_codes": true,
       "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": false,
+      "identical": true,
       "identical_ignoring_icd10_confidence": true,
-      "distinct_outputs": 2,
+      "distinct_outputs": 1,
       "outputs": [
         {
           "chief_complaint": null,
@@ -1010,7 +992,7 @@
               "diagnosis": "asthma",
               "code": "J45.909",
               "description": "Unspecified asthma, uncomplicated",
-              "confidence": 0.99,
+              "confidence": 0.95,
               "needs_review": false
             },
             {
@@ -1193,9 +1175,9 @@
       "icd10_same_codes": true,
       "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
-      "identical": false,
-      "identical_ignoring_icd10_confidence": false,
-      "distinct_outputs": 2,
+      "identical": true,
+      "identical_ignoring_icd10_confidence": true,
+      "distinct_outputs": 1,
       "outputs": [
         {
           "chief_complaint": "shortness of breath and fatigue",
@@ -1209,48 +1191,6 @@
           "medical_history": [],
           "medications": [
             {
-              "name": "furosemide",
-              "dose": null,
-              "frequency": null,
-              "duration": null
-            }
-          ],
-          "procedures": [
-            "echocardiogram"
-          ],
-          "follow_up": "Return to clinic in 2 weeks.",
-          "summary": "Chief complaint: shortness of breath and fatigue. Reported symptoms: shortness of breath, fatigue. Documented diagnoses: heart failure. Medications: furosemide.",
-          "risk_indicators": [],
-          "urgency": "low",
-          "icd10_codes": [
-            {
-              "diagnosis": "heart failure",
-              "code": "I50.89",
-              "description": "Other heart failure",
-              "confidence": 0.95,
-              "needs_review": false
-            },
-            {
-              "diagnosis": "echocardiogram",
-              "code": null,
-              "description": null,
-              "confidence": 0.0,
-              "needs_review": true
-            }
-          ]
-        },
-        {
-          "chief_complaint": "shortness of breath and fatigue",
-          "symptoms": [
-            "shortness of breath",
-            "fatigue"
-          ],
-          "diagnosis": [
-            "heart failure"
-          ],
-          "medical_history": [],
-          "medications": [
-            {
               "name": "Furosemide",
               "dose": null,
               "frequency": null,
@@ -1377,17 +1317,17 @@
           "medical_history": [],
           "medications": [
             {
-              "name": "furosemide",
+              "name": "Furosemide",
               "dose": null,
               "frequency": null,
               "duration": null
             }
           ],
           "procedures": [
-            "echocardiogram"
+            "Echocardiogram"
           ],
           "follow_up": "Return to clinic in 2 weeks.",
-          "summary": "Chief complaint: shortness of breath and fatigue. Reported symptoms: shortness of breath, fatigue. Documented diagnoses: heart failure. Medications: furosemide.",
+          "summary": "Chief complaint: shortness of breath and fatigue. Reported symptoms: shortness of breath, fatigue. Documented diagnoses: heart failure. Medications: Furosemide.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
@@ -1399,7 +1339,49 @@
               "needs_review": false
             },
             {
-              "diagnosis": "echocardiogram",
+              "diagnosis": "Echocardiogram",
+              "code": null,
+              "description": null,
+              "confidence": 0.0,
+              "needs_review": true
+            }
+          ]
+        },
+        {
+          "chief_complaint": "shortness of breath and fatigue",
+          "symptoms": [
+            "shortness of breath",
+            "fatigue"
+          ],
+          "diagnosis": [
+            "heart failure"
+          ],
+          "medical_history": [],
+          "medications": [
+            {
+              "name": "Furosemide",
+              "dose": null,
+              "frequency": null,
+              "duration": null
+            }
+          ],
+          "procedures": [
+            "Echocardiogram"
+          ],
+          "follow_up": "Return to clinic in 2 weeks.",
+          "summary": "Chief complaint: shortness of breath and fatigue. Reported symptoms: shortness of breath, fatigue. Documented diagnoses: heart failure. Medications: Furosemide.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "heart failure",
+              "code": "I50.89",
+              "description": "Other heart failure",
+              "confidence": 0.95,
+              "needs_review": false
+            },
+            {
+              "diagnosis": "Echocardiogram",
               "code": null,
               "description": null,
               "confidence": 0.0,
@@ -1576,12 +1558,12 @@
         "urgency": 1.0,
         "follow_up": 1.0
       },
-      "icd10_same_codes": false,
-      "icd10_pairwise_jaccard": 0.6,
+      "icd10_same_codes": true,
+      "icd10_pairwise_jaccard": 1.0,
       "urgency_same": true,
       "identical": false,
-      "identical_ignoring_icd10_confidence": false,
-      "distinct_outputs": 3,
+      "identical_ignoring_icd10_confidence": true,
+      "distinct_outputs": 2,
       "outputs": [
         {
           "chief_complaint": "severe abdominal pain",
@@ -1597,79 +1579,7 @@
             "CT scan"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Documented diagnoses: appendicitis. Procedures: CT scan.",
-          "risk_indicators": [
-            "severe"
-          ],
-          "urgency": "high",
-          "icd10_codes": [
-            {
-              "diagnosis": "appendicitis",
-              "code": "K35.80",
-              "description": "Unspecified acute appendicitis",
-              "confidence": 0.7,
-              "needs_review": true
-            },
-            {
-              "diagnosis": "CT scan",
-              "code": null,
-              "description": null,
-              "confidence": 0.0,
-              "needs_review": true
-            }
-          ]
-        },
-        {
-          "chief_complaint": "severe abdominal pain",
-          "symptoms": [
-            "severe abdominal pain"
-          ],
-          "diagnosis": [
-            "appendicitis"
-          ],
-          "medical_history": [],
-          "medications": [],
-          "procedures": [
-            "CT scan"
-          ],
-          "follow_up": null,
-          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Documented diagnoses: appendicitis. Procedures: CT scan.",
-          "risk_indicators": [
-            "severe"
-          ],
-          "urgency": "high",
-          "icd10_codes": [
-            {
-              "diagnosis": "appendicitis",
-              "code": "K35.80",
-              "description": "Unspecified acute appendicitis",
-              "confidence": 0.7,
-              "needs_review": true
-            },
-            {
-              "diagnosis": "CT scan",
-              "code": null,
-              "description": null,
-              "confidence": 0.0,
-              "needs_review": true
-            }
-          ]
-        },
-        {
-          "chief_complaint": "severe abdominal pain",
-          "symptoms": [
-            "severe abdominal pain"
-          ],
-          "diagnosis": [
-            "appendicitis"
-          ],
-          "medical_history": [],
-          "medications": [],
-          "procedures": [
-            "CT scan"
-          ],
-          "follow_up": null,
-          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Documented diagnoses: appendicitis. Procedures: CT scan.",
+          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Possible (uncertain): appendicitis. Procedures: CT scan.",
           "risk_indicators": [
             "severe"
           ],
@@ -1705,7 +1615,7 @@
             "CT scan"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Documented diagnoses: appendicitis. Procedures: CT scan.",
+          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Possible (uncertain): appendicitis. Procedures: CT scan.",
           "risk_indicators": [
             "severe"
           ],
@@ -1713,10 +1623,10 @@
           "icd10_codes": [
             {
               "diagnosis": "appendicitis",
-              "code": "K35.80",
-              "description": "Unspecified acute appendicitis",
-              "confidence": 0.7,
-              "needs_review": true
+              "code": "K37",
+              "description": "Unspecified appendicitis",
+              "confidence": 0.9,
+              "needs_review": false
             },
             {
               "diagnosis": "CT scan",
@@ -1741,7 +1651,7 @@
             "CT scan"
           ],
           "follow_up": null,
-          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Documented diagnoses: appendicitis. Procedures: CT scan.",
+          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Possible (uncertain): appendicitis. Procedures: CT scan.",
           "risk_indicators": [
             "severe"
           ],
@@ -1749,8 +1659,80 @@
           "icd10_codes": [
             {
               "diagnosis": "appendicitis",
-              "code": "K35.80",
-              "description": "Unspecified acute appendicitis",
+              "code": "K37",
+              "description": "Unspecified appendicitis",
+              "confidence": 0.9,
+              "needs_review": false
+            },
+            {
+              "diagnosis": "CT scan",
+              "code": null,
+              "description": null,
+              "confidence": 0.0,
+              "needs_review": true
+            }
+          ]
+        },
+        {
+          "chief_complaint": "severe abdominal pain",
+          "symptoms": [
+            "severe abdominal pain"
+          ],
+          "diagnosis": [
+            "appendicitis"
+          ],
+          "medical_history": [],
+          "medications": [],
+          "procedures": [
+            "CT scan"
+          ],
+          "follow_up": null,
+          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Possible (uncertain): appendicitis. Procedures: CT scan.",
+          "risk_indicators": [
+            "severe"
+          ],
+          "urgency": "high",
+          "icd10_codes": [
+            {
+              "diagnosis": "appendicitis",
+              "code": "K37",
+              "description": "Unspecified appendicitis",
+              "confidence": 0.8,
+              "needs_review": false
+            },
+            {
+              "diagnosis": "CT scan",
+              "code": null,
+              "description": null,
+              "confidence": 0.0,
+              "needs_review": true
+            }
+          ]
+        },
+        {
+          "chief_complaint": "severe abdominal pain",
+          "symptoms": [
+            "severe abdominal pain"
+          ],
+          "diagnosis": [
+            "appendicitis"
+          ],
+          "medical_history": [],
+          "medications": [],
+          "procedures": [
+            "CT scan"
+          ],
+          "follow_up": null,
+          "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain. Possible (uncertain): appendicitis. Procedures: CT scan.",
+          "risk_indicators": [
+            "severe"
+          ],
+          "urgency": "high",
+          "icd10_codes": [
+            {
+              "diagnosis": "appendicitis",
+              "code": "K37",
+              "description": "Unspecified appendicitis",
               "confidence": 0.8,
               "needs_review": false
             },
@@ -1767,13 +1749,24 @@
     },
     {
       "id": "LM10",
-      "errors": [
-        "LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_<redacted>` service tier `on_demand` on tokens per day (TPD): Limit 200000, Us",
-        "LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_<redacted>` service tier `on_demand` on tokens per day (TPD): Limit 200000, Us",
-        "LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_<redacted>` service tier `on_demand` on tokens per day (TPD): Limit 200000, Us",
-        "LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_<redacted>` service tier `on_demand` on tokens per day (TPD): Limit 200000, Us"
-      ],
-      "runs": 1,
+      "errors": [],
+      "runs": 5,
+      "fields": {
+        "symptoms": 1.0,
+        "diagnosis": 1.0,
+        "medical_history": 1.0,
+        "medications": 1.0,
+        "procedures": 1.0,
+        "chief_complaint": 1.0,
+        "urgency": 1.0,
+        "follow_up": 0.4
+      },
+      "icd10_same_codes": true,
+      "icd10_pairwise_jaccard": 1.0,
+      "urgency_same": true,
+      "identical": false,
+      "identical_ignoring_icd10_confidence": false,
+      "distinct_outputs": 2,
       "outputs": [
         {
           "chief_complaint": null,
@@ -1793,6 +1786,126 @@
           "procedures": [],
           "follow_up": null,
           "summary": "History: hypertension. Medications: lisinopril.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "hypertension",
+              "code": "I10",
+              "description": "Essential (primary) hypertension",
+              "confidence": 0.99,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": null,
+          "symptoms": [],
+          "diagnosis": [],
+          "medical_history": [
+            "hypertension"
+          ],
+          "medications": [
+            {
+              "name": "lisinopril",
+              "dose": "10 mg",
+              "frequency": "daily",
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": "Follow-up for hypertension.",
+          "summary": "History: hypertension. Medications: lisinopril. Plan/follow-up: Follow-up for hypertension.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "hypertension",
+              "code": "I10",
+              "description": "Essential (primary) hypertension",
+              "confidence": 0.99,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": null,
+          "symptoms": [],
+          "diagnosis": [],
+          "medical_history": [
+            "hypertension"
+          ],
+          "medications": [
+            {
+              "name": "lisinopril",
+              "dose": "10 mg",
+              "frequency": "daily",
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": "Follow-up for hypertension.",
+          "summary": "History: hypertension. Medications: lisinopril. Plan/follow-up: Follow-up for hypertension.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "hypertension",
+              "code": "I10",
+              "description": "Essential (primary) hypertension",
+              "confidence": 0.99,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": null,
+          "symptoms": [],
+          "diagnosis": [],
+          "medical_history": [
+            "hypertension"
+          ],
+          "medications": [
+            {
+              "name": "lisinopril",
+              "dose": "10 mg",
+              "frequency": "daily",
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": null,
+          "summary": "History: hypertension. Medications: lisinopril.",
+          "risk_indicators": [],
+          "urgency": "low",
+          "icd10_codes": [
+            {
+              "diagnosis": "hypertension",
+              "code": "I10",
+              "description": "Essential (primary) hypertension",
+              "confidence": 0.99,
+              "needs_review": false
+            }
+          ]
+        },
+        {
+          "chief_complaint": null,
+          "symptoms": [],
+          "diagnosis": [],
+          "medical_history": [
+            "hypertension"
+          ],
+          "medications": [
+            {
+              "name": "lisinopril",
+              "dose": "10 mg",
+              "frequency": "daily",
+              "duration": null
+            }
+          ],
+          "procedures": [],
+          "follow_up": "Follow-up for hypertension.",
+          "summary": "History: hypertension. Medications: lisinopril. Plan/follow-up: Follow-up for hypertension.",
           "risk_indicators": [],
           "urgency": "low",
           "icd10_codes": [
