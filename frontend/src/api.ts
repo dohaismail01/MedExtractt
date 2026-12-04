@@ -25,7 +25,7 @@ async function postExtract<T>(path: string, req: ExtractRequest): Promise<T> {
   } catch {
     throw new ApiError(
       `Cannot reach the API at ${API_URL}. Is the backend running ` +
-        `(uvicorn medextract.api.app:app --reload)?`,
+        `(uvicorn medextract.interfaces.api:app --reload)?`,
       0
     );
   }

@@ -10,8 +10,7 @@ rather than serving canned data.
 ICD-10-PCS (procedures) has no free online search service, so ``supports_pcs``
 is False and the coder leaves procedures uncoded (``resolution_path`` entry
 ``"pcs_unsupported"``). Only the extracted clinical *term* (e.g. "hypertension")
-is ever sent to the service — never the note or any PHI.
-"""
+is ever sent to the service — never the note or any PHI."""
 
 from __future__ import annotations
 
@@ -118,3 +117,30 @@ def get_source(name: str = "nlm") -> Icd10Source:
     Service. There is no local backend or fallback by design (the coder's mission
     is to search online); tests inject a fake source instead of hitting the network."""
     return NlmOnlineSource()
+
+
+# ----------------------------------------------------------------------------
+# Retrieval tools
+# Tool definitions exposed to the ICD-10 coder.
+#
+# Thin wrappers over the source adapter. Each call is counted by the coder so the
+# per-term and per-note bounds are enforced. No LLM calls happen here.
+# ----------------------------------------------------------------------------
+
+class Icd10Tools:
+    def __init__(self, source: Icd10Source) -> None:
+        self.source = source
+        self.calls = 0
+
+    @property
+    def supports_pcs(self) -> bool:
+        return self.source.supports_pcs
+
+    def search_codes(self, query: str, code_type: str = "CM", search_by: str = "description",
+                     limit: int = 5) -> List[Candidate]:
+        self.calls += 1
+        return self.source.search(query, code_type=code_type, limit=limit)
+
+    def validate_code(self, code: str) -> bool:
+        self.calls += 1
+        return self.source.validate(code)

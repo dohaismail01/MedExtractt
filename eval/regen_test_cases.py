@@ -1,19 +1,6 @@
-"""Re-run saved test cases through the full pipeline and overwrite their JSON.
-
-Each file in ``examples/test_cases/`` holds the note, the rich output and the
-flat ``/extract`` output under ``"flat"``. This script reads the note from each
-named file, runs the live pipeline (model and ICD-10 mode from ``.env``), and
-writes the new output back in the same shape.
-
-Usage (repo root)::
-
-    python -m eval.regen_test_cases TC01 TC11
-    python -m eval.regen_test_cases TC01 TC11 --sleep 30
-
-After a run, check ``icd10_codes[*].resolution_path``: a ``fallback:deterministic``
-entry means the ICD-10 selection call hit a rate limit. Wait a minute and re-run
-that case.
-"""
+"""Re-runs saved test cases through the live pipeline and overwrites their outputs.
+Run: python -m eval.regen_test_cases TC01 TC11 [--sleep 30]
+Writes: examples/test_cases.json (the named cases only)."""
 
 from __future__ import annotations
 
@@ -23,17 +10,10 @@ import time
 from pathlib import Path
 from typing import List
 
-from medextract.brief import to_brief
-from medextract.service import run
+from medextract.core.schemas import to_brief
+from medextract.core.service import run
 
-CASES_DIR = Path(__file__).resolve().parent.parent / "examples" / "test_cases"
-
-
-def _find(case_id: str) -> Path:
-    matches = sorted(CASES_DIR.glob(f"{case_id}_*.json"))
-    if not matches:
-        raise SystemExit(f"no test case file for {case_id} in {CASES_DIR}")
-    return matches[0]
+CASES_FILE = Path(__file__).resolve().parent.parent / "examples" / "test_cases.json"
 
 
 def _fallbacks(data: dict) -> List[str]:
@@ -51,20 +31,23 @@ def main() -> None:
                     help="seconds between cases (pacing for a tokens-per-minute limit)")
     args = ap.parse_args()
 
+    cases = json.loads(CASES_FILE.read_text(encoding="utf-8"))
+    for case_id in args.cases:
+        if case_id not in cases:
+            raise SystemExit(f"no test case {case_id} in {CASES_FILE}")
     for i, case_id in enumerate(args.cases):
         if i:
             time.sleep(args.sleep)
-        path = _find(case_id)
-        note = json.loads(path.read_text(encoding="utf-8"))["note"]
+        note = cases[case_id]["input"]
         resp = run(note)
-        data = {"note": note}
-        data.update(resp.model_dump(mode="json"))
-        data["note"] = note
+        data = resp.model_dump(mode="json")
         data["flat"] = to_brief(resp)
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        cases[case_id] = {"input": note, "output": data}
+        # write after each case so a later failure keeps the earlier results
+        CASES_FILE.write_text(json.dumps(cases, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         fb = _fallbacks(data)
         status = f"RATE-LIMIT FALLBACK on: {', '.join(fb)}" if fb else "clean (no fallback)"
-        print(f"{case_id}: wrote {path.name} — {status}")
+        print(f"{case_id}: updated {CASES_FILE.name} — {status}")
 
 
 if __name__ == "__main__":

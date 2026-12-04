@@ -1,23 +1,6 @@
-"""Grounding-robustness evaluation (PRIORITY 1 / 12).
-
-Measures how well the evidence-grounding layer rejects UNSUPPORTED facts while
-keeping SUPPORTED ones. Unlike run_eval (which runs the LLM), this feeds crafted
-LLM outputs directly into ``ground()`` so the grounding decision is isolated and
-deterministic - no model, no network.
-
-Dataset: ``eval/datasets/grounding_adversarial.jsonl``. Each row is a
-``{note, injected, expected}`` triple where ``injected`` is a flat LLM output and
-``expected`` is "reject" (the fact is unsupported and must be dropped) or "keep"
-(the fact is supported and must survive).
-
-Reported metrics:
-  * rejection_rate  - of the facts that SHOULD be rejected, how many were
-  * retention_rate  - of the facts that SHOULD be kept, how many were
-  * false_accept    - unsupported facts wrongly kept (the dangerous error)
-  * false_reject    - supported facts wrongly dropped (a recall cost)
-
-    python -m eval.grounding_eval
-"""
+"""Grounding eval: feeds crafted LLM outputs to ground() and checks unsupported facts are dropped (no LLM).
+Run: python -m eval.grounding_eval
+Prints: the JSON report to stdout (the cited copy is eval/reports/grounding_20261203T164657Z.json)."""
 
 from __future__ import annotations
 
@@ -28,9 +11,9 @@ from typing import Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from medextract.config import get_settings  # noqa: E402
-from medextract.pipeline.validate import ground  # noqa: E402
-from medextract.schemas import LLMExtraction  # noqa: E402
+from medextract.core.config import get_settings  # noqa: E402
+from medextract.grounding.validate import ground  # noqa: E402
+from medextract.core.schemas import LLMExtraction  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT = ROOT / "datasets" / "grounding_adversarial.jsonl"

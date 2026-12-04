@@ -1,4 +1,4 @@
-// Mirrors the API's flat response (medextract/brief.py -> to_brief), which is
+// Mirrors the API's flat response (medextract/schemas.py -> to_brief), which is
 // the project brief's exact required schema. Evidence offsets / status / meta
 // live only inside the backend; they are not sent to the client.
 

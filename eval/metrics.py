@@ -1,4 +1,6 @@
-"""Evaluation metrics."""
+"""Metric helpers (P/R/F1, Jaccard, label-free checks) used by the eval scripts.
+Run: imported by eval/run_eval.py; not run on its own.
+Writes: nothing."""
 
 from __future__ import annotations
 
@@ -33,12 +35,6 @@ class Accumulator:
     icd_invalid: int = 0   # emitted codes that fail an independent NLM lookup
     icd_emitted: int = 0   # non-null codes emitted for gold-labelled terms
     icd_wrong: int = 0     # emitted, valid-looking, but != gold code
-    # Medication names vs a model-written reference (not hand gold), e.g. the
-    # GPT-4 summaries of AGBonnet/augmented-clinical-notes. Kept apart from tp/fp/fn.
-    ref_tp: int = 0
-    ref_fp: int = 0
-    ref_fn: int = 0
-    ref_notes: int = 0
     urg_correct: int = 0
     urg_total: int = 0
     unsupported: int = 0
@@ -60,15 +56,9 @@ class Accumulator:
             "model": model,
             "icd10_mode": icd10_mode,
             "dataset": dataset,
-            # None when the dataset has no gold labels (e.g. the AGBonnet set):
-            # P/R/F1 cannot be computed, but the label-free metrics below still can.
+            # None when the dataset has no gold labels: P/R/F1 cannot be computed,
+            # but the label-free metrics below still can.
             "extraction": prf(self.tp, self.fp, self.fn) if graded else None,
-            # Precision: our medication names vs every named treatment in the
-            # reference. Recall: reference treatments with a dose or frequency.
-            "reference_medications": (
-                prf(self.ref_tp, self.ref_fp, self.ref_fn) if self.ref_notes else None
-            ),
-            "reference_notes": self.ref_notes,
             "unsupported_extraction_rate": round(self.unsupported / max(1, self.pred_facts), 3),
             "incoherent_extraction_rate": round(self.incoherent / max(1, self.pred_facts), 3),
             "schema_first_pass_validity": round(self.first_pass_valid / max(1, self.notes), 3),

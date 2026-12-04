@@ -7,7 +7,7 @@ Two modes (``MEDEXTRACT_ICD10_MODE``):
   service; the LLM sees the term, its evidence span and the numbered candidate
   list, plus the other conditions coded from the same note so it can pick a
   combination code (e.g. E11.65 for diabetes + hyperglycemia) (prompt
-  ``icd10_select.md``), and returns ``{"index", "confidence",
+  ``select_prompt.md``), and returns ``{"index", "confidence",
   "reason"}``. The pick is rejected unless the index is in range, the confidence
   is at least ``MEDEXTRACT_ICD10_MIN_CONF`` and the code re-validates. The LLM
   can only choose among retrieved codes; it cannot introduce one.
@@ -24,14 +24,14 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from typing import List, Optional, Tuple
 
-from ..config import Settings
-from ..llm.base import LLMClient, LLMError
-from ..prompts import get_prompt
-from ..schemas import ClinicalFact, ExtractionResult, ICD10Suggestion, Status
-from .source import Candidate, Icd10Source, get_source
-from .tools import Icd10Tools
+from ..core.config import Settings
+from ..llm.client import LLMClient, LLMError
+from ..core.schemas import ClinicalFact, ExtractionResult, ICD10Suggestion, Status
+from .source import Candidate, Icd10Source, Icd10Tools, get_source
 
 # Statuses worth coding. Negated / family_history are excluded: coding a denied
 # condition or a relative's condition would misrepresent the patient's record.
@@ -52,9 +52,10 @@ _SELECT_SYSTEM = "You output only valid JSON. No markdown, no commentary."
 _JSON_OBJ = re.compile(r"\{.*\}", re.S)
 
 
+@lru_cache
 def _select_prompt() -> str:
     # drop the leading HTML version comment; it is for humans, not the model
-    lines = get_prompt("icd10_select").splitlines()
+    lines = (Path(__file__).resolve().parent / "select_prompt.md").read_text(encoding="utf-8").splitlines()
     return "\n".join(l for l in lines if not l.lstrip().startswith("<!--")).strip()
 
 
@@ -66,7 +67,7 @@ def _short(text: object, n: int = 160) -> str:
 class Icd10Coder:
     def __init__(self, source: Optional[Icd10Source] = None, cfg: Optional[Settings] = None,
                  client: Optional[LLMClient] = None):
-        from ..config import settings as default
+        from ..core.config import settings as default
         self.cfg = cfg or default
         self.source = source or get_source(self.cfg.icd10_backend)
         # The LLM used for RAG selection. Without one, RAG mode falls back to

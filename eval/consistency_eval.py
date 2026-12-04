@@ -1,28 +1,6 @@
-"""Run-to-run consistency of the full pipeline (brief item 5: CONSISTENCY).
-
-Takes N notes and runs each through the full pipeline K times with identical
-settings (temperature 0, same prompt, same ICD-10 mode). A hosted LLM is not
-guaranteed to be deterministic even at temperature 0, so this measures how much
-the *final, validated* output actually varies:
-
-* per-field agreement - mean pairwise Jaccard across the K runs for list fields
-  (symptoms, diagnosis, medical_history, medications, procedures), exact match
-  for scalars (chief_complaint, urgency, follow_up);
-* ICD-10 code agreement - share of notes whose set of non-null codes is the same
-  in all K runs (plus mean pairwise Jaccard of those sets);
-* urgency agreement - share of notes with the same urgency in all K runs;
-* full-output identity - share of notes whose whole flat output is identical in
-  all K runs (also reported ignoring the ICD-10 confidence numbers).
-
-Usage:
-    python -m eval.consistency_eval                       # 10 notes x 5 runs, rag
-    python -m eval.consistency_eval --n 10 --k 5 --icd10-mode deterministic
-    python -m eval.consistency_eval --dataset eval/datasets/labeled_mini.jsonl --sleep 3
-
-Writes eval/reports/consistency_<timestamp>.{json,md}. Calls are paced with
---sleep between runs; 429s are handled by the LLM client's retry/backoff.
-Requires a real LLM configured via env (see .env.example).
-"""
+"""Consistency eval: runs the first N notes K times each and measures how much the output varies.
+Run: python -m eval.consistency_eval [--n 10] [--k 5] [--icd10-mode rag] [--model ID]
+Writes: eval/reports/consistency_<timestamp>.json and .md."""
 
 from __future__ import annotations
 
@@ -138,11 +116,12 @@ def aggregate(per_note: List[Dict[str, Any]]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------- runner
 def run(dataset: Path, n: int, k: int, icd10_mode: Optional[str], sleep: float,
         model: Optional[str] = None) -> Dict[str, Any]:
-    from medextract.brief import to_brief
-    from medextract.config import get_settings
-    from medextract.llm.base import LLMError
-    from medextract.service import run as run_pipeline
-    from medextract.schemas import ExtractionFailed
+    from medextract.core.schemas import to_brief
+    from medextract.core.config import get_settings
+    from medextract.extraction.extract import PROMPT_ID
+    from medextract.llm.client import LLMError
+    from medextract.core.service import run as run_pipeline
+    from medextract.core.schemas import ExtractionFailed
 
     update: Dict[str, Any] = {}
     if icd10_mode:
@@ -184,7 +163,7 @@ def run(dataset: Path, n: int, k: int, icd10_mode: Optional[str], sleep: float,
     return {
         "dataset": str(dataset),
         "model": cfg.model,
-        "prompt_version": cfg.prompt_version,
+        "prompt_version": PROMPT_ID,  # kept for report compatibility
         "icd10_mode": cfg.icd10_mode,
         "n_notes": len(rows),
         "k_runs": k,

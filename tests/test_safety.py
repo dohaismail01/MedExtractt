@@ -1,11 +1,8 @@
+"""Safety engine: note validation and identifier masking."""
+
 import pytest
 
-from medextract.safety import (
-    NoteValidationError,
-    contains_phi,
-    redact_phi,
-    validate_note,
-)
+from medextract.safety.safety import NoteValidationError, contains_phi, redact_phi, validate_note
 
 
 def test_validate_rejects_empty():

@@ -1,0 +1,218 @@
+"""Data contracts. Pydantic v2.
+
+These models are the interface between every stage - no dicts cross module
+boundaries. The LLM is asked for a *flatter* shape (evidence as a plain
+string); ``grounding/validate.py`` lifts that into ``Evidence`` with offsets.
+Keep the LLM-facing schema simple; keep the internal schema strict.
+
+Conventions: missing scalar -> null; missing list -> []. Never omit a key."""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class Status(str, Enum):
+    PRESENT = "present"
+    NEGATED = "negated"
+    HISTORICAL = "historical"
+    FAMILY_HISTORY = "family_history"
+    UNCERTAIN = "uncertain"
+
+
+Urgency = Literal["routine", "elevated", "urgent"]
+CodeSystem = Literal["ICD-10-CM", "ICD-10-PCS"]
+
+
+# ---------------------------------------------------------------------------
+# Internal (strict) models
+# ---------------------------------------------------------------------------
+class Evidence(BaseModel):
+    text: str  # verbatim span from the note
+    start: Optional[int] = None  # filled by the validator, not the LLM
+    end: Optional[int] = None
+
+
+class ClinicalFact(BaseModel):
+    text: str
+    status: Status = Status.PRESENT
+    evidence: Evidence
+
+
+class Medication(BaseModel):
+    name: str
+    dose: Optional[str] = None
+    frequency: Optional[str] = None
+    duration: Optional[str] = None
+    evidence: Evidence
+
+
+class ICD10Suggestion(BaseModel):
+    source_term: str  # the validated diagnosis/procedure text
+    code: Optional[str] = None  # None when confidence insufficient
+    description: Optional[str] = None
+    code_system: Optional[CodeSystem] = None
+    confidence: float = Field(ge=0.0, le=1.0)
+    needs_review: bool
+    resolution_path: List[str] = Field(default_factory=list)  # audit trail
+
+
+class RiskIndicator(BaseModel):
+    term: str  # e.g. "severe", "radiating"
+    evidence: Evidence
+
+
+class ExtractionResult(BaseModel):
+    chief_complaint: Optional[ClinicalFact] = None
+    symptoms: List[ClinicalFact] = Field(default_factory=list)
+    diagnosis: List[ClinicalFact] = Field(default_factory=list)
+    medical_history: List[ClinicalFact] = Field(default_factory=list)
+    medications: List[Medication] = Field(default_factory=list)
+    procedures: List[ClinicalFact] = Field(default_factory=list)
+    follow_up: Optional[str] = None
+
+
+class RunMeta(BaseModel):
+    prompt_version: str
+    model: str
+    repair_attempts: int = 0
+    unsupported_dropped: int = 0
+    incoherent_dropped: int = 0  # subset of unsupported: evidence found but did not support the fact
+    icd10_tool_calls: int = 0
+    latency_ms: int = 0
+
+
+class MedExtractResponse(ExtractionResult):
+    summary: Optional[str] = None
+    risk_indicators: List[RiskIndicator] = Field(default_factory=list)
+    urgency: Optional[Urgency] = None
+    icd10_codes: List[ICD10Suggestion] = Field(default_factory=list)
+    meta: RunMeta
+
+
+# ---------------------------------------------------------------------------
+# LLM-facing (flat) models: evidence is a plain string. The extractor produces
+# this; the validator lifts it into the strict models above.
+# ---------------------------------------------------------------------------
+class FlatFact(BaseModel):
+    text: str
+    status: Status = Status.PRESENT
+    evidence: str
+
+
+class FlatMedication(BaseModel):
+    name: str
+    dose: Optional[str] = None
+    frequency: Optional[str] = None
+    duration: Optional[str] = None
+    evidence: str
+
+
+class FlatCC(BaseModel):
+    text: str
+    evidence: str
+
+
+class LLMExtraction(BaseModel):
+    chief_complaint: Optional[FlatCC] = None
+    symptoms: List[FlatFact] = Field(default_factory=list)
+    diagnosis: List[FlatFact] = Field(default_factory=list)
+    medical_history: List[FlatFact] = Field(default_factory=list)
+    medications: List[FlatMedication] = Field(default_factory=list)
+    procedures: List[FlatFact] = Field(default_factory=list)
+    follow_up: Optional[str] = None
+
+
+class ExtractionFailed(Exception):
+    """Raised when extraction cannot produce a valid object within the repair budget."""
+
+    def __init__(self, details: List[str]):
+        self.details = details
+        super().__init__("; ".join(details) if details else "extraction failed")
+
+
+# ----------------------------------------------------------------------------
+# Flat output (to_brief)
+# Assignment-conformant output serializer.
+#
+# The internal pipeline works with the rich models in ``schemas.py`` (facts carry
+# ``status`` + ``evidence`` offsets, urgency is routine/elevated/urgent, and a
+# ``meta`` block is attached) because evidence grounding is what keeps extraction
+# closed-world / non-hallucinated. The *API*, however, must return exactly the
+# flat JSON schema defined in the project brief:
+#
+#     {
+#       "chief_complaint": null,          # string
+#       "symptoms": [],                   # string[]
+#       "diagnosis": [],                  # string[]
+#       "medical_history": [],            # string[]
+#       "medications": [ {name,dose,frequency,duration} ],
+#       "procedures": [],                 # string[]
+#       "follow_up": null,                # string
+#       "summary": null,                  # string
+#       "risk_indicators": [],            # string[]
+#       "urgency": null,                  # "low" | "medium" | "high"
+#       "icd10_codes": [ ... ]            # bonus: diagnosis -> code (or null)
+#     }
+#
+# This module is the single place that flattens the rich model to that shape.
+# Negated and family-history facts are excluded from the affirmative arrays so a
+# denied or relative's symptom is never listed as one the patient has (the flat
+# schema has no field to mark status). Missing scalar -> null; missing list -> [].
+# ----------------------------------------------------------------------------
+
+# Internal documentation-based urgency -> the brief's low/medium/high vocabulary.
+_URGENCY_MAP: Dict[str, str] = {
+    "routine": "low",
+    "elevated": "medium",
+    "urgent": "high",
+}
+
+# Facts that represent something the patient affirmatively has / had. Negated and
+# family-history facts are dropped from the flat lists (no field to express them).
+_AFFIRMATIVE = {Status.PRESENT, Status.HISTORICAL, Status.UNCERTAIN}
+
+
+def _texts(facts: List[ClinicalFact]) -> List[str]:
+    return [f.text for f in facts if f.status in _AFFIRMATIVE]
+
+
+def to_brief(resp: MedExtractResponse) -> Dict[str, Any]:
+    """Flatten a rich ``MedExtractResponse`` to the brief's exact JSON schema."""
+    urgency: Optional[str] = _URGENCY_MAP.get(resp.urgency) if resp.urgency else None
+
+    return {
+        "chief_complaint": resp.chief_complaint.text if resp.chief_complaint else None,
+        "symptoms": _texts(resp.symptoms),
+        "diagnosis": _texts(resp.diagnosis),
+        "medical_history": _texts(resp.medical_history),
+        "medications": [
+            {
+                "name": m.name,
+                "dose": m.dose,
+                "frequency": m.frequency,
+                "duration": m.duration,
+            }
+            for m in resp.medications
+        ],
+        "procedures": _texts(resp.procedures),
+        "follow_up": resp.follow_up,
+        "summary": resp.summary,
+        "risk_indicators": [r.term for r in resp.risk_indicators],
+        "urgency": urgency,
+        # Bonus (brief §10): map each extracted diagnosis/procedure to a code, or
+        # null when the coder could not confidently resolve one.
+        "icd10_codes": [
+            {
+                "diagnosis": c.source_term,
+                "code": c.code,
+                "description": c.description,
+                "confidence": round(c.confidence, 3),
+                "needs_review": c.needs_review,
+            }
+            for c in resp.icd10_codes
+        ],
+    }

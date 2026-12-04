@@ -2,7 +2,7 @@
 
 The suite must be hermetic: no test may call a real LLM or the NLM service. A
 developer's local .env points the pipeline at a real LLM (e.g. Groq), so the
-settings below are set BEFORE ``medextract.config`` is imported (environment
+settings below are set BEFORE ``medextract.core.config`` is imported (environment
 variables win over .env), and fixtures inject a mocked LLM client and a fake
 ICD-10 source.
 """
@@ -115,7 +115,7 @@ def mock_llm(monkeypatch):
     return a ScriptedClient. Returns a setter ``mock_llm(*outputs)`` so a test can
     supply the exact model output(s) it needs; unset, the LLM returns an empty
     (but valid) extraction."""
-    from medextract import service
+    from medextract.core import service
 
     state = {"client": ScriptedClient([_DEFAULT_OUTPUT])}
     monkeypatch.setattr(service, "get_client", lambda cfg=None: state["client"])
@@ -131,7 +131,7 @@ def mock_llm(monkeypatch):
 def scripted_run(mock_llm):
     """Return ``run_with(note, outputs, **kwargs)`` that runs the real pipeline
     pipeline with a ScriptedClient (built from ``outputs``) standing in for the LLM."""
-    from medextract import service
+    from medextract.core import service
 
     def run_with(note, outputs, **kwargs):
         client = mock_llm(*outputs)

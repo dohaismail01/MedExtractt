@@ -10,20 +10,20 @@ venv/
 *.egg-info/
 .DS_Store
 
-# eval reports: final real runs are tracked as evidence (eval_*, consistency_*).
-# Per-note run dumps (runs/) are not.
+# eval reports: only the .md summary of each cited run is tracked (the grounding
+# eval writes JSON only). Per-note run dumps (runs/) are not tracked.
 eval/reports/runs/
+eval/reports/*.json
+!eval/reports/grounding_*.json
 
 # developer-only local dev log
 HANDOFF.md
 
-# saved extraction outputs (may contain clinical text). examples/test_cases/*.json
-# are author-written test notes (no PHI) and are tracked as test-case evidence.
+# saved extraction outputs (may contain clinical text). examples/test_cases.json
+# holds author-written test notes (no PHI) and is tracked as test-case evidence.
 outputs/
 examples/*
-!examples/test_cases/
-examples/test_cases/*
-!examples/test_cases/*.json
+!examples/test_cases.json
 
 # frontend build output and dependencies
 frontend/dist/
