@@ -1,9 +1,11 @@
-"""The pipeline: run(note) is what the API, CLI and eval scripts call.
-
-Read top to bottom, run() calls each engine in order:
-safety -> extraction (+repair) -> grounding -> icd10 -> reporting -> output.
-Stages after grounding read validated facts only; they never see the raw note
-(except risk, which matches its word list against validated evidence spans).
+"""service
+Purpose: the pipeline. run(note) calls each engine in order:
+         safety -> extraction (+repair) -> grounding -> icd10 -> reporting -> output.
+         Stages after grounding see validated facts only, never the raw note
+         (risk matches its word list against validated evidence spans).
+Input:   a clinical note (str), optional Settings
+Output:  MedExtractResponse (rich result with run metadata)
+Uses LLM: yes, through extraction and icd10
 """
 
 from __future__ import annotations
@@ -11,14 +13,12 @@ from __future__ import annotations
 import time
 from typing import Optional
 
-from ..extraction.extract import PROMPT_ID
-from ..extraction.repair import run_extract_validated
-from ..icd10.coder import Icd10Coder
-from ..llm.client import get_client
-from ..reporting.risk import assess
-from ..reporting.summary import build_summary
-from ..safety.safety import redact_phi, validate_note
 from .config import Settings, settings as default_settings
+from .extraction import PROMPT_ID, run_extract_validated
+from .icd10 import Icd10Coder
+from .llm import get_client
+from .reporting import assess, build_summary
+from .safety import validate_note
 from .schemas import MedExtractResponse, RunMeta
 
 
@@ -31,10 +31,8 @@ def run(
     cfg = cfg or default_settings
     t0 = time.perf_counter()
 
-    # 1. safety: reject empty or oversized notes; optionally mask identifiers
+    # 1. safety: reject empty or oversized notes
     note = validate_note(note, cfg.max_note_bytes)
-    if cfg.redact_input:
-        note, _ = redact_phi(note)
 
     # 2-3. extraction (+repair) and grounding: one LLM call, schema check, at most
     # 2 repair calls, then every fact is checked against the note (grounding engine)

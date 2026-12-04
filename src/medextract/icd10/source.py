@@ -1,16 +1,11 @@
-"""ICD-10 data backend adapter.
-
-The ICD-10 coder's mission is to **search online** for a code — there is
-no local code database and no local fallback. ``NlmOnlineSource`` queries the
-public US National Library of Medicine Clinical Table Search Service for
-ICD-10-CM (diagnosis) codes. If the service cannot be reached, the source
-returns nothing and the coder abstains (``code: null``, ``needs_review: true``)
-rather than serving canned data.
-
-ICD-10-PCS (procedures) has no free online search service, so ``supports_pcs``
-is False and the coder leaves procedures uncoded (``resolution_path`` entry
-``"pcs_unsupported"``). Only the extracted clinical *term* (e.g. "hypertension")
-is ever sent to the service — never the note or any PHI."""
+"""icd10.source
+Purpose: search and validate ICD-10-CM codes with the public NLM Clinical Table
+         Search Service. On any network error it returns nothing, so the coder
+         abstains. Only the term is sent, never the note. No ICD-10-PCS source.
+Input:   a term or a code
+Output:  Candidate list / True-False
+Uses LLM: no
+"""
 
 from __future__ import annotations
 
@@ -112,7 +107,7 @@ class NlmOnlineSource:
         return self.lookup(code) is not None
 
 
-def get_source(name: str = "nlm") -> Icd10Source:
+def get_source() -> Icd10Source:
     """The ICD-10 backend. Online-only: always the live NLM Clinical Table Search
     Service. There is no local backend or fallback by design (the coder's mission
     is to search online); tests inject a fake source instead of hitting the network."""
@@ -136,8 +131,7 @@ class Icd10Tools:
     def supports_pcs(self) -> bool:
         return self.source.supports_pcs
 
-    def search_codes(self, query: str, code_type: str = "CM", search_by: str = "description",
-                     limit: int = 5) -> List[Candidate]:
+    def search_codes(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]:
         self.calls += 1
         return self.source.search(query, code_type=code_type, limit=limit)
 

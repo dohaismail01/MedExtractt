@@ -2,7 +2,7 @@
 
 The suite must be hermetic: no test may call a real LLM or the NLM service. A
 developer's local .env points the pipeline at a real LLM (e.g. Groq), so the
-settings below are set BEFORE ``medextract.core.config`` is imported (environment
+settings below are set BEFORE ``medextract.config`` is imported (environment
 variables win over .env), and fixtures inject a mocked LLM client and a fake
 ICD-10 source.
 """
@@ -19,7 +19,7 @@ os.environ["MEDEXTRACT_MODEL"] = "test-model"
 os.environ["MEDEXTRACT_LLM_BASE_URL"] = "http://test.invalid/v1"
 # Pipeline-level tests script the *extraction* output only, so the ICD-10 stage
 # runs in deterministic mode by default here. RAG selection is tested directly
-# with its own mocked client (tests/test_icd10_rag.py).
+# with its own mocked client (tests/test_icd10.py).
 os.environ["MEDEXTRACT_ICD10_MODE"] = "deterministic"
 
 import pytest
@@ -83,7 +83,7 @@ def _offline_icd10(monkeypatch):
     """No test may hit the network for ICD-10. Any coder built via get_source()
     (e.g. inside service.run) gets the deterministic FakeIcd10Source."""
     from medextract.icd10 import coder as coder_mod
-    monkeypatch.setattr(coder_mod, "get_source", lambda name="nlm": FakeIcd10Source())
+    monkeypatch.setattr(coder_mod, "get_source", lambda: FakeIcd10Source())
 
 
 class ScriptedClient:
@@ -115,7 +115,7 @@ def mock_llm(monkeypatch):
     return a ScriptedClient. Returns a setter ``mock_llm(*outputs)`` so a test can
     supply the exact model output(s) it needs; unset, the LLM returns an empty
     (but valid) extraction."""
-    from medextract.core import service
+    from medextract import service
 
     state = {"client": ScriptedClient([_DEFAULT_OUTPUT])}
     monkeypatch.setattr(service, "get_client", lambda cfg=None: state["client"])
@@ -129,9 +129,9 @@ def mock_llm(monkeypatch):
 
 @pytest.fixture
 def scripted_run(mock_llm):
-    """Return ``run_with(note, outputs, **kwargs)`` that runs the real pipeline
+    """Return ``run_with(note, outputs, **kwargs)`` that runs the real
     pipeline with a ScriptedClient (built from ``outputs``) standing in for the LLM."""
-    from medextract.core import service
+    from medextract import service
 
     def run_with(note, outputs, **kwargs):
         client = mock_llm(*outputs)

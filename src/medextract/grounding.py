@@ -1,24 +1,13 @@
-"""Stage 2: validation.
-
-Layer A - structural: parse JSON, coerce through the flat LLM-facing model.
-Layer B - evidence grounding, in two steps for each fact:
-  1. *Location* - locate the evidence span in the note (exact, then fuzzy via
-     rapidfuzz), recording character offsets. Fails -> fact dropped as
-     ``unsupported`` (evidence not in note).
-  2. *Coherence* - verify the evidence actually SUPPORTS the fact text. Locating
-     the span is necessary but NOT sufficient: evidence "Patient reports cough."
-     is in the note, but it does not support a diagnosis of "pneumonia". We
-     require the fact's content tokens to be covered by the evidence (token
-     overlap + fuzzy match). Fails -> fact dropped as ``incoherent``.
-
-Honest limitation: lexical coverage cannot *prove* medical truth. It enforces a
-necessary condition (the evidence must mention what is claimed) and
-conservatively drops facts that fail it, rather than accepting unsupported
-facts. Abbreviation/synonym mismatches (e.g. text "atrial fibrillation" with
-evidence "afib") are therefore dropped too - a deliberate false-negative bias.
-
-Structural failures raise ``StructuralError`` (-> repair). Grounding failures do
-NOT trigger repair; they are silent quality signals counted in meta.
+"""grounding
+Purpose: parse the model's JSON into the schema, then keep only facts backed by the note.
+         1. Structure: JSON -> LLMExtraction; failure raises StructuralError (-> repair).
+         2. Location: the evidence span must be in the note (exact, then fuzzy).
+         3. Coherence: the evidence must mention the fact's content words
+            ("Patient reports cough." does not support "pneumonia").
+         Word-based: it cannot prove medical truth and drops true synonyms ("afib").
+Input:   the note and the model's raw output
+Output:  GroundingReport (validated facts + counts of dropped facts)
+Uses LLM: no
 """
 
 from __future__ import annotations
@@ -31,7 +20,7 @@ from typing import List, Optional, Tuple
 from pydantic import ValidationError
 from rapidfuzz import fuzz
 
-from ..core.schemas import ClinicalFact, Evidence, ExtractionResult, FlatFact, FlatMedication, LLMExtraction, Medication, Status
+from .schemas import ClinicalFact, Evidence, ExtractionResult, FlatFact, LLMExtraction, Medication, Status
 
 _JSON_FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 _FIRST_OBJ = re.compile(r"\{.*\}", re.S)

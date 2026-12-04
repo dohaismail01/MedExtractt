@@ -1,17 +1,20 @@
-"""LLM client: the LLMClient protocol, its factory, and the OpenAI-compatible client.
-
-The client is an adapter: pipeline code depends only on ``LLMClient.complete``.
-A hosted OpenAI-compatible API (openai_compat, e.g. Groq GPT-OSS) is required;
-the test-suite injects a mocked client so it never makes a network call."""
+"""llm
+Purpose: one chat call to an OpenAI-compatible API (e.g. Groq): temperature 0,
+         JSON mode with a plain-mode fallback, retries on HTTP 429/5xx.
+         Tests inject a scripted client instead.
+Input:   a system prompt and a user prompt
+Output:  the model's reply text; LLMError / LLMTimeout on failure
+Uses LLM: yes
+"""
 
 from __future__ import annotations
 
 import time
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
 import httpx
 
-from ..core.config import Settings, settings as default_settings
+from .config import Settings, settings as default_settings
 
 
 class LLMError(RuntimeError):
@@ -22,10 +25,7 @@ class LLMTimeout(LLMError):
     pass
 
 
-@runtime_checkable
 class LLMClient(Protocol):
-    name: str
-
     def complete(self, system: str, user: str) -> str:
         """Return the assistant message text for a system+user prompt."""
         ...
@@ -57,8 +57,6 @@ def _retry_after_seconds(resp: httpx.Response) -> float | None:
 
 
 class OpenAICompatClient:
-    name = "openai_compat"
-
     # Status codes worth retrying: rate limit + transient server errors.
     _RETRYABLE = {429, 500, 502, 503, 504}
 
@@ -117,7 +115,7 @@ class OpenAICompatClient:
         }
         # Prefer strict JSON mode, but some models (e.g. gpt-oss on Groq) reject it
         # on complex inputs with `json_validate_failed`. Fall back to plain mode and
-        # let validate.py/repair.py extract the JSON object from the response.
+        # let grounding.py find the JSON object in the response.
         for response_format in ({"type": "json_object"}, None):
             payload = dict(base)
             if response_format:

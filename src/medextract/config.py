@@ -1,8 +1,8 @@
-"""Env-driven configuration via pydantic-settings.
-
-A real LLM provider/model/base URL must be configured (see .env.example); the
-client is an adapter, so switching models never touches pipeline code. There is
-no offline provider — tests inject a mocked client instead.
+"""config
+Purpose: settings read from the environment / .env (pydantic-settings).
+Input:   environment variables (see .env.example; defaults below)
+Output:  Settings; `settings` is the shared instance
+Uses LLM: no
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     # --- Pipeline ---
     max_repair_attempts: int = Field(default=2, alias="MAX_REPAIR_ATTEMPTS")
     fuzzy_grounding_threshold: int = Field(default=90, alias="FUZZY_GROUNDING_THRESHOLD")
-    # Evidence *coherence* (grounding/validate.py Layer B, step 2): the fraction of a fact's
+    # Evidence coherence (grounding.py, step 3): the fraction of a fact's
     # content tokens that must be supported by its evidence span. Locating the
     # span in the note is necessary but not sufficient — the evidence must also
     # actually mention the extracted fact, or the fact is conservatively dropped.
@@ -58,15 +58,7 @@ class Settings(BaseSettings):
     max_icd10_tool_calls_per_note: int = Field(
         default=25, alias="MAX_ICD10_TOOL_CALLS_PER_NOTE"
     )
-    icd10_confidence_threshold: float = Field(
-        default=0.6, alias="ICD10_CONFIDENCE_THRESHOLD"
-    )
     icd10_accept_threshold: float = Field(default=0.8, alias="ICD10_ACCEPT_THRESHOLD")
-    # The ICD-10 coder is online-only (NLM Clinical Table Search Service); there is
-    # no local backend or fallback. Kept as a field for /health visibility.
-    icd10_backend: Literal["nlm", "online"] = Field(
-        default="nlm", alias="ICD10_BACKEND"
-    )
     # ICD-10 selection mode. "rag" (default): retrieve the top-k NLM candidates,
     # let the LLM pick one of them (or none), then re-validate the pick.
     # "deterministic": the original string-match coder, no LLM involved. RAG also
@@ -76,16 +68,15 @@ class Settings(BaseSettings):
         default="rag", alias="MEDEXTRACT_ICD10_MODE"
     )
     icd10_top_k: int = Field(default=5, ge=1, le=20, alias="MEDEXTRACT_ICD10_TOP_K")
-    # Minimum LLM-reported confidence to accept a RAG pick; below it the coder abstains.
+    # Minimum confidence to accept a code; below it the coder abstains. RAG mode
+    # compares the LLM's confidence, deterministic mode the lexical match score.
     icd10_min_conf: float = Field(default=0.6, ge=0.0, le=1.0, alias="MEDEXTRACT_ICD10_MIN_CONF")
 
-    # --- Safety / privacy / security ---
+    # --- Safety ---
     max_note_bytes: int = Field(default=50_000, alias="MEDEXTRACT_MAX_NOTE_BYTES")
-    api_key: str = Field(default="", alias="MEDEXTRACT_API_KEY")
     # Default: only the local React UI may call the API from a browser. "*" must be
     # set explicitly; it lets any website's scripts use the API (and the LLM quota).
     allowed_origins: str = Field(default=DEFAULT_UI_ORIGINS, alias="MEDEXTRACT_ALLOWED_ORIGINS")
-    redact_input: bool = Field(default=False, alias="MEDEXTRACT_REDACT_INPUT")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     @property

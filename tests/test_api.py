@@ -1,15 +1,12 @@
-"""Interfaces engine: the FastAPI endpoints and the CLI."""
+"""API and CLI tests: the FastAPI endpoints, CORS and the medextract command."""
 
 import json
 import sys
 
 from fastapi.testclient import TestClient
 
-from medextract.core.schemas import ExtractionFailed
-from medextract.interfaces import cli
-from medextract.interfaces.api import create_app
-from medextract.llm.client import LLMError
-from medextract.llm.client import LLMError, LLMTimeout
+from medextract import cli
+from medextract.api import create_app
 
 
 client = TestClient(create_app())
@@ -91,8 +88,8 @@ def test_api_empty_note_422():
 
 
 def test_api_llm_error_returns_502(monkeypatch):
-    from medextract.interfaces import api as routes
-    from medextract.llm.client import LLMError
+    from medextract import api as routes
+    from medextract.llm import LLMError
 
     def boom(*a, **k):
         raise LLMError("LLM HTTP 400: bad request")
@@ -103,18 +100,8 @@ def test_api_llm_error_returns_502(monkeypatch):
     assert r.json()["detail"]["error"] == "llm_error"
 
 
-def test_api_redact():
-    r = client.post("/redact", json={"text": "call 555-123-4567"})
-    assert r.status_code == 200 and "555-123-4567" not in r.json()["redacted"]
-
-
-def test_api_redact_too_large_413():
-    r = client.post("/redact", json={"text": "call 555-123-4567. " * 5000})
-    assert r.status_code == 413
-
-
 def test_cors_default_allows_only_the_local_ui():
-    from medextract.core.config import Settings
+    from medextract.config import Settings
 
     origins = Settings(_env_file=None).cors_origins
     assert origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -125,8 +112,8 @@ def test_cors_default_allows_only_the_local_ui():
 def test_cors_rejects_other_sites(monkeypatch):
     import importlib
 
-    app_mod = importlib.import_module("medextract.interfaces.api")
-    from medextract.core.config import DEFAULT_UI_ORIGINS
+    app_mod = importlib.import_module("medextract.api")
+    from medextract.config import DEFAULT_UI_ORIGINS
 
     # Build the app with the default origins, whatever a local .env says.
     monkeypatch.setattr(app_mod.settings, "allowed_origins", DEFAULT_UI_ORIGINS)
@@ -158,8 +145,8 @@ def test_api_malformed_request_422():
 
 
 def test_api_llm_timeout_504(monkeypatch):
-    from medextract.interfaces import api as routes
-    from medextract.llm.client import LLMTimeout
+    from medextract import api as routes
+    from medextract.llm import LLMTimeout
 
     def boom(*a, **k):
         raise LLMTimeout("timed out")
@@ -171,8 +158,8 @@ def test_api_llm_timeout_504(monkeypatch):
 
 
 def test_api_extraction_failed_422(monkeypatch):
-    from medextract.interfaces import api as routes
-    from medextract.core.schemas import ExtractionFailed
+    from medextract import api as routes
+    from medextract.schemas import ExtractionFailed
 
     def boom(*a, **k):
         raise ExtractionFailed(["still invalid after repair"])
@@ -221,7 +208,7 @@ def test_api_extract_rich_drops_negated_from_present(mock_llm):
 
 def test_health_works_without_llm(monkeypatch):
     # /health must not invoke the LLM client at all
-    from medextract.llm import client as base
+    import medextract.llm as base
 
     def fail(*a, **k):
         raise AssertionError("/health must not construct an LLM client")

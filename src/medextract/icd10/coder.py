@@ -1,23 +1,14 @@
-"""ICD-10 stage: retrieval-augmented selection with a deterministic fallback.
-
-Two modes (``MEDEXTRACT_ICD10_MODE``):
-
-* ``rag`` (default) - retrieve -> LLM select -> validate. For each validated
-  diagnosis term the top-k ICD-10-CM candidates are retrieved from the live NLM
-  service; the LLM sees the term, its evidence span and the numbered candidate
-  list, plus the other conditions coded from the same note so it can pick a
-  combination code (e.g. E11.65 for diabetes + hyperglycemia) (prompt
-  ``select_prompt.md``), and returns ``{"index", "confidence",
-  "reason"}``. The pick is rejected unless the index is in range, the confidence
-  is at least ``MEDEXTRACT_ICD10_MIN_CONF`` and the code re-validates. The LLM
-  can only choose among retrieved codes; it cannot introduce one.
-* ``deterministic`` - the original bounded string-match coder (no LLM). Also used
-  as the fallback when no LLM client is available or the selection call errors.
-
-Neither mode can create clinical facts: both only resolve already-validated
-terms. Every step is recorded in ``resolution_path``; tool calls are capped
-per-term and per-note. Abstention (code=null, needs_review=true) is a success
-mode, not a failure.
+"""icd10.coder
+Purpose: suggest one ICD-10-CM code per validated diagnosis, or abstain.
+         rag (default): retrieve the top-k NLM candidates, the LLM picks one by
+           index (or none), the pick is re-validated. It cannot write a new code.
+         deterministic: take the best lexical NLM match (no LLM); also the
+           fallback when the selection call fails.
+         Negated and family-history facts are never coded. Every step is
+         recorded in resolution_path; tool calls are capped per term and note.
+Input:   ExtractionResult (validated facts)
+Output:  list of ICD10Suggestion and the number of tool calls
+Uses LLM: yes in rag mode; no in deterministic mode
 """
 
 from __future__ import annotations
@@ -28,9 +19,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from ..core.config import Settings
-from ..llm.client import LLMClient, LLMError
-from ..core.schemas import ClinicalFact, ExtractionResult, ICD10Suggestion, Status
+from ..config import Settings
+from ..llm import LLMClient, LLMError
+from ..schemas import ClinicalFact, ExtractionResult, ICD10Suggestion, Status
 from .source import Candidate, Icd10Source, Icd10Tools, get_source
 
 # Statuses worth coding. Negated / family_history are excluded: coding a denied
@@ -67,9 +58,9 @@ def _short(text: object, n: int = 160) -> str:
 class Icd10Coder:
     def __init__(self, source: Optional[Icd10Source] = None, cfg: Optional[Settings] = None,
                  client: Optional[LLMClient] = None):
-        from ..core.config import settings as default
+        from ..config import settings as default
         self.cfg = cfg or default
-        self.source = source or get_source(self.cfg.icd10_backend)
+        self.source = source or get_source()
         # The LLM used for RAG selection. Without one, RAG mode falls back to
         # the deterministic path.
         self.client = client
@@ -310,7 +301,7 @@ class Icd10Coder:
                     best = cand
 
         # abstain on weak / no candidate
-        if best is None or best.score < cfg.icd10_confidence_threshold:
+        if best is None or best.score < cfg.icd10_min_conf:
             return self._abstain(term, path, conf=(best.score if best else 0.0),
                                  code_system=code_system)
 

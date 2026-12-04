@@ -1,23 +1,16 @@
-"""ICD-10 engine: NLM source, retrieval tools and the RAG coder."""
+"""ICD-10 tests: NLM source, retrieval tools, the RAG coder and the deterministic fallback."""
 
 import json
 
-from conftest import FakeIcd10Source, ScriptedClient
-from fastapi.testclient import TestClient
 import httpx
 
-from medextract.core.config import get_settings
-from medextract.core.schemas import ClinicalFact, Evidence, ExtractionResult, Status
-from medextract.core.schemas import Evidence, ExtractionResult, Status
-from medextract.core.schemas import Status
+from conftest import FakeIcd10Source, ScriptedClient
+from medextract.config import get_settings
 from medextract.icd10 import source as source_mod
 from medextract.icd10.coder import Icd10Coder
 from medextract.icd10.source import Candidate, Icd10Tools, NlmOnlineSource, get_source
-from medextract.interfaces.api import create_app
-from medextract.llm.client import LLMError
-
-
-client = TestClient(create_app())
+from medextract.llm import LLMError
+from medextract.schemas import ClinicalFact, Evidence, ExtractionResult, Status
 
 
 def _fact(text, status=Status.PRESENT):
@@ -217,7 +210,6 @@ def test_nlm_returns_empty_on_network_error_no_fallback(monkeypatch):
 
 def test_get_source_is_online():
     assert isinstance(get_source(), NlmOnlineSource)
-    assert isinstance(get_source("nlm"), NlmOnlineSource)
 
 
 DM_CANDS = [

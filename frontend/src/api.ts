@@ -1,4 +1,4 @@
-import type { ExtractRequest, ExtractResponse, RichResponse } from "./types";
+import type { ExtractRequest, RichResponse } from "./types";
 
 const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ||
@@ -25,7 +25,7 @@ async function postExtract<T>(path: string, req: ExtractRequest): Promise<T> {
   } catch {
     throw new ApiError(
       `Cannot reach the API at ${API_URL}. Is the backend running ` +
-        `(uvicorn medextract.interfaces.api:app --reload)?`,
+        `(uvicorn medextract.api:app --reload)?`,
       0
     );
   }
@@ -48,11 +48,6 @@ async function postExtract<T>(path: string, req: ExtractRequest): Promise<T> {
   }
 
   return (await res.json()) as T;
-}
-
-// Flat brief schema (assignment contract).
-export function extract(req: ExtractRequest): Promise<ExtractResponse> {
-  return postExtract<ExtractResponse>("/extract", req);
 }
 
 // Rich model with validated evidence + status + ICD-10 resolution paths (UI).

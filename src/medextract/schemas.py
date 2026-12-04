@@ -1,11 +1,10 @@
-"""Data contracts. Pydantic v2.
-
-These models are the interface between every stage - no dicts cross module
-boundaries. The LLM is asked for a *flatter* shape (evidence as a plain
-string); ``grounding/validate.py`` lifts that into ``Evidence`` with offsets.
-Keep the LLM-facing schema simple; keep the internal schema strict.
-
-Conventions: missing scalar -> null; missing list -> []. Never omit a key."""
+"""schemas
+Purpose: the data models every stage passes around, and to_brief(), which flattens
+         the rich result into the JSON of POST /extract.
+Input:   -
+Output:  Pydantic models; to_brief() -> dict
+Uses LLM: no
+"""
 
 from __future__ import annotations
 

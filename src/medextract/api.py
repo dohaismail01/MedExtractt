@@ -1,46 +1,40 @@
-"""FastAPI app and routes.
-
-POST /extract       -> flat brief schema (assignment contract)
-POST /extract/rich  -> full MedExtractResponse (status + evidence offsets + ICD-10 audit trail)
-POST /redact        -> PHI/PII redaction preview (privacy utility)
-GET  /health        -> { status, model, prompt_version, ... }"""
+"""api
+Purpose: the FastAPI app (uvicorn medextract.api:app).
+         POST /extract       -> flat JSON (the brief's schema)
+         POST /extract/rich  -> full result: status, evidence offsets, ICD-10 audit trail
+         GET  /health        -> status, model, disclaimer
+         CORS allows only the local UI unless MEDEXTRACT_ALLOWED_ORIGINS says otherwise.
+Input:   a JSON request {note, include_icd10, include_summary}
+Output:  JSON; 413/422/502/504 on errors
+Uses LLM: yes, through the pipeline
+"""
 
 from __future__ import annotations
 
 import logging
-from typing import Dict, Optional
+from typing import Dict
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, status
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from .. import __version__
-from ..core.config import settings
-from ..llm.client import LLMError, LLMTimeout
-from ..safety.safety import DISCLAIMER, LogSafeNote, NoteValidationError, redact_phi
-from ..core.schemas import ExtractionFailed, MedExtractResponse, to_brief
-from ..core.service import run
-from ..extraction.extract import PROMPT_ID
+from . import __version__
+from .config import settings
+from .llm import LLMError, LLMTimeout
+from .safety import DISCLAIMER, NoteValidationError
+from .extraction import PROMPT_ID
+from .schemas import ExtractionFailed, MedExtractResponse, to_brief
+from .service import run
 
 
 logger = logging.getLogger("medextract")
 router = APIRouter()
 
 
-def require_api_key(x_api_key: Optional[str] = Header(default=None)) -> None:
-    if settings.api_key and x_api_key != settings.api_key:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail="invalid or missing API key")
-
-
 class ExtractRequest(BaseModel):
     note: str = Field(..., description="free-text clinical note")
     include_icd10: bool = True
     include_summary: bool = True
-
-
-class RedactRequest(BaseModel):
-    text: str
 
 
 @router.get("/health")
@@ -51,29 +45,17 @@ def health() -> Dict[str, object]:
         "model": settings.model,
         "prompt_version": PROMPT_ID,  # kept for report compatibility
         "llm_provider": settings.llm_provider,
-        "icd10_backend": settings.icd10_backend,
-        "auth_required": bool(settings.api_key),
-        "redact_input": settings.redact_input,
         "disclaimer": DISCLAIMER,
     }
 
 
-def _check_size(text: str, what: str) -> None:
-    """413 when the text is over the MEDEXTRACT_MAX_NOTE_BYTES cap."""
-    if len(text.encode("utf-8")) > settings.max_note_bytes:
-        raise HTTPException(
-            status_code=413,
-            detail=f"{what} exceeds {settings.max_note_bytes} byte cap",
-        )
-
-
 def _run_or_http(req: ExtractRequest) -> MedExtractResponse:
-    """Shared request handling for both /extract surfaces: size cap, log-safe
-    logging, and the run() -> HTTP error-code mapping."""
-    _check_size(req.note, "note")
-
-    safe = LogSafeNote.from_note(req.note)  # never log the raw note
-    logger.info("extract len=%d redactions=%s", safe.length, safe.redactions)
+    """Shared request handling for both /extract surfaces: size cap, logging
+    (length only, never the note) and the run() -> HTTP error-code mapping."""
+    if len(req.note.encode("utf-8")) > settings.max_note_bytes:
+        raise HTTPException(status_code=413,
+                            detail=f"note exceeds {settings.max_note_bytes} byte cap")
+    logger.info("extract len=%d", len(req.note))
 
     try:
         return run(
@@ -95,7 +77,7 @@ def _run_or_http(req: ExtractRequest) -> MedExtractResponse:
 
 
 @router.post("/extract")
-def extract(req: ExtractRequest, _: None = Depends(require_api_key)):
+def extract(req: ExtractRequest):
     # The API returns the assignment's exact flat schema (see schemas.to_brief).
     # The safety disclaimer is surfaced via GET /health and the UI, not inside the
     # extraction body, so the body stays exactly the required schema.
@@ -103,7 +85,7 @@ def extract(req: ExtractRequest, _: None = Depends(require_api_key)):
 
 
 @router.post("/extract/rich", response_model=MedExtractResponse)
-def extract_rich(req: ExtractRequest, _: None = Depends(require_api_key)) -> MedExtractResponse:
+def extract_rich(req: ExtractRequest) -> MedExtractResponse:
     """The full internal model: each fact keeps its ``status`` and grounded
     ``evidence`` (with note offsets), and each ICD-10 suggestion keeps its
     ``confidence``, ``needs_review`` flag and ``resolution_path``. The UI uses
@@ -112,18 +94,6 @@ def extract_rich(req: ExtractRequest, _: None = Depends(require_api_key)) -> Med
     """
     return _run_or_http(req)
 
-
-@router.post("/redact")
-def redact(req: RedactRequest, _: None = Depends(require_api_key)) -> Dict[str, object]:
-    _check_size(req.text, "text")
-    redacted, counts = redact_phi(req.text)
-    return {"redacted": redacted, "redactions": counts}
-
-
-# ----------------------------------------------------------------------------
-# App factory
-# FastAPI app factory.
-# ----------------------------------------------------------------------------
 
 def create_app() -> FastAPI:
     logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))

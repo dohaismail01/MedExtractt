@@ -1,0 +1,77 @@
+"""extraction.extraction
+Purpose: one LLM call turns the note into facts; output that fails the schema is
+         sent back for repair (at most MAX_REPAIR_ATTEMPTS calls), then grounded.
+Input:   the note text, an LLM client and Settings
+Output:  ExtractOutcome (grounded facts + number of repair calls); raises
+         ExtractionFailed when the output never validates. Never returns a
+         partially guessed object.
+Uses LLM: yes
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from ..config import Settings
+from ..grounding import GroundingReport, StructuralError, ground, parse_structural
+from ..llm import LLMClient
+from ..schemas import ExtractionFailed
+
+_DIR = Path(__file__).resolve().parent
+_SYSTEM = "You output only valid JSON. No markdown, no commentary."
+
+# Only one extraction prompt exists. The label is still reported as
+# "prompt_version" in /health and run metadata, kept for report compatibility.
+PROMPT_ID = "final"
+
+
+@lru_cache
+def load_prompt(name: str) -> str:
+    """Read a prompt file from this folder (prompt.md or repair_prompt.md)."""
+    return (_DIR / name).read_text(encoding="utf-8")
+
+
+@dataclass
+class ExtractOutcome:
+    grounding: GroundingReport
+    repair_attempts: int
+
+
+def run_extract(note: str, client: LLMClient) -> str:
+    return client.complete(_SYSTEM, load_prompt("prompt.md").replace("{note}", note))
+
+
+def _run_repair(client: LLMClient, previous: str, errors: List[str]) -> str:
+    prompt = (
+        load_prompt("repair_prompt.md")
+        .replace("{errors}", "\n".join(f"- {e}" for e in errors))
+        .replace("{previous}", previous)
+    )
+    return client.complete(_SYSTEM, prompt)
+
+
+def run_extract_validated(note: str, client: LLMClient, cfg: Settings) -> ExtractOutcome:
+    """Extract -> schema check -> (repair loop) -> evidence grounding."""
+    raw = run_extract(note, client)
+    attempts = 0
+    while True:
+        try:
+            flat = parse_structural(raw)
+            break
+        except StructuralError as e:
+            if attempts >= cfg.max_repair_attempts:
+                raise ExtractionFailed(e.details) from e
+            attempts += 1
+            raw = _run_repair(client, raw, e.details)
+
+    rep = ground(
+        note,
+        flat,
+        cfg.fuzzy_grounding_threshold,
+        min_coverage=cfg.coherence_min_coverage,
+        token_fuzz=cfg.coherence_token_fuzz,
+    )
+    return ExtractOutcome(grounding=rep, repair_attempts=attempts)

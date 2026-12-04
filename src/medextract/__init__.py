@@ -1,7 +1,8 @@
-"""MedExtract - clinical note -> validated structured JSON + ICD-10 candidates.
+"""MedExtract: clinical note -> validated structured JSON + ICD-10 code suggestions.
 
-One folder per engine: core, llm, extraction, grounding, icd10, reporting,
-safety, interfaces. core/schemas.py is the single source of truth for data shapes.
+Pipeline (service.run): safety -> extraction -> grounding -> icd10 -> reporting.
+Single-file modules: config, schemas, service, llm, grounding, safety, api, cli.
+Folders (engines with their own prompt or data file): extraction, icd10, reporting.
 """
 
 __version__ = "0.2.0"
