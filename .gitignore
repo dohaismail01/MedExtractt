@@ -16,8 +16,6 @@ eval/reports/runs/
 
 # developer-only local dev log
 HANDOFF.md
-# derived HF dataset (regenerate via eval.prepare_hf_dataset)
-eval/datasets/medical_dialogs_notes.jsonl
 
 # saved extraction outputs (may contain clinical text). examples/test_cases/*.json
 # are author-written test notes (no PHI) and are tracked as test-case evidence.

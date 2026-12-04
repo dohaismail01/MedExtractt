@@ -1,20 +1,20 @@
-"""Offline evaluation harness.
+"""Evaluation harness.
 
-Runs the full pipeline over a JSONL gold set and writes a timestamped JSON +
+Runs the full pipeline over a JSONL dataset and writes a timestamped JSON +
 Markdown report to eval/reports/. Works with whichever real LLM provider is
-configured, so the same command measures any prompt or model.
+configured, so the same command measures any model.
 
-The eval set is the real HuggingFace ``chenhaodev/medical-dialogs-notes`` clinical
-notes (no synthetic/generated data). Generate it first with
-``python -m eval.prepare_hf_dataset``. Those notes carry no gold labels, so the
-harness reports the label-free metrics (schema validity, unsupported-extraction
-rate, repair rate, ICD-10 abstention, latency); P/R/F1 are shown only if a
-dataset provides ``gold`` labels.
+Two datasets:
+* ``labeled_mini.jsonl`` (default): 30 hand-labelled notes -> extraction
+  P/R/F1, ICD-10 accuracy, urgency accuracy, plus the label-free metrics.
+* ``augmented_clinical_notes.jsonl``: 30 real case reports from HuggingFace
+  ``AGBonnet/augmented-clinical-notes`` (build with
+  ``python -m eval.prepare_hf_dataset``). No hand labels: label-free metrics plus
+  ``reference_medications``, scored against GPT-4-written summaries.
 
 Usage:
-    python -m eval.prepare_hf_dataset            # build the eval set first
-    python -m eval.run_eval
-    python -m eval.run_eval --dataset eval/datasets/medical_dialogs_notes.jsonl --limit 100
+    python -m eval.run_eval --icd10-mode rag
+    python -m eval.run_eval --dataset eval/datasets/augmented_clinical_notes.jsonl --icd10-mode rag
     python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --icd10-mode deterministic
     python -m eval.run_eval --dataset eval/datasets/labeled_mini.jsonl --model openai/gpt-oss-120b
 """
@@ -40,7 +40,7 @@ from medextract.schemas import ExtractionFailed, Status  # noqa: E402
 from eval.metrics import Accumulator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DATASET = ROOT / "datasets" / "medical_dialogs_notes.jsonl"
+DEFAULT_DATASET = ROOT / "datasets" / "labeled_mini.jsonl"
 REPORTS = ROOT / "reports"
 
 
@@ -48,13 +48,26 @@ def load(path: Path) -> List[dict]:
     if not path.exists():
         raise SystemExit(
             f"dataset not found: {path}\n"
-            "Generate the eval set first:  python -m eval.prepare_hf_dataset"
+            "Build the AGBonnet set with:  python -m eval.prepare_hf_dataset"
         )
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
 def _matches(g: str, preds: set) -> bool:
     return any(g in p or p in g for p in preds)
+
+
+def score_reference(acc: Accumulator, pred_meds: set, ref: Dict) -> None:
+    """Medication names against a model-written reference (see metrics.py).
+    A predicted name is correct if it matches any named treatment; recall counts
+    only treatments with a dose or frequency (drugs, not surgery or therapy)."""
+    all_names = set(ref.get("medications", []))
+    dosed = set(ref.get("medications_dosed", []))
+    acc.ref_notes += 1
+    acc.ref_fp += sum(1 for p in pred_meds if not _matches(p, all_names))
+    hit = {d for d in dosed if _matches(d, pred_meds)}
+    acc.ref_tp += len(hit)
+    acc.ref_fn += len(dosed - hit)
 
 
 def run_version(
@@ -131,8 +144,8 @@ def run_version(
         pred |= {d.text.lower() for d in resp.diagnosis}
         pred |= {m.name.lower() for m in resp.medications}
         acc.pred_facts += len(pred)  # counted for every note, gold or not
-        # P/R/F1 only where the note carries gold labels; gold-less notes (e.g.
-        # the HF dialogue-notes set) still contribute the label-free metrics.
+        # P/R/F1 only where the note carries hand-labelled gold; other notes (e.g.
+        # the AGBonnet set) still contribute the label-free metrics.
         if gold:
             goldset = set()
             for key in ("symptoms_present", "diagnosis", "diagnosis_uncertain",
@@ -143,6 +156,10 @@ def run_version(
             acc.tp += len(matched_g)
             acc.fn += len(goldset - matched_g)
             acc.fp += len(pred - matched_p)
+
+        ref = row.get("reference")
+        if ref:
+            score_reference(acc, {m.name.lower() for m in resp.medications}, ref)
 
         gold_icd = gold.get("icd10", {})
         pred_icd = {c.source_term.lower(): c for c in resp.icd10_codes}

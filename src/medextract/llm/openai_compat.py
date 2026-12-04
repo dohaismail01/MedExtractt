@@ -91,7 +91,13 @@ class OpenAICompatClient:
             try:
                 resp = self._post(url, payload, headers)  # retries 429/5xx with backoff
                 resp.raise_for_status()
-                return resp.json()["choices"][0]["message"]["content"]
+                choice = resp.json()["choices"][0]
+                content = choice["message"].get("content")
+                if not content:
+                    # e.g. a reasoning model spent the whole token budget thinking
+                    raise LLMError("LLM returned no content (finish_reason="
+                                   f"{choice.get('finish_reason')})")
+                return content
             except httpx.HTTPStatusError as e:
                 text = e.response.text if e.response is not None else ""
                 if (response_format is not None

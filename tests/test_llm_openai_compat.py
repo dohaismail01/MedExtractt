@@ -91,3 +91,12 @@ def test_transport_error_gives_up_after_max_retries(monkeypatch):
         oc.OpenAICompatClient(_cfg(llm_max_retries=2)).complete("sys", "user")
     assert "attempts" in str(ei.value)
     assert calls["n"] == 3  # initial + 2 retries
+
+
+def test_empty_content_raises_llmerror_not_typeerror(monkeypatch):
+    # A reasoning model can spend the whole token budget thinking and return
+    # content=null; that must fail the note cleanly (LLMError), not crash.
+    body = {"choices": [{"message": {"content": None}, "finish_reason": "length"}]}
+    _patch_sequence(monkeypatch, [_resp(200, body)])
+    with pytest.raises(LLMError, match="no content"):
+        oc.OpenAICompatClient(_cfg()).complete("s", "u")

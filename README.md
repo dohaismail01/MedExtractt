@@ -16,7 +16,7 @@ diagnosis, triage or final coding.
 | 2 | Integrated generative AI model | Groq `qwen/qwen3.8-27b` for extraction, repair and ICD-10 selection; compared with gpt-oss-20b and gpt-oss-120b | [REPORT §2](docs/REPORT.md#2-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [REPORT §3](docs/REPORT.md#3-system-architecture), [Quick start](#quick-start) |
 | 4 | Techniques | Prompt engineering (structured extraction prompt), RAG for ICD-10, schema repair, evidence grounding | [REPORT §5](docs/REPORT.md#5-genai-techniques) |
-| 5 | Test cases; quality, relevance, consistency | 12 test cases, 155 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
+| 5 | Test cases; quality, relevance, consistency | 12 test cases, 160 automated tests, evaluation reports for all three | [TEST_CASES](docs/TEST_CASES.md), [EVALUATION](docs/EVALUATION.md) |
 | 6 | Model selection, architecture, implementation, limitations | Each has its own section | [REPORT §2–4, §7](docs/REPORT.md) |
 | 7 | Not a basic chatbot | A pipeline: LLM output is validated, repaired, grounded in the note; codes come only from retrieved, re-checked candidates | [REPORT §3](docs/REPORT.md#3-system-architecture) |
 
@@ -106,7 +106,6 @@ flowchart LR
 | ICD-10 correct: RAG vs string matching (9 gold terms) | 7/9 vs 0/9 | `eval_20261204T134401Z`, `eval_20261204T135156Z` |
 | Identical output over 5 runs (10 notes) | 100% | `consistency_20261203T125649Z` |
 | Unsupported facts rejected / supported kept (adversarial set) | 8/8 / 8/8 | `grounding_20261203T164657Z.json` |
-| Real notes, no labels (31 of 50 scored; 19 rate-limited) | 100% valid JSON, 0 invalid ICD-10 codes | `eval_20261204T151608Z` |
 
 All other tables (model comparison, RAG vs string matching, per-field consistency):
 [docs/EVALUATION.md](docs/EVALUATION.md).
@@ -132,14 +131,14 @@ uvicorn medextract.api.app:app --reload        # API: http://127.0.0.1:8000/docs
 npm --prefix frontend install                   # once
 npm --prefix frontend run dev                   # UI: http://localhost:5173 (second terminal, API running)
 python -m medextract.cli --note "Patient reports cough and fever. History of asthma." -o out.json
-pytest                                          # 155 tests, offline
+pytest                                          # 160 tests, offline
 ```
 
 ---
 
 ## Limitations
 
-- Accuracy is measured on 30 short author-written notes; 31 real notes were checked without labels. Not a real-world accuracy claim.
+- Accuracy is measured on 30 short author-written notes. Not a real-world accuracy claim. A 30-note real case-report set (AGBonnet) is included but has no results yet.
 - Grounding is word-based: it drops true synonyms ("afib") and cannot check medical truth.
 - ICD-10 RAG can only pick a code that NLM retrieves (e.g. no J18.9 for "pneumonia"); procedures are not coded.
 - Depends on a hosted LLM and the live NLM service: rate limits, latency, internet required.

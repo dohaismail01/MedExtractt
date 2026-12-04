@@ -8,13 +8,22 @@ All runs use prompt `final` and temperature 0 unless stated.
 
 | Dataset | Rows | Labels | Used for |
 |---|---|---|---|
-| `eval/datasets/labeled_mini.jsonl` | 30 | Gold symptoms, diagnoses, history, medications; urgency on 7 notes; 9 gold ICD-10 terms | Quality, model comparison, consistency (first 10), prompt comparison (first 10) |
+| `eval/datasets/labeled_mini.jsonl` | 30 | Gold symptoms, diagnoses, history, medications; urgency on 7 notes; 9 gold ICD-10 terms | Quality, model comparison, consistency (first 10) |
 | `eval/datasets/grounding_adversarial.jsonl` | 16 | Each row: a note, an injected model output, and `reject` (8) or `keep` (8) | Relevance: the grounding check alone, no LLM |
-| `eval/datasets/medical_dialogs_notes.jsonl` | built by `python -m eval.prepare_hf_dataset` | None | Label-free checks on real notes (HuggingFace `chenhaodev/medical-dialogs-notes`); first 50 notes, run on 2026-12-04 ([Real notes](#real-notes-label-free)); the file itself is not tracked |
+| `eval/datasets/augmented_clinical_notes.jsonl` | 30 | Medication names from GPT-4-written summaries (a reference, not hand-checked) | Quality on real text: label-free checks and medication precision/recall ([Real case reports](#real-case-reports-agbonnet-30-notes-icd-10-rag)) |
 
 `labeled_mini` notes were written and labelled by the author for this project.
 They contain no patient data. They test extraction, status handling and coding on
 controlled cases; they are not a sample of real clinical notes.
+
+`augmented_clinical_notes` is a fixed random sample (seed 42) of 30 notes from
+HuggingFace [`AGBonnet/augmented-clinical-notes`](https://huggingface.co/datasets/AGBonnet/augmented-clinical-notes)
+(MIT licence): published case reports from PMC-Patients, about 2 KB each, each
+with a structured summary written by GPT-4. `python -m eval.prepare_hf_dataset`
+builds it. The reference keeps the summary's named treatments; rows whose summary
+is not valid JSON, or that list no treatment with a dose or frequency, are skipped.
+No model is trained or fine-tuned in this project, so there is no training split:
+all 30 notes are unseen test data.
 
 ## Metrics
 
@@ -26,6 +35,7 @@ controlled cases; they are not a sample of real clinical notes.
 | ICD-10 top-1 / abstention / wrong-code | For the 9 gold terms: right code / no code / a different code | Quality |
 | ICD-10 invalid-code rate | Emitted codes that an independent NLM lookup cannot find | Quality |
 | Urgency accuracy | Predicted urgency vs gold, on the 7 notes that have a gold urgency | Quality |
+| Reference medication precision / recall | `augmented_clinical_notes` only. Precision: extracted medication names that match any treatment in the GPT-4 summary. Recall: summary treatments with a dose or frequency that were extracted. Same containment match as above. Measures agreement with GPT-4, not correctness | Quality |
 | Facts dropped as unsupported / incoherent | Share of extracted facts removed by grounding (evidence not found / evidence does not support the fact) | Relevance |
 | Rejection / retention rate | On the adversarial set: unsupported facts dropped / supported facts kept | Relevance |
 | Per-field agreement | Same note run K times: mean pairwise Jaccard for lists, exact match for text fields | Consistency |
@@ -77,6 +87,11 @@ the RAG run the same day needed no repair. Extraction F1 was the same in both.
 
 ---
 
+### Real case reports (AGBonnet, 30 notes, ICD-10 `rag`)
+
+TODO: run `python -m eval.run_eval --dataset eval/datasets/augmented_clinical_notes.jsonl --icd10-mode rag --model qwen/qwen3.8-27b`
+(blocked: the configured Groq key is rejected with 401 "Invalid API Key").
+
 ## Relevance
 
 | metric | value | source |
@@ -117,42 +132,6 @@ varied in the wording of free-text fields and in confidence numbers; Qwen was
 byte-identical. The Qwen run used ICD-10 selection prompt v1. Outside this test,
 one of 30 notes needed a schema repair in one 2026-12-04 run and not in another
 (see the RAG vs string matching table), so repeatability is high but not guaranteed.
-
----
-
-## Real notes (label-free)
-
-`python -m eval.prepare_hf_dataset --limit 50 --out eval/datasets/medical_dialogs_notes.jsonl`, then
-`python -m eval.run_eval --dataset eval/datasets/medical_dialogs_notes.jsonl --icd10-mode rag --model qwen/qwen3.8-27b --sleep 10`
-
-The first 50 notes of the HuggingFace set: external clinical notes, not written
-by the authors, and much longer than `labeled_mini` (about 2,600 characters on average, up to 4,800).
-There are no gold labels, so only the label-free metrics apply. Report:
-`eval_20261204T151608Z`; ICD-10 breakdown from the per-note file
-`eval/reports/runs/eval_20261204T151608Z.jsonl` (not tracked).
-
-| metric | value |
-|---|---|
-| notes scored / failed | 31 / 19 (all 19 failures: Groq free-tier rate limit, HTTP 429) |
-| valid JSON on first try / repair rate | 1.000 / 0.000 |
-| facts dropped as unsupported / incoherent | 0.020 / 0.010 |
-| ICD-10 terms sent to the coder | 166 |
-| — procedures, not coded by design (no ICD-10-PCS source) | 73 |
-| — codes emitted by RAG | 33 (1 flagged `needs_review`) |
-| — codes emitted by the string-matching fallback after a rate-limited selection call | 13 (all flagged `needs_review`) |
-| — abstained: no candidates retrieved / no fitting candidate / selection call failed | 9 / 36 / 2 |
-| invalid codes emitted | 0 of 46 |
-| latency p50 / p95 (ms) | 58,479 / 143,243 |
-
-Reading: on long real notes the extraction stage held up: every output was valid
-JSON on the first try and grounding removed only 2% + 1% of facts. ICD-10 coding is
-where real notes are harder. Of the 93 condition terms, RAG coded 33 and abstained
-on 47, mostly because NLM's top 5 did not contain a fitting code (e.g. "diabetes"
-→ only insipidus, neonatal and history codes; "radiation pneumonitis" → no J70.0).
-The model declined these instead of picking a wrong candidate. No emitted code was
-invalid. This confirms the retrieval ceiling listed under limitations. Latency and
-the 19 failed notes are free-tier effects: long notes plus several ICD-10 calls
-per note exceed 8K tokens/minute.
 
 ---
 
