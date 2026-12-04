@@ -2,14 +2,13 @@
 
 Twelve cases, each with input, expected result, actual output and verdict.
 
-- **Saved outputs:** `examples/test_cases/TC01…TC11_*.json`, produced on 2026-12-03
-  with Groq `qwen/qwen3.8-27b`, prompt `final`, temperature 0, ICD-10 `rag`
-  (selection prompt v2), through the full pipeline. Each file holds the rich
-  output (statuses, evidence offsets, ICD-10 `resolution_path`, `meta`) and the
-  flat `/extract` output under `"flat"`. In TC01 and in one TC11 term, the ICD-10
-  selection call hit a Groq rate limit and the stage fell back to string matching;
-  this is visible in `resolution_path` and stated in those cases. Re-running them
-  needs Groq quota.
+- **Saved outputs:** `examples/test_cases/TC01…TC11_*.json`, produced with Groq
+  `qwen/qwen3.8-27b`, prompt `final`, temperature 0, ICD-10 `rag` (selection
+  prompt v2), through the full pipeline: TC02–TC10 on 2026-12-03, TC01 and TC11
+  on 2026-12-04. Each file holds the rich output (statuses, evidence offsets,
+  ICD-10 `resolution_path`, `meta`) and the flat `/extract` output under `"flat"`.
+  No case's ICD-10 stage fell back to string matching.
+  Re-run a case with `python -m eval.regen_test_cases TC01 TC11`.
 - **TC12** uses a mocked LLM, because a real model cannot be made to return a code
   outside the candidate list on demand.
 - When the live model behaved well and the failure path was not triggered (TC02,
@@ -30,7 +29,7 @@ Twelve cases, each with input, expected result, actual output and verdict.
 | TC08 | Risk / urgency | PASS | live run; `test_risk_summary.py` |
 | TC09 | ICD-10 abstention | PASS | live run; `test_icd10.py`, `test_icd10_rag.py::test_null_pick_abstains` |
 | TC10 | Full end-to-end | PASS | live run; `test_e2e.py` |
-| TC11 | ICD-10 RAG selection and combination code | PARTIAL | live run; `test_icd10_rag.py` (`test_valid_pick_selects_specific_candidate`, `test_shared_combination_code_is_recorded`) |
+| TC11 | ICD-10 RAG selection and combination code | PASS | live run; `test_icd10_rag.py` (`test_valid_pick_selects_specific_candidate`, `test_shared_combination_code_is_recorded`) |
 | TC12 | RAG rejects a code outside the candidates | PASS | mocked LLM: `test_icd10_rag.py::test_hallucinated_code_not_in_candidates_is_rejected` |
 
 ---
@@ -44,16 +43,15 @@ Twelve cases, each with input, expected result, actual output and verdict.
              {"text": "fever", "status": "present", "evidence": {"text": "fever", "start": 26, "end": 31}}],
 "medical_history": [{"text": "asthma", "status": "historical", "evidence": {"text": "History of asthma", "start": 44, "end": 61}}],
 "medications": [{"name": "salbutamol", "dose": null, "frequency": null, "duration": null}],
-"icd10_codes": [{"source_term": "asthma", "code": "J45.998", "description": "Other asthma",
-                 "confidence": 0.667, "needs_review": true,
+"icd10_codes": [{"source_term": "asthma", "code": "J45.909", "description": "Unspecified asthma, uncomplicated",
+                 "confidence": 0.95, "needs_review": false,
                  "resolution_path": ["mode:rag", "retrieve:asthma:5", "candidates:1=J45.998 … | 4=J45.909 …",
-                   "llm_error:LLM HTTP 429 …", "fallback:deterministic", "search:asthma",
-                   "validate:J45.998:ok", "accept:needs_review"]}]
+                   "llm_select:4=J45.909 conf=0.95 reason=…no details on type, severity, or exacerbation…",
+                   "validate:J45.909:ok", "accept"]}]
 ```
-**Verdict: PASS** — all four facts found, with the right status and evidence. The ICD-10
-code here did not come from RAG: the selection call hit a rate limit, so the stage
-fell back to string matching, which took the top lexical hit J45.998 and flagged it
-`needs_review`. In TC10 the same term, coded by RAG, got J45.909.
+**Verdict: PASS** — all four facts found, with the right status and evidence. RAG
+chose J45.909 (candidate 4) over the top lexical hit J45.998 "Other asthma",
+because the note gives no asthma type; string matching would have taken J45.998.
 
 ## TC02 — Unsupported fact rejection
 **Input:** `Patient reports cough and fever. No diagnosis is documented.`
@@ -173,23 +171,25 @@ diagnosis in two, both terms resolve to E11.65 and the second is marked `shared_
 **Actual** (`TC11_icd10_rag_selection.json`):
 ```json
 "diagnosis": [{"text": "type 2 diabetes mellitus", "status": "present"}, {"text": "hyperglycemia", "status": "present"}],
+"medications": [{"name": "metformin", "dose": "500 mg", "frequency": "twice daily", "duration": null}],
 "icd10_codes": [
   {"source_term": "type 2 diabetes mellitus", "code": "E11.65", "confidence": 1.0, "needs_review": false,
    "resolution_path": ["mode:rag", "retrieve:type 2 diabetes mellitus:5",
      "candidates:1=E11.621 … | 2=E11.65 … with hyperglycemia | 3=E11.9 … | …",
      "llm_select:2=E11.65 conf=1.00 reason=The note documents type 2 diabetes mellitus and hyperglycemia, which corresponds to the combination code E11.65.",
      "validate:E11.65:ok", "accept"]},
-  {"source_term": "hyperglycemia", "code": "R73.9", "confidence": 0.667, "needs_review": true,
-   "resolution_path": ["mode:rag", "retrieve:hyperglycemia:5", "candidates:1=R73.9 … | 2=E10.65 … | 3=E11.65 … | …",
-     "llm_error:LLM HTTP 429 …", "fallback:deterministic", "search:hyperglycemia", "validate:R73.9:ok", "accept:needs_review"]}]
+  {"source_term": "hyperglycemia", "code": "E11.65", "confidence": 0.95, "needs_review": false,
+   "resolution_path": ["mode:rag", "retrieve:hyperglycemia:5",
+     "candidates:1=R73.9 Hyperglycemia, unspecified | 2=E10.65 … | 3=E11.65 … | …",
+     "llm_select:3=E11.65 conf=0.95 reason=…the combination code E11.65 is the most specific and appropriate choice.",
+     "validate:E11.65:ok", "accept", "shared_code_with:type 2 diabetes mellitus"]}]
 ```
-**Verdict: PARTIAL** — the model split the diagnosis into two terms. For "type 2
-diabetes mellitus" RAG chose the combination code E11.65 (candidate 2, over E11.9
-at 3), citing the documented hyperglycemia. For "hyperglycemia" the selection call
-hit a Groq rate limit, so the stage fell back to string matching (R73.9, flagged
-`needs_review`); E11.65 was candidate 3 in that list. The shared-code path is
-covered by `tests/test_icd10_rag.py::test_shared_combination_code_is_recorded`.
-A full live re-run needs Groq quota.
+**Verdict: PASS** — the model split the diagnosis into two terms, and both resolved
+to the combination code E11.65. For "type 2 diabetes mellitus" RAG picked E11.65
+(candidate 2) over E11.9 (candidate 3). For "hyperglycemia" it picked E11.65
+(candidate 3) over the top lexical hit R73.9, and the audit trail records
+`shared_code_with:type 2 diabetes mellitus`. Also covered offline by
+`tests/test_icd10_rag.py::test_shared_combination_code_is_recorded`.
 
 ## TC12 — RAG rejects a code outside the candidates
 **Input:** mocked LLM output `{"index": 2, "code": "E11.649", "confidence": 0.97}`; candidates E11.9, E11.65, E11.8.

@@ -55,6 +55,18 @@ Missing values are `null` or `[]`; the shape never changes. `POST /extract/rich`
 also returns each fact's status (present, negated, historical, family history,
 uncertain), its evidence span with offsets, and the ICD-10 audit trail.
 
+### Screenshots
+
+The React UI showing the saved TC10 output: evidence highlighted in the note,
+each fact with its status, urgency, and the ICD-10 code with its RAG audit trail.
+
+![MedExtract UI, TC10 end-to-end](docs/images/ui_tc10_end_to_end.png)
+
+TC03: a denied diagnosis and a family-history diagnosis are kept apart, and
+neither is coded.
+
+![MedExtract UI, TC03 negation and family history](docs/images/ui_tc03_negation_family_history.png)
+
 ---
 
 ## How it works
@@ -91,9 +103,10 @@ flowchart LR
 | Extraction F1 (30 labelled notes) | 0.790 | `eval_20261203T123325Z` |
 | Valid JSON on first try | 100% | `eval_20261203T123325Z` |
 | Facts dropped as unsupported | 0% | `eval_20261203T123325Z` |
-| ICD-10 correct: RAG vs string matching (9 gold terms, gpt-oss-20b) | 7/9 vs 0/9 | `eval_20261202T053104Z`, `eval_20261202T053619Z` |
+| ICD-10 correct: RAG vs string matching (9 gold terms) | 7/9 vs 0/9 | `eval_20261204T134401Z`, `eval_20261204T135156Z` |
 | Identical output over 5 runs (10 notes) | 100% | `consistency_20261203T125649Z` |
 | Unsupported facts rejected / supported kept (adversarial set) | 8/8 / 8/8 | `grounding_20261203T164657Z.json` |
+| Real notes, no labels (31 of 50 scored; 19 rate-limited) | 100% valid JSON, 0 invalid ICD-10 codes | `eval_20261204T151608Z` |
 
 All other tables (model comparison, RAG vs string matching, per-field consistency):
 [docs/EVALUATION.md](docs/EVALUATION.md).
@@ -103,6 +116,8 @@ All other tables (model comparison, RAG vs string matching, per-field consistenc
 ## Quick start
 
 ```bash
+git clone https://github.com/dohaismail01/MedExtract.git
+cd MedExtract
 python -m venv .venv
 .venv\Scripts\activate                  # macOS/Linux: source .venv/bin/activate
 pip install -e .
@@ -124,7 +139,7 @@ pytest                                          # 155 tests, offline
 
 ## Limitations
 
-- Tested on 30 short author-written notes; not a real-world accuracy claim.
+- Accuracy is measured on 30 short author-written notes; 31 real notes were checked without labels. Not a real-world accuracy claim.
 - Grounding is word-based: it drops true synonyms ("afib") and cannot check medical truth.
 - ICD-10 RAG can only pick a code that NLM retrieves (e.g. no J18.9 for "pneumonia"); procedures are not coded.
 - Depends on a hosted LLM and the live NLM service: rate limits, latency, internet required.
@@ -138,7 +153,7 @@ Full list: [REPORT §7](docs/REPORT.md#7-limitations).
 ## Project structure
 
 ```text
-MEDExtract/
+MedExtract/
 ├── README.md               # this summary
 ├── docs/
 │   ├── REPORT.md           # full project report, by brief item
@@ -168,3 +183,9 @@ MEDExtract/
 - [docs/EVALUATION.md](docs/EVALUATION.md) — quality, relevance and consistency results
 - [src/medextract/prompts/CHANGELOG.md](src/medextract/prompts/CHANGELOG.md) — prompt design notes
 - [eval/README.md](eval/README.md) — evaluation commands and report index
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE). Research prototype, not a medical device.

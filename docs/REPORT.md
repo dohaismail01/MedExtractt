@@ -56,7 +56,7 @@ on the same 30 labelled notes with prompt `final` and ICD-10 `rag`:
 | urgency accuracy | 0.714 | 0.714 | 0.714 |
 | fully identical over 5 runs (10 notes) | 0.500 | not measured | **1.000** |
 | hidden reasoning tokens | yes | yes | none seen |
-| reports | `eval_20261202T053104Z`, `consistency_20261203T123950Z` | `eval_20261202T060559Z` | `eval_20261203T123325Z`, `consistency_20261203T125649Z` |
+| reports | `eval_20261202T053104Z`, `consistency_20261203T123950Z` | `eval_20261202T060559Z` | `eval_20261203T123325Z`, `eval_20261204T134401Z`, `consistency_20261203T125649Z` |
 
 **Why Qwen.**
 - It ties the others on JSON validity, ICD-10 and urgency.
@@ -69,7 +69,8 @@ on the same 30 labelled notes with prompt `final` and ICD-10 `rag`:
   varied in wording and confidence numbers.
 
 The Qwen runs above used ICD-10 selection prompt v1, before the combination-code
-change ([5.2](#52-rag-for-icd-10)). Latency is not compared: free-tier pacing
+change ([5.2](#52-rag-for-icd-10)). A re-run with the current prompt (v2) on
+2026-12-04 gave the same numbers (`eval_20261204T134401Z`). Latency is not compared: free-tier pacing
 dominated it. Full numbers and caveats: [EVALUATION.md](EVALUATION.md).
 
 **Why not fine-tuning.**
@@ -228,9 +229,10 @@ term + evidence
 
 | Brief word | Headline result | Detail |
 |---|---|---|
-| Quality | F1 0.790 on 30 labelled notes; 100% valid JSON on first try; ICD-10 RAG 7/9 correct vs 0/9 for string matching | [EVALUATION.md › Quality](EVALUATION.md#quality) |
+| Quality | F1 0.790 on 30 labelled notes; 100% valid JSON on first try; ICD-10 RAG 7/9 correct vs 0/9 for string matching (on both Qwen and gpt-oss-20b) | [EVALUATION.md › Quality](EVALUATION.md#quality) |
 | Relevance | 0% of Qwen's facts dropped as unsupported; 8/8 unsupported facts rejected and 8/8 supported kept on the adversarial set | [EVALUATION.md › Relevance](EVALUATION.md#relevance) |
-| Consistency | Qwen: identical output in 5 runs of each of 10 notes | [EVALUATION.md › Consistency](EVALUATION.md#consistency) |
+| Consistency | Qwen: identical output in 5 runs of each of 10 notes |
+| Real notes (no labels) | 31 of 50 HuggingFace notes scored (19 hit the free-tier rate limit): 100% valid JSON, 3% of facts dropped by grounding, 0 invalid ICD-10 codes; RAG abstained on half the condition terms because retrieval lacked a fitting code | [EVALUATION.md › Consistency](EVALUATION.md#consistency) |
 
 Twelve test cases (TC01–TC12) with input, expected and actual output are in
 [TEST_CASES.md](TEST_CASES.md). The `tests/` suite (155 tests) runs offline with
@@ -241,18 +243,21 @@ a scripted LLM and a fake code source.
 ## 7. Limitations
 
 - **Small, author-labelled test set.** 30 short notes written for this project.
-  Results are a floor, not a real-world accuracy claim.
+  Results are a floor, not a real-world accuracy claim. 31 external notes were
+  checked only with label-free metrics.
 - **Grounding is word-based.** It cannot check medical truth, and it drops true
   synonyms and abbreviations ("afib" for "atrial fibrillation").
 - **Extraction can still be wrong.** Negation, uncertainty and ambiguous wording
   can be mislabelled; grounding removes unsupported facts but cannot fix a wrong
   status.
 - **RAG is capped by retrieval.** If the right code is not in the top 5 (e.g.
-  "pneumonia" → J18.9), the model cannot pick it and abstains. If NLM is
+  "pneumonia" → J18.9), the model cannot pick it and abstains. On 31 real notes
+  this happened for 36 of 93 condition terms. If NLM is
   unreachable, coding abstains. Procedures are not coded.
 - **Hosted LLM.** Free-tier limits (8K tokens/minute) cause HTTP 429 when runs
   overlap, and latency varies. Repeatability at temperature 0 depends on the
-  model (none varied with Qwen; gpt-oss-20b varied in wording).
+  model: Qwen gave identical output in the consistency test, but in one later
+  run one of 30 notes needed a schema repair; gpt-oss-20b varied in wording.
 - **Evaluation scoring.** Gold ICD-10 terms are matched by exact string, so
   "acute myocardial infarction" coded I21.9 counts as an abstention for gold
   "myocardial infarction".

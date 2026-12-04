@@ -87,20 +87,19 @@
     },
     {
       "source_term": "hyperglycemia",
-      "code": "R73.9",
-      "description": "Hyperglycemia, unspecified",
+      "code": "E11.65",
+      "description": "Type 2 diabetes mellitus with hyperglycemia",
       "code_system": "ICD-10-CM",
-      "confidence": 0.667,
-      "needs_review": true,
+      "confidence": 0.95,
+      "needs_review": false,
       "resolution_path": [
         "mode:rag",
         "retrieve:hyperglycemia:5",
         "candidates:1=R73.9 Hyperglycemia, unspecified | 2=E10.65 Type 1 diabetes mellitus with hyperglycemia | 3=E11.65 Type 2 diabetes mellitus with hyperglycemia | 4=E13.65 Other specified diabetes mellitus with hyperglycemia | 5=E09.65 Drug or chemical induced diabetes mellitus with hyperglycemia",
-        "llm_error:LLM HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8...",
-        "fallback:deterministic",
-        "search:hyperglycemia",
-        "validate:R73.9:ok",
-        "accept:needs_review"
+        "llm_select:3=E11.65 conf=0.95 reason=The note documents both type 2 diabetes mellitus and hyperglycemia, so the combination code E11.65 is the most specific and appropriate choice.",
+        "validate:E11.65:ok",
+        "accept",
+        "shared_code_with:type 2 diabetes mellitus"
       ]
     }
   ],
@@ -110,8 +109,8 @@
     "repair_attempts": 0,
     "unsupported_dropped": 0,
     "incoherent_dropped": 0,
-    "icd10_tool_calls": 5,
-    "latency_ms": 65564
+    "icd10_tool_calls": 4,
+    "latency_ms": 6664
   },
   "flat": {
     "chief_complaint": "increased thirst and frequent urination",
@@ -147,10 +146,10 @@
       },
       {
         "diagnosis": "hyperglycemia",
-        "code": "R73.9",
-        "description": "Hyperglycemia, unspecified",
-        "confidence": 0.667,
-        "needs_review": true
+        "code": "E11.65",
+        "description": "Type 2 diabetes mellitus with hyperglycemia",
+        "confidence": 0.95,
+        "needs_review": false
       }
     ]
   }
