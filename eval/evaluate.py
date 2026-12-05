@@ -5,16 +5,17 @@ analysis and the saved test cases.
                                          [--model <id>] [--base-url <url> --api-key-env <VAR>] [--no-fallback]
                                          [--limit N] [--only ID,ID] [--resume eval/reports/runs/eval_<ts>.jsonl]
     python -m eval.evaluate consistency  --n 10 --k 5 --icd10-mode deterministic --no-fallback
-    python -m eval.evaluate icd10        --mode rag|deterministic [--rewrite on|off] --no-fallback
+    python -m eval.evaluate icd10        --mode rag|deterministic [--rewrite on|off] [--generic-probe on|off] --no-fallback
                                          (eval/datasets/icd10_gold.jsonl)
     python -m eval.evaluate summaries    [--dataset eval/datasets/maccrobat_30.jsonl] [--offset K] [--limit N]
                                          --no-fallback
     python -m eval.evaluate grounding    (offline: eval/datasets/grounding_maccrobat.jsonl)
+    python -m eval.evaluate recheck-summaries --report eval/reports/summaries_<ts>.json   (offline)
     python -m eval.evaluate errors       --run eval/reports/runs/eval_<ts>.jsonl   (offline)
     python -m eval.evaluate testcases    [TC01 TC11 ...]
     python -m eval.evaluate build-maccrobat | build-grounding   (rebuild the datasets)
 
-Writes eval/reports/{eval,consistency,icd10,summaries,grounding,errors}_<ts>.md (+ .json).
+Writes eval/reports/{eval,consistency,icd10,summaries,recheck,grounding,errors}_<ts>.md (+ .json).
 --sleep pauses between LLM runs (for a requests-per-minute limit).
 
 Providers: the primary from .env, or --base-url/--api-key-env (then .env's extra body
@@ -552,13 +553,16 @@ def write_consistency(result: Dict[str, Any], command: str) -> Path:
 
 def icd10_eval(mode: str, model: str | None, sleep: float = 0.0, dataset: Path = ICD10_GOLD,
                source=None, client=None, checker=None, budget=None, base_url: str | None = None,
-               api_key_env: str | None = None, rewrite: bool | None = None) -> Dict[str, Any]:
+               api_key_env: str | None = None, rewrite: bool | None = None,
+               generic_probe: bool | None = None) -> Dict[str, Any]:
     """Code each gold term directly (primary only, no fallback) and compare with its gold code:
     correct / abstained / wrong, plus emitted codes that do not exist in ICD-10-CM (invalid).
     `rewrite` sets MEDEXTRACT_ICD10_REWRITE for the run (None: the configured value)."""
     cfg = config(mode, model, base_url, api_key_env, fallback=False)
     if rewrite is not None:
         cfg = cfg.model_copy(update={"icd10_rewrite": rewrite})
+    if generic_probe is not None:
+        cfg = cfg.model_copy(update={"icd10_generic_probe": generic_probe})
     rows = load(dataset)
     source = source or NlmOnlineSource()
     if mode == "rag":
@@ -593,6 +597,8 @@ def icd10_eval(mode: str, model: str | None, sleep: float = 0.0, dataset: Path =
     rag = coder.mode == "rag"
     return {"dataset": rel(dataset), "mode": coder.mode, "provider": host(cfg.llm_base_url) if rag else None,
             "model": cfg.model if rag else None, "rewrite": cfg.icd10_rewrite if rag else None,
+            "generic_probe": cfg.icd10_generic_probe if rag else None,
+            "probe_added": count(lambda t: any(p.startswith("generic_probe:added:") for p in t["path"])),
             "rewrites": count(lambda t: t["rewrite"] is not None),  # terms where a rewrite round ran
             "terms": len(per_term), "correct": count(lambda t: t["outcome"] == "correct"),
             "abstained": count(lambda t: t["outcome"] == "abstained"),
@@ -611,11 +617,15 @@ def write_icd10(result: Dict[str, Any], command: str) -> Path:
     md = ["# ICD-10 report", "", f"- generated: {ts}", f"- command: `{command}`",
           f"- dataset: {result['dataset']}", f"- mode: {result['mode']}",
           f"- query rewriting: {'-' if result.get('rewrite') is None else ('on' if result['rewrite'] else 'off')}",
+          f"- generic-code probe: {'-' if result.get('generic_probe') is None else ('on' if result['generic_probe'] else 'off')}",
           (f"- provider: {result['provider']} · model: {result['model']} · fallback: off" if result['model']
            else "- no LLM (string matching on the NLM service)"),
           "", "| metric | value |", "|---|---|"]
     md += [f"| {k} | {result[k]} |" for k in ("terms", "correct", "abstained", "wrong", "invalid",
-                                              "unchecked", "llm_errors", "complete", "rewrites")]
+                                              "unchecked", "llm_errors", "complete", "rewrites")
+           if k in result]
+    if result.get("generic_probe") is not None:
+        md.append(f"| probe_added | {result.get('probe_added', 0)} |")
     md += ["", "## Per term", "",
            "| id | term | gold | code | outcome | in ICD-10-CM | rewrite phrases |", "|---|---|---|---|---|---|---|"]
     md += [f"| {t['id']} | {t['term']} | {t['gold']} | {t['code'] or '-'} | {t['outcome']} | "
@@ -721,6 +731,54 @@ def summaries_eval(dataset: Path = DATASET, limit: int | None = 10, sleep: float
     return {"dataset": rel(dataset), "provider": host(cfg.llm_base_url), "model": cfg.model,
             "offset": offset, "limit": limit, "metrics": summary_metrics(records), "per_note": records}
 
+
+
+# ---- re-check stored summary sentences with the current checks (offline) ----
+
+def recheck_summaries(report: Path) -> Dict[str, Any]:
+    """Apply the CURRENT sentence checks to the dropped sentences stored in a
+    summaries report (no LLM). Evidence spans are not stored in reports, so the
+    clinician word check only sees fact texts: stricter than a live run, so the
+    number kept is a lower bound. Sentences kept at the time are not re-judged."""
+    from medextract.reporting.summary import check_sentences
+    from medextract.schemas import SummaryFact
+    data = json.loads(report.read_text(encoding="utf-8"))
+    rows: List[Dict[str, Any]] = []
+    for note in data["per_note"]:
+        det = note.get("detail") or {}
+        facts = [SummaryFact(**f) for f in det.get("facts", [])]
+        support = {f.id: f.text for f in facts}
+        for d in det.get("dropped", []):
+            kept, dropped = check_sentences([{"sentence": d["sentence"], "facts": d["facts"]}],
+                                            d["field"], facts, support, {})
+            rows.append({"id": note["id"], "field": d["field"], "sentence": d["sentence"],
+                         "old_reason": d["reason"],
+                         "now": "kept" if kept else dropped[0].reason if dropped else "dropped"})
+    by_field: Dict[str, Dict[str, int]] = {}
+    for r in rows:
+        f = by_field.setdefault(r["field"], {"dropped_then": 0, "kept_now": 0})
+        f["dropped_then"] += 1
+        f["kept_now"] += r["now"] == "kept"
+    return {"source_report": rel(report), "by_field": by_field, "sentences": rows}
+
+
+def write_recheck(result: Dict[str, Any], command: str) -> Path:
+    ts = stamp()
+    md = ["# Summary re-check report (offline, no LLM)", "", f"- generated: {ts}",
+          f"- command: `{command}`", f"- source report: {result['source_report']}",
+          "- current checks applied to the sentences that run dropped; evidence spans are not "
+          "stored, so the clinician word check sees fact texts only (lower bound)", "",
+          "| field | dropped then | kept now |", "|---|---|---|"]
+    md += [f"| {k} | {v['dropped_then']} | {v['kept_now']} |" for k, v in result["by_field"].items()]
+    md += ["", "| note | field | then | now | sentence |", "|---|---|---|---|---|"]
+    md += [f"| {r['id']} | {r['field']} | {r['old_reason']} | {r['now']} | {r['sentence']} |"
+           for r in result["sentences"]]
+    (REPORTS / f"recheck_{ts}.json").write_text(
+        json.dumps({"generated": ts, "command": command, **result}, indent=2, ensure_ascii=False),
+        encoding="utf-8")
+    path = REPORTS / f"recheck_{ts}.md"
+    path.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return path
 
 def write_summaries(result: Dict[str, Any], command: str) -> Path:
     ts = stamp()
@@ -1202,6 +1260,8 @@ def main() -> None:
     i10.add_argument("--mode", choices=["rag", "deterministic"], required=True)
     i10.add_argument("--rewrite", choices=["on", "off"],
                      help="RAG query rewriting for this run (default: MEDEXTRACT_ICD10_REWRITE)")
+    i10.add_argument("--generic-probe", choices=["on", "off"],
+                     help="RAG generic-code probe for this run (default: MEDEXTRACT_ICD10_GENERIC_PROBE)")
     _provider_args(i10, fallback_choice=False)
     i10.add_argument("--sleep", type=float, default=0.0)
     sm = sub.add_parser("summaries", help="generated summaries: kept/dropped sentences, facts covered, "
@@ -1212,6 +1272,9 @@ def main() -> None:
     _provider_args(sm, fallback_choice=False)
     sm.add_argument("--sleep", type=float, default=2.0)
     sub.add_parser("grounding", help="grounding test set from MACCROBAT notes (offline)")
+    rc = sub.add_parser("recheck-summaries", help="current sentence checks on a stored summaries "
+                                                  "report's dropped sentences (offline)")
+    rc.add_argument("--report", required=True, help="eval/reports/summaries_<ts>.json")
     e = sub.add_parser("errors", help="error categories of a quality run (offline)")
     e.add_argument("--run", required=True, help="per-note records, eval/reports/runs/eval_<ts>.jsonl")
     e.add_argument("--dataset", default=str(DATASET))
@@ -1253,7 +1316,9 @@ def main() -> None:
         result = icd10_eval(args.mode, args.model, args.sleep,
                             budget=lambda n: require_budget(cfg, n, f"icd10 rag ({n} calls)"),
                             base_url=args.base_url, api_key_env=args.api_key_env,
-                            rewrite=None if args.rewrite is None else args.rewrite == "on")
+                            rewrite=None if args.rewrite is None else args.rewrite == "on",
+                            generic_probe=None if args.generic_probe is None
+                            else args.generic_probe == "on")
         print(json.dumps({k: v for k, v in result.items() if k != "per_term"}, indent=2))
         print(f"report written to {write_icd10(result, command)}")
     elif args.cmd == "summaries":
@@ -1265,6 +1330,10 @@ def main() -> None:
                                 offset=args.offset)
         print(json.dumps(result["metrics"], indent=2, ensure_ascii=False))
         print(f"report written to {write_summaries(result, command)}")
+    elif args.cmd == "recheck-summaries":
+        result = recheck_summaries(Path(args.report))
+        print(json.dumps(result["by_field"], indent=2))
+        print(f"report written to {write_recheck(result, command)}")
     elif args.cmd == "grounding":
         result = grounding_report()
         print(json.dumps(result, indent=2))

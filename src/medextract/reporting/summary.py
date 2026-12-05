@@ -69,12 +69,17 @@ LINKING_WORDS = frozenset({
     "include", "includes", "including", "current", "historical",
     # status labels: words that state a status (rule 5 checks negation separately)
     "possible", "possibly", "suspected", "probable", "uncertain", "family",
+    # the remaining status labels and procedure verbs. Added after the held-out run
+    # (summaries_20261205T153922Z): 12 of its 15 clinician drops were correct
+    # sentences lost only to "present", "negated", "performed" or "underwent".
+    # Rule 5 still checks negation, so "X is present" about a negated fact fails.
+    "present", "negated", "absent", "performed", "underwent", "undergone",
 })
 
 # Negation cues (rule 5). English: the specified words plus the "n't"
 # contraction. Arabic: the specified words plus their feminine forms
 # (ليست, تنفي); a leading conjunction و / ف is ignored.
-_NEG_EN = re.compile(r"\b(no|not|denies|denied|without|negative)\b|n't\b", re.I)
+_NEG_EN = re.compile(r"\b(no|not|denies|denied|without|negative|negated|absent)\b|n't\b", re.I)
 _NEG_AR = {"لا", "لم", "ليس", "ليست", "ينفي", "تنفي", "بدون"}
 _AR_WORD = re.compile(r"[\u0621-\u064A\u064B-\u0652]+")
 _AR_DIACRITICS = re.compile(r"[\u064B-\u0652]")

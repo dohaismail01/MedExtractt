@@ -1,0 +1,17 @@
+{
+  "generated": "20261205T174928Z",
+  "command": "python -m eval.evaluate grounding",
+  "dataset": "eval/datasets/grounding_maccrobat.jsonl",
+  "cases": 40,
+  "rejection_rate": 1.0,
+  "retention_rate": 1.0,
+  "false_accept": 0,
+  "false_reject": 0,
+  "by_kind": {
+    "gold diagnosis, real span": "10/10 correct",
+    "gold symptom, real span": "10/10 correct",
+    "diagnosis from another note, unrelated sentence": "10/10 correct",
+    "gold diagnosis, sentence that does not mention it": "10/10 correct"
+  },
+  "failures": []
+}

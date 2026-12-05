@@ -247,9 +247,10 @@ class _Source:
 
 
 def _rag_cfg(**kw):
-    # Query rewriting is off here so these tests pin the selection step alone;
-    # the rewrite tests below turn it on.
-    return get_settings().model_copy(update={"icd10_mode": "rag", "icd10_rewrite": False, **kw})
+    # Query rewriting and the generic-code probe are off here so these tests pin
+    # the selection step alone; the rewrite and probe tests below turn them on.
+    return get_settings().model_copy(update={"icd10_mode": "rag", "icd10_rewrite": False,
+                                             "icd10_generic_probe": False, **kw})
 
 
 def _run(llm_output, results=None, valid=None, **cfg_kw):
@@ -651,7 +652,7 @@ def test_rewrite_off_keeps_single_selection():
 
 
 def test_rewrite_is_on_by_default():
-    assert get_settings().model_fields["icd10_rewrite"].default is True
+    assert type(get_settings()).model_fields["icd10_rewrite"].default is True
 
 
 # ---- eval: ICD-10 coding of the gold terms (python -m eval.evaluate icd10) ----
@@ -736,3 +737,105 @@ def test_icd10_eval_rewrite_on_records_rewrites(tmp_path):
     assert (r["rewrite"], r["rewrites"]) == (True, 1)   # only the term with no candidates
     assert (r["correct"], r["abstained"]) == (1, 1)
     assert r["per_term"][1]["rewrite"] == "made up disease"
+
+
+# ---- generic-code probe ----------------------------------------------------
+# NLM names below are real NLM search results for "<term> unspecified" (2026-12-05).
+from medextract.icd10.coder import generic_rank  # noqa: E402
+
+PNEUMONIA_PROBE = [Candidate("J12.9", "Viral pneumonia, unspecified", 0.86),
+                   Candidate("J15.9", "Unspecified bacterial pneumonia", 0.81),
+                   Candidate("J18.9", "Pneumonia, unspecified organism", 0.81),
+                   Candidate("P23.9", "Congenital pneumonia, unspecified", 0.78)]
+DVT_PROBE = [Candidate("I82.402", "Acute embolism and thrombosis of unspecified deep veins of left lower extremity", 0.58),
+             Candidate("I82.401", "Acute embolism and thrombosis of unspecified deep veins of right lower extremity", 0.57),
+             Candidate("I82.409", "Acute embolism and thrombosis of unspecified deep veins of unspecified lower extremity", 0.54),
+             Candidate("I82.499", "Acute embolism and thrombosis of other specified deep vein of unspecified lower extremity", 0.53)]
+GASTRITIS_PROBE = [Candidate("K29.71", "Gastritis, unspecified, with bleeding", 0.9),
+                   Candidate("K29.70", "Gastritis, unspecified, without bleeding", 0.9),
+                   Candidate("K29.50", "Unspecified chronic gastritis without bleeding", 0.8)]
+
+
+def _pick(term, cands):
+    ranked = sorted((generic_rank(term, c.description), c.code) for c in cands
+                    if generic_rank(term, c.description) is not None)
+    return ranked[0][1] if ranked else None
+
+
+def test_generic_rank_picks_the_plain_unspecified_code():
+    assert _pick("pneumonia", PNEUMONIA_PROBE) == "J18.9"
+    assert _pick("deep vein thrombosis", DVT_PROBE) == "I82.409"
+    assert _pick("gastritis", GASTRITIS_PROBE) == "K29.70"
+    assert _pick("heart failure", [Candidate("I50.810", "Right heart failure, unspecified", 0.9),
+                                   Candidate("I50.9", "Heart failure, unspecified", 0.98)]) == "I50.9"
+
+
+def test_generic_rank_needs_every_term_word_and_an_unspecified_mark():
+    assert generic_rank("stroke", "Cerebral infarction, unspecified") is None
+    assert generic_rank("pneumonia", "Lobar pneumonia") is None
+
+
+def _probe_run(term, first, probe, llm, valid, **kw):
+    src = _Source({term: first, f"{term} unspecified": probe}, valid)
+    client = ScriptedClient(llm)
+    cfg = _rag_cfg(icd10_generic_probe=True, **kw)
+    return Icd10Coder(source=src, cfg=cfg, client=client).resolve(
+        term, Icd10Tools(src), evidence=term), client, src
+
+
+PNEU_FIRST = [Candidate("J18.1", "Lobar pneumonia, unspecified organism", 0.7),
+              Candidate("J12.9", "Viral pneumonia, unspecified", 0.7)]
+
+
+def test_probe_adds_generic_candidate_and_llm_can_pick_it():
+    c, client, src = _probe_run("pneumonia", PNEU_FIRST, PNEUMONIA_PROBE,
+                                [{"index": 3, "confidence": 0.9, "reason": "no organism stated"}],
+                                {"J18.9", "J18.1", "J12.9"})
+    assert src.searches == ["pneumonia", "pneumonia unspecified"]
+    assert "generic_probe:added:J18.9" in c.resolution_path
+    assert any(p.startswith("candidates:") and "3=J18.9" in p for p in c.resolution_path)
+    assert c.code == "J18.9" and src.validated == ["J18.9"]
+
+
+def test_probe_skips_code_already_retrieved():
+    first = PNEU_FIRST + [Candidate("J18.9", "Pneumonia, unspecified organism", 0.6)]
+    c, _, _ = _probe_run("pneumonia", first, PNEUMONIA_PROBE,
+                         [{"index": 3, "confidence": 0.9, "reason": "x"}], {"J18.9"})
+    assert "generic_probe:already:J18.9" in c.resolution_path
+
+
+def test_probe_never_adds_a_non_matching_code():
+    first = [Candidate("E11.65", "Type 2 diabetes mellitus with hyperglycemia", 1.0)]
+    probe = [Candidate("E11.9", "Type 2 diabetes mellitus without complications", 0.8),
+             Candidate("R73.9", "Hyperglycemia, unspecified", 0.7)]
+    c, _, _ = _probe_run(TERM, first, probe, [{"index": 1, "confidence": 0.95, "reason": "x"}],
+                         {"E11.65"})
+    assert "generic_probe:none" in c.resolution_path and c.code == "E11.65"
+
+
+def test_probe_not_run_when_term_says_unspecified_or_switched_off():
+    term = "pneumonia, unspecified"
+    src = _Source({term: PNEU_FIRST}, {"J18.1"})
+    Icd10Coder(source=src, cfg=_rag_cfg(icd10_generic_probe=True),
+               client=ScriptedClient([{"index": 1, "confidence": 0.9, "reason": "x"}])
+               ).resolve(term, Icd10Tools(src), evidence=term)
+    assert all("unspecified unspecified" not in q for q in src.searches)
+    c, _, src = _probe_run("pneumonia", PNEU_FIRST, PNEUMONIA_PROBE,
+                           [{"index": 1, "confidence": 0.9, "reason": "x"}], {"J18.1"})
+    assert len(src.searches) == 2
+    src = _Source({"pneumonia": PNEU_FIRST, "pneumonia unspecified": PNEUMONIA_PROBE}, {"J18.1"})
+    Icd10Coder(source=src, cfg=_rag_cfg(),
+               client=ScriptedClient([{"index": 1, "confidence": 0.9, "reason": "x"}])
+               ).resolve("pneumonia", Icd10Tools(src), evidence="pneumonia")
+    assert src.searches == ["pneumonia"]
+
+
+def test_probe_keeps_a_call_in_reserve_for_validation():
+    c, _, src = _probe_run("pneumonia", PNEU_FIRST, PNEUMONIA_PROBE,
+                           [{"index": 1, "confidence": 0.9, "reason": "x"}], {"J18.1"},
+                           max_icd10_tool_calls_per_term=2)
+    assert src.searches == ["pneumonia"] and src.validated == ["J18.1"]
+
+
+def test_generic_probe_is_on_by_default():
+    assert type(get_settings()).model_fields["icd10_generic_probe"].default is True

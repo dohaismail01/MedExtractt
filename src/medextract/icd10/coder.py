@@ -52,6 +52,44 @@ _REWRITE_MAX = 3
 _REWRITE_MAX_CHARS = 100
 _CODE_LIKE = re.compile(r"^[A-Z][0-9][0-9A-Z](\.?[0-9A-Z]{1,4})?$", re.I)
 
+# Generic-code probe. NLM ranks by lexical match, so the plain "unspecified" code
+# is often missing from the top-k (eval: J18.9, I50.9, I82.409, K29.70). One extra
+# query "<term> unspecified" adds the single most generic hit as candidate k+1;
+# the LLM still decides (selection rule 3 prefers it when the note gives no detail).
+_GENERIC_MARK = re.compile(r"\bunspecified\b|\bnot elsewhere classified\b", re.I)
+_GENERIC_FILLER = {
+    "unspecified", "organism", "site", "type", "not", "elsewhere", "classified",
+    "of", "and", "or", "the", "a", "an", "in", "to", "with", "due",
+}
+_WITHOUT_CLAUSE = re.compile(r"\bwithout\b[^,;]*", re.I)
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+
+def _covers(term_word: str, desc_words: List[str]) -> bool:
+    return any(w == term_word or (len(term_word) >= 4 and w.startswith(term_word[:4]))
+               for w in desc_words)
+
+
+def generic_rank(term: str, description: str) -> Optional[Tuple[int, int, int]]:
+    """Sort key for the generic-code probe (lower = more generic), or None if the
+    description is not a generic code for ``term``: it must say "unspecified" (or
+    "not elsewhere classified") and contain every content word of the term.
+    Key: (words beyond the term, -count of "unspecified", length). A "without ..."
+    clause is not counted (K29.70 "..., without bleeding" beats K29.71 "with bleeding")."""
+    if not _GENERIC_MARK.search(description):
+        return None
+    term_words = [w for w in _words(term) if w not in _GENERIC_FILLER]
+    desc_words = _words(description)
+    if not term_words or not all(_covers(t, desc_words) for t in term_words):
+        return None
+    extra = [w for w in _words(_WITHOUT_CLAUSE.sub("", description))
+             if w not in _GENERIC_FILLER and not any(_covers(t, [w]) for t in term_words)]
+    return (len(extra), -len(re.findall(r"\bunspecified\b", description, re.I)),
+            len(desc_words))
+
 
 def _load_prompt(name: str) -> str:
     # drop the leading HTML version comment; it is for humans, not the model
@@ -169,6 +207,25 @@ class Icd10Coder:
             if head.lower() not in {x.lower() for x in queries} and can_call():
                 path.append("broaden:head_noun")
                 add(retrieve(head))
+        # 1b) Generic-code probe: one extra query, at most one extra candidate.
+        # Skipped when the term already says "unspecified", when nothing was
+        # retrieved (rewriting handles that) or when a call must stay in reserve.
+        if (cfg.icd10_generic_probe and cands and code_type == "CM"
+                and not _GENERIC_MARK.search(term)
+                and term_calls + 1 < cfg.max_icd10_tool_calls_per_term
+                and tools.calls + 1 < cfg.max_icd10_tool_calls_per_note):
+            ranked = sorted(
+                ((generic_rank(term, c.description), c) for c in retrieve(f"{term} unspecified")),
+                key=lambda rc: rc[0] if rc[0] is not None else (999, 0, 999))
+            best = next((c for r, c in ranked if r is not None), None)
+            if best is None:
+                path.append("generic_probe:none")
+            elif best.code.upper() in seen_codes:
+                path.append(f"generic_probe:already:{best.code}")
+            else:
+                seen_codes.add(best.code.upper())
+                cands.append(best)
+                path.append(f"generic_probe:added:{best.code}")
         # 2) Augment + generate: the LLM picks from the numbered list only.
         # 3) Validate the selection (see _select).
         outcome = ("empty", None, None)

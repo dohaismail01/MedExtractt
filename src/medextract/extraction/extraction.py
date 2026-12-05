@@ -23,9 +23,11 @@ from ..schemas import ExtractionFailed
 _DIR = Path(__file__).resolve().parent
 _SYSTEM = "You output only valid JSON. No markdown, no commentary."
 
-# Only one extraction prompt exists. The label is still reported as
-# "prompt_version" in /health and run metadata, kept for report compatibility.
-PROMPT_ID = "final"
+# Only one extraction prompt exists. The label is reported as "prompt_version"
+# in /health and run metadata. "final": every report in eval/reports up to
+# 2026-12-05 15:39 UTC. "final-v2": + the denied-disease / family-history rule
+# (rule 6), added for TC03.
+PROMPT_ID = "final-v2"
 
 
 @lru_cache

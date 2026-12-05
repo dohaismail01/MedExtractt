@@ -1,0 +1,147 @@
+{
+  "generated": "20261205T175005Z",
+  "command": "python -m eval.evaluate recheck-summaries --report eval/reports/summaries_20261205T153922Z.json",
+  "source_report": "eval/reports/summaries_20261205T153922Z.json",
+  "by_field": {
+    "clinician_summary": {
+      "dropped_then": 15,
+      "kept_now": 10
+    },
+    "patient_summary_en": {
+      "dropped_then": 2,
+      "kept_now": 0
+    },
+    "patient_summary_ar": {
+      "dropped_then": 1,
+      "kept_now": 0
+    }
+  },
+  "sentences": [
+    {
+      "id": "MAC056",
+      "field": "clinician_summary",
+      "sentence": "Jaundice, hepatosplenomegaly, ascites, and decreased urine output are negated.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC056",
+      "field": "clinician_summary",
+      "sentence": "A family history of smoky urine in a younger brother during childhood is noted.",
+      "old_reason": "uncovered_terms",
+      "now": "uncovered_terms"
+    },
+    {
+      "id": "MAC056",
+      "field": "clinician_summary",
+      "sentence": "Procedures performed include comprehensive eye examination, visual acuity documentation, slit-lamp examination, and distant direct ophthalmoscopy.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC056",
+      "field": "patient_summary_en",
+      "sentence": "You have a low-grade fever, vomiting, and no urine output for three days.",
+      "old_reason": "negation_mismatch",
+      "now": "negation_mismatch"
+    },
+    {
+      "id": "MAC057",
+      "field": "clinician_summary",
+      "sentence": "Chest pain is negated.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC057",
+      "field": "clinician_summary",
+      "sentence": "Right and left heart catheterisation is present.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC062",
+      "field": "clinician_summary",
+      "sentence": "The patient presents with persistent, severe right upper abdominal pain triggered by deep inspiration, exercise, and local pressure.",
+      "old_reason": "uncovered_terms",
+      "now": "uncovered_terms"
+    },
+    {
+      "id": "MAC062",
+      "field": "clinician_summary",
+      "sentence": "A thick adhesion between liver segments V/VIII and the diaphragm is present, with perihepatic adhesions considered uncertain.",
+      "old_reason": "uncovered_terms",
+      "now": "uncovered_terms"
+    },
+    {
+      "id": "MAC062",
+      "field": "clinician_summary",
+      "sentence": "She underwent laparoscopy and adhesiolysis and remained symptom-free for three years post-surgery.",
+      "old_reason": "uncovered_terms",
+      "now": "uncovered_terms"
+    },
+    {
+      "id": "MAC062",
+      "field": "patient_summary_en",
+      "sentence": "You had a laparoscopy and adhesiolysis, and you had no pain for three years after surgery.",
+      "old_reason": "negation_mismatch",
+      "now": "negation_mismatch"
+    },
+    {
+      "id": "MAC062",
+      "field": "patient_summary_ar",
+      "sentence": "أجريت لك عملية تنظير بطن وإزالة للتصاقات، ولم تشعر بألم لمدة ثلاث سنوات بعد الجراحة.",
+      "old_reason": "negation_mismatch",
+      "now": "negation_mismatch"
+    },
+    {
+      "id": "MAC070",
+      "field": "clinician_summary",
+      "sentence": "The patient presents with a present rash on the arms and neck that is itchy, painful, and pruritic.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC070",
+      "field": "clinician_summary",
+      "sentence": "The patient also reports feeling under the weather and present pain.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC070",
+      "field": "clinician_summary",
+      "sentence": "Phytophotodermatitis is a present diagnosis, and chlorphenamine is a present medication.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC107",
+      "field": "clinician_summary",
+      "sentence": "Procedures performed include surgical resection of both masses via a laparoscopic approach, transthoracic echocardiography, cardiac MRI, abdominal MRI, and repeated echocardiography.",
+      "old_reason": "uncovered_terms",
+      "now": "uncovered_terms"
+    },
+    {
+      "id": "MAC108",
+      "field": "clinician_summary",
+      "sentence": "Mesenchymal chondrosarcoma is present.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC114",
+      "field": "clinician_summary",
+      "sentence": "Fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head were performed.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    },
+    {
+      "id": "MAC129",
+      "field": "clinician_summary",
+      "sentence": "Procedures performed include CABG, balloon angioplasty, manual compression, cardiopulmonary resuscitation, percutaneous cardiopulmonary support device insertion, and emergent surgery for removal of the hematoma.",
+      "old_reason": "uncovered_terms",
+      "now": "kept"
+    }
+  ]
+}
