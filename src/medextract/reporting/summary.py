@@ -6,12 +6,17 @@ Purpose: generated summaries. The LLM gets only the validated facts (numbered,
            1. all: cites at least one fact [no_citation], and only facts that
               exist [bad_citation];
            2. clinician: after removing LINKING_WORDS, 100% of the remaining
-              words must appear in the text of the cited facts
-              (case-insensitive, simple plural/stem match) [uncovered_terms];
+              words must appear in the cited facts: their text, their
+              verbatim evidence span from the note, or their structured
+              fields (dose, frequency, duration) (case-insensitive, simple
+              plural/stem match) [uncovered_terms];
            3. clinician + English patient: names no fact it does not cite
               [uncited_fact];
-           4. all: every number appears in a cited fact (Arabic-Indic digits
-              normalised) [number_mismatch];
+           4. all: every number appears in a cited fact's text or structured
+              fields (Arabic-Indic digits normalised) [number_mismatch]. A
+              trailing bracketed list of integers that are all cited fact
+              numbers, e.g. "(1, 2, 3)", is a citation the model wrote into the
+              sentence: it is removed from the sentence first;
            5. all: a cited negated fact needs a negation cue; a negation cue on
               cited facts that are all present is dropped [negation_mismatch].
          Patient summaries are not checked word by word (rule 2): a
@@ -48,7 +53,7 @@ _JSON_OBJ = re.compile(r"\{.*\}", re.S)
 # from the cited facts. Negation words are listed here because rule 5 checks
 # them. Numbers are left to rule 4.
 LINKING_WORDS = frozenset({
-    # from the specification
+    # from the specification (first list)
     "patient", "patients", "reports", "reported", "presents", "presented",
     "complains", "denies", "denied", "history", "of", "currently", "takes",
     "taking", "was", "were", "has", "had", "with", "and", "no", "not", "on", "for",
@@ -59,6 +64,11 @@ LINKING_WORDS = frozenset({
     "it", "its", "any", "does", "did", "do", "without", "negative", "report",
     "presenting", "complaining", "chief", "complaint", "diagnosis", "diagnosed",
     "noted", "documented", "past", "prior", "known", "plan", "will",
+    # field labels: the fact categories of the prompt, and how a sentence names them
+    "diagnoses", "medications", "medication", "procedures", "symptoms",
+    "include", "includes", "including", "current", "historical",
+    # status labels: words that state a status (rule 5 checks negation separately)
+    "possible", "possibly", "suspected", "probable", "uncertain", "family",
 })
 
 # Negation cues (rule 5). English: the specified words plus the "n't"
@@ -71,6 +81,9 @@ _AR_DIACRITICS = re.compile(r"[\u064B-\u0652]")
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _EN_WORD = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
+# A bracketed list of integers at the end of a sentence, before or after its final
+# punctuation: "... site (1, 2, 3)." / "... site. [4]" (Arabic comma and digits too).
+_TRAILING_CITE = re.compile(r"\s*[(\[]\s*(\d+(?:\s*[,،;]\s*\d+)*)\s*[)\]]\s*([.!?؟]?)\s*$")
 
 
 @lru_cache
@@ -81,34 +94,40 @@ def _prompt() -> str:
 
 
 # ---- facts --------------------------------------------------------------
-def number_facts(result: ExtractionResult) -> Tuple[List[SummaryFact], Dict[int, str]]:
+def number_facts(result: ExtractionResult) -> Tuple[List[SummaryFact], Dict[int, str], Dict[int, str]]:
     """Number every validated fact. Returns the facts shown to the LLM and, per
-    id, the text a sentence citing that fact is checked against."""
+    id, (a) the fact's text with its structured fields (dose, frequency,
+    duration), which numbers are checked against, and (b) its verbatim evidence
+    span from the note, which clinician words may also come from. The LLM is
+    shown neither the evidence nor the note."""
     facts: List[SummaryFact] = []
     support: Dict[int, str] = {}
+    evidence: Dict[int, str] = {}
 
-    def add(category: str, text: str, status: Status, extra: str = "") -> None:
+    def add(category: str, text: str, status: Status, ev: str = "") -> None:
         i = len(facts) + 1
         facts.append(SummaryFact(id=i, category=category, text=text, status=status))
-        support[i] = f"{text} {extra}".strip()
+        support[i] = text
+        evidence[i] = ev
 
     if result.chief_complaint:
-        add("chief_complaint", result.chief_complaint.text, result.chief_complaint.status)
+        add("chief_complaint", result.chief_complaint.text, result.chief_complaint.status,
+            result.chief_complaint.evidence.text)
     for f in result.symptoms:
-        add("symptom", f.text, f.status)
+        add("symptom", f.text, f.status, f.evidence.text)
     for f in result.diagnosis:
-        add("diagnosis", f.text, f.status)
+        add("diagnosis", f.text, f.status, f.evidence.text)
     for f in result.medical_history:
-        add("medical_history", f.text, f.status)
+        add("medical_history", f.text, f.status, f.evidence.text)
     for m in result.medications:
         detail = ", ".join(x for x in (m.dose, m.frequency, m.duration) if x)
         text = f"{m.name} ({detail})" if detail else m.name
-        add("medication", text, Status.PRESENT)
+        add("medication", text, Status.PRESENT, m.evidence.text)
     for f in result.procedures:
-        add("procedure", f.text, f.status)
+        add("procedure", f.text, f.status, f.evidence.text)
     if result.follow_up:
-        add("follow_up", result.follow_up, Status.PRESENT)
-    return facts, support
+        add("follow_up", result.follow_up, Status.PRESENT)  # not grounded: no evidence span
+    return facts, support, evidence
 
 
 def _render_facts(facts: List[SummaryFact]) -> str:
@@ -161,6 +180,18 @@ def _stem(word: str) -> str:
 
 def _stems(text: str) -> List[str]:
     return [_stem(w) for w in _EN_WORD.findall(text.lower())]
+
+
+def strip_trailing_citation(sentence: str, cited: List[int]) -> str:
+    """Remove a trailing "(1, 2, 3)" / "[4]" when every number in it is one of the
+    sentence's cited fact numbers; otherwise return the sentence unchanged."""
+    m = _TRAILING_CITE.search(sentence.translate(_DIGITS))
+    if not m:
+        return sentence
+    listed = [int(x) for x in re.split(r"\s*[,،;]\s*", m.group(1))]
+    if not all(n in cited for n in listed):
+        return sentence
+    return sentence[: m.start()].rstrip() + m.group(2)
 
 
 def numbers(text: str) -> List[str]:
@@ -232,8 +263,10 @@ def negation_ok(sentence: str, cited: List[SummaryFact], arabic: bool) -> bool:
     return True
 
 
-def check_sentences(items: list, field: str, facts: List[SummaryFact],
-                    support: Dict[int, str]) -> Tuple[List[SummarySentence], List[DroppedSentence]]:
+def check_sentences(items: list, field: str, facts: List[SummaryFact], support: Dict[int, str],
+                    evidence: Optional[Dict[int, str]] = None
+                    ) -> Tuple[List[SummarySentence], List[DroppedSentence]]:
+    evidence = evidence or {}
     by_id = {f.id: f for f in facts}
     clinician = field == "clinician_summary"
     arabic = field == "patient_summary_ar"
@@ -249,7 +282,8 @@ def check_sentences(items: list, field: str, facts: List[SummaryFact],
         ids = _ids(item.get("facts"))
 
         def drop(reason: str) -> None:
-            dropped.append(DroppedSentence(field=field, sentence=sentence, reason=reason))
+            dropped.append(DroppedSentence(field=field, sentence=sentence, reason=reason,
+                                           facts=ids or []))
 
         if not ids:
             drop("no_citation")
@@ -258,8 +292,10 @@ def check_sentences(items: list, field: str, facts: List[SummaryFact],
             drop("bad_citation")
             continue
         cited = [by_id[i] for i in ids]
+        sentence = strip_trailing_citation(sentence, ids)
         cited_text = " ".join(support[i] for i in ids)
-        if clinician and uncovered_terms(sentence, cited_text):
+        if clinician and uncovered_terms(
+                sentence, cited_text + " " + " ".join(evidence.get(i, "") for i in ids)):
             drop("uncovered_terms")
             continue
         if not arabic and uncited_facts(sentence, cited, facts):
@@ -289,7 +325,7 @@ def _template(result: ExtractionResult, facts: List[SummaryFact],
 
 def generate_summaries(result: ExtractionResult, client: Optional[LLMClient],
                        cfg: Settings) -> Tuple[Optional[str], Optional[PatientSummary], SummaryDetail]:
-    facts, support = number_facts(result)
+    facts, support, evidence = number_facts(result)
     if cfg.summary_mode == "template":
         return _template(result, facts, [])
     if not facts:
@@ -311,7 +347,7 @@ def generate_summaries(result: ExtractionResult, client: Optional[LLMClient],
     for field, attr in (("clinician_summary", "clinician"),
                         ("patient_summary_en", "patient_en"),
                         ("patient_summary_ar", "patient_ar")):
-        kept, dropped = check_sentences(parsed[field], field, facts, support)
+        kept, dropped = check_sentences(parsed[field], field, facts, support, evidence)
         setattr(detail, attr, kept)
         detail.dropped.extend(dropped)
         if not kept:

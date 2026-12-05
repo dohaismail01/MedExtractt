@@ -1,8 +1,0 @@
-{
-  "cases": 16,
-  "rejection_rate": 1.0,
-  "retention_rate": 1.0,
-  "false_accept": 0,
-  "false_reject": 0,
-  "failures": []
-}

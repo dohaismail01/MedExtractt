@@ -11,19 +11,32 @@ diagnosis, triage or final coding.
 | # | Requirement | Answer | Section |
 |---|---|---|---|
 | 1 | Clear idea and purpose | Structure clinical notes fast, without invented facts or codes | [Idea](#2-idea-and-purpose) |
-| 2 | Integrated generative AI model | Groq `qwen/qwen3.8-27b` for extraction, repair and ICD-10 selection; compared with gpt-oss-20b and gpt-oss-120b | [Model selection](#5-model-selection) |
+| 2 | Integrated generative AI model | NVIDIA `nemotron-3.5-super-vl-120b-a12b` (thinking off) for extraction, repair, ICD-10 selection and query rewriting, and the generated summaries; same-model fallback on OpenRouter; compared with `gpt-oss-120b` | [Model selection](#5-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [Quick start](#3-quick-start), [Architecture](#4-architecture) |
-| 4 | Techniques | Prompt engineering, RAG for ICD-10, schema validation and repair, evidence grounding | [Techniques](#6-genai-techniques) |
-| 5 | Test cases; quality, relevance, consistency | 12 test cases, 151 automated tests, an evaluation report for each | [Test cases](#7-test-cases), [Evaluation](#8-evaluation) |
-| 6 | Model selection, architecture, implementation, limitations | One section each | [Model selection](#5-model-selection), [Architecture](#4-architecture), [Implementation](#implementation), [Limitations](#9-limitations) |
+| 4 | Techniques | Prompt engineering, RAG for ICD-10 with query rewriting, schema validation and repair, evidence grounding, generated summaries (EN/AR) checked against the facts they cite | [Techniques](#6-genai-techniques) |
+| 5 | Test cases; quality, relevance, consistency | 12 test cases, 226 automated tests, an evaluation report for each measure on expert-labelled MACCROBAT case reports | [Test cases](#7-test-cases), [Evaluation](#8-evaluation) |
+| 6 | Model selection, architecture, implementation, limitations | One section each; sources in [Sources](#12-sources) | [Model selection](#5-model-selection), [Architecture](#4-architecture), [Implementation](#implementation), [Limitations](#10-limitations) |
 | 7 | Not a basic chatbot | A pipeline: output is validated, repaired and grounded in the note; codes come only from retrieved, re-checked candidates | [Architecture](#4-architecture) |
+
+**Key results** (30 MACCROBAT case reports unless stated; each number is from the named report):
+
+| measure | result | report |
+|---|---|---|
+| extraction, all five fields, P / R / F1 | 0.646 / 0.431 / 0.517 (gpt-oss-120b: 0.634 / 0.372 / 0.469) | `eval_20261205T130733Z.md`, `eval_20261205T135943Z.md` |
+| valid JSON on first try / repair rate | 0.933 / 0.067 | `eval_20261205T130733Z.md` |
+| ICD-10 on 15 gold terms: correct / abstained / wrong, RAG vs string matching | 10 / 2 / 3 vs 3 / 3 / 9; 0 invalid codes in both | `icd10_20261205T140101Z.md`, `icd10_20261205T142026Z.md` |
+| grounding test: unsupported facts rejected / supported kept | 20/20 / 20/20 | `grounding_20261205T135836Z.md` |
+| fully identical output over 5 runs (10 notes) | 0.100 (medications Jaccard 0.861, symptoms 0.749) | `consistency_20261205T141445Z.md` |
+| ICD-10 RAG with query rewriting on vs off: correct / abstained / wrong | 10 / 2 / 3 both ways: rewriting fired on 2 of 15 terms and changed no outcome | `icd10_20261205T145457Z.md`, `icd10_20261205T145332Z.md` |
+| generated summaries, notes 11–20 (unseen): sentences kept clinician / patient EN / patient AR | 23 of 38 / 45 of 47 / 46 of 47 | `summaries_20261205T153922Z.md` |
 
 ## 2. Idea and purpose
 
 Structuring a clinical note by hand is slow; a plain LLM call is fast but can invent
 facts and codes, and its output shape can drift. MedExtract reads one note and returns a fixed-shape JSON record: chief complaint,
 symptoms, diagnoses, medical history, medications (name, dose, frequency,
-duration), procedures, follow-up, a short summary, risk words with an urgency
+duration), procedures, follow-up, a clinician summary and a patient summary in
+English and Arabic (each sentence cites the facts it is based on), risk words with an urgency
 level, and ICD-10-CM code suggestions. Internally each fact keeps a status
 (`present`, `negated`, `historical`, `family_history`, `uncertain`) and the exact
 evidence span from the note. Users: clinical staff who want a quick structured
@@ -39,7 +52,12 @@ Patient presents with severe cough and fever for 3 days. History of asthma.
 Currently taking salbutamol. Follow-up in one week.
 ```
 
-Output of `POST /extract` (real run, `qwen/qwen3.8-27b`):
+Output of `POST /extract` (real run, answered by `integrate.api.nvidia.com` ·
+`nvidia/nemotron-3.5-super-vl-120b-a12b`, from [`examples/test_cases.json`](examples/test_cases.json)).
+The test cases were run before the generated summaries existed, so `summary` here is
+the template summary (today's `MEDEXTRACT_SUMMARY_MODE=template`) and the
+`patient_summary` field is absent; a generated example is in
+[Generated summaries](#generated-summaries-1):
 
 ```json
 {
@@ -66,7 +84,8 @@ python -m venv .venv
 source .venv/bin/activate                            # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 cp .env.example .env                                 # Windows: copy .env.example .env
-# then set MEDEXTRACT_LLM_API_KEY in .env to your Groq key (https://console.groq.com/keys)
+# then fill in the keys in .env: NVIDIA (primary, https://build.nvidia.com/settings/api-keys),
+#   OpenRouter (fallback), Groq (comparison run only)
 uvicorn medextract.api:app --reload                  # API: http://127.0.0.1:8000/docs
 npm --prefix frontend install                        # UI, once
 npm --prefix frontend run dev                        # UI: http://localhost:5173 (API running)
@@ -85,78 +104,123 @@ flowchart LR
     E --> D
     D --> F[Evidence grounding]
     F --> G[ICD-10 RAG: retrieve → LLM select → validate]
-    F --> H[Summary + risk / urgency]
+    G -->|none or low confidence| Q[LLM query rewrite → retrieve → select once more]
+    Q --> I
+    F --> S[LLM summaries from numbered facts → sentence checks]
+    S -->|nothing kept / LLM error| T[Template summary]
+    F --> H[Risk / urgency]
     G --> I[JSON]
+    S --> I
+    T --> I
     H --> I
 ```
 
-Only validated facts reach the ICD-10, summary and risk stages, so those stages
-cannot add clinical facts. Paths are under `src/medextract/`.
+Only validated facts reach the ICD-10, summary and risk stages. The summary LLM sees
+the numbered facts, never the note, and a sentence it writes is kept only if it
+passes the checks against the facts it cites. Paths are under `src/medextract/`.
 
 | Engine | File / folder | What it does | LLM? |
 |---|---|---|---|
-| Pipeline | `service.py` | `run(note)` calls the engines in order and adds run metadata (model, repairs, dropped facts, latency) | through engines |
+| Pipeline | `service.py` | `run(note)` calls the engines in order and adds run metadata (who answered, repairs, dropped facts, latency) | through engines |
 | Safety | `safety.py` | Rejects empty or oversized notes (50 KB); the disclaimer | no |
 | Extraction | `extraction/` | One extraction call; on a schema error, sends the errors and the model's own output back, at most 2 times | yes |
 | Grounding | `grounding.py` | Parses the JSON into the schema; drops facts whose evidence is not in the note or does not support them | no |
-| ICD-10 | `icd10/` | Retrieves NLM candidates, the LLM picks one by index or none, the pick is re-validated; string-matching fallback | yes (rag) |
-| Reporting | `reporting/` | Template summary worded by status; risk words from a word list and an urgency rule | no |
-| LLM client | `llm.py` | OpenAI-compatible chat call, temperature 0, JSON mode, retries on HTTP 429/5xx | yes |
+| ICD-10 | `icd10/` | Retrieves NLM candidates, the LLM picks one by index or none, the pick is re-validated; if none or low confidence, one LLM query-rewrite round; string-matching fallback | yes (rag) |
+| Reporting | `reporting/` | Clinician + patient (EN/AR) summaries written by the LLM from the numbered facts, each sentence checked and cited (`summary.py`), template summary as off mode and fallback (`report.py`); risk words from a word list and an urgency rule | summaries only |
+| LLM client | `llm.py` | OpenAI-compatible chat call, temperature 0, JSON mode, extra body fields from settings, retries on a per-minute HTTP 429 / 5xx, optional fallback provider | yes |
 | Data models | `schemas.py`, `config.py` | Pydantic models; `to_brief` builds the flat `/extract` JSON (denied and family-history facts left out); settings | no |
 | Interfaces | `api.py`, `cli.py`, `frontend/` | FastAPI `POST /extract`, `POST /extract/rich`, `GET /health`; the `medextract` command; React UI | no |
 
 <a id="implementation"></a>
-**Implementation.** Python 3.11, FastAPI, Pydantic v2, httpx, RapidFuzz, the live NLM
-ICD-10-CM service, React + TypeScript + Vite + Tailwind, pytest. Browser calls are
+**Implementation.** Python 3.11, FastAPI, Pydantic v2, httpx, RapidFuzz, the live
+[NLM ICD-10-CM service](https://clinicaltables.nlm.nih.gov/apidoc/icd10cm/v3/doc.html), React + TypeScript + Vite + Tailwind, pytest. Browser calls are
 accepted only from the local UI.
 
 **Design decisions.**
 
 | Decision | Reason |
 |---|---|
-| Temperature 0 | Repeatable output; measured in the consistency eval |
+| Temperature 0 | As repeatable as the provider allows; measured in the consistency eval (not fully repeatable on Nemotron) |
 | Grounding before any later stage | Summary, risk and coding only see facts backed by the note |
 | ICD-10 selection by index, not by code | The model can only pick a retrieved code; it cannot write a new one |
 | Abstention is a valid result | `code: null, needs_review: true` is better than a wrong code |
 | Bounded calls | At most 2 repairs per note; at most 5 ICD-10 tool calls per term and 25 per note |
-| Deterministic summary and risk | No extra LLM call that could add facts |
+| Summaries from facts, not from the note | The summary LLM never sees the note; each sentence must cite facts and pass checks, otherwise it is dropped (the template summary is the fallback) |
+| Deterministic risk | No LLM call decides urgency |
+| Each upgrade can be switched off | `MEDEXTRACT_SUMMARY_MODE=template`, `MEDEXTRACT_ICD10_REWRITE=off` give the earlier behaviour, which is also the fallback |
 
-**Settings.** [`.env.example`](.env.example) lists the LLM settings (provider,
-model, base URL, API key, timeout) and the ICD-10 settings (mode, top-k, minimum
-confidence). Every setting and its default is in
-[`src/medextract/config.py`](src/medextract/config.py).
+**Settings.** [`.env.example`](.env.example) lists every LLM setting (primary
+provider, its extra request body, the fallback provider, the Groq key for the
+comparison run), the ICD-10 settings (mode, top-k, minimum confidence, query
+rewriting `MEDEXTRACT_ICD10_REWRITE` on/off) and the summary mode
+(`MEDEXTRACT_SUMMARY_MODE` llm/template). Every
+setting and its default is in [`src/medextract/config.py`](src/medextract/config.py).
 
-**UI.** TC10 (evidence highlighted, statuses, urgency, ICD-10 audit trail) and TC03
-(a denied and a family-history diagnosis kept apart, neither coded):
+**Provider fallback.** The primary provider is NVIDIA's API
+([model page](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b)); the optional fallback
+(`MEDEXTRACT_FALLBACK_BASE_URL`, `_MODEL`, `_API_KEY_ENV`, `_SAME_MODEL`) is the same
+model on [OpenRouter's free tier](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free). A call moves to the fallback only after the primary
+still fails its retries with HTTP 413, 429 or 5xx. A per-minute 429 is retried on the
+primary first; a daily-limit 429 (the error names a daily limit or quota, or
+Retry-After is an hour or more) switches at once and every later call of that client
+stays on the fallback. Provider switches such as "thinking off" go in
+`MEDEXTRACT_LLM_EXTRA_BODY` / `MEDEXTRACT_FALLBACK_EXTRA_BODY`; nothing is hard-coded
+per provider. Each run records `answered_by` (provider, model, calls) and
+`fallback_calls`; `/extract/rich` returns them, `/extract` is unchanged. In the
+evaluation, the quality run switches only between notes (a note is never split across
+providers): with a same-model fallback the notes are scored in one table with the
+provider of each note listed; with a different model the report gives one table per
+model and is marked "mixed". Consistency, ICD-10 and the comparison run always use
+`--no-fallback`.
 
-![MedExtract UI, TC10 end-to-end](docs/images/ui_tc10_end_to_end.png)
-![MedExtract UI, TC03 negation and family history](docs/images/ui_tc03_negation_family_history.png)
+**UI.** TC10 in the React UI (evidence highlighted in the note, statuses, urgency, and
+the ICD-10 audit trail: candidates, choice, confidence, reason):
+
+![MedExtract UI, TC10 extraction](docs/images/ui_tc10_extraction.jpg)
+![MedExtract UI, TC10 ICD-10 suggestion with audit trail](docs/images/ui_tc10_icd10.jpg)
 
 ## 5. Model selection
 
-The model is one setting (`MEDEXTRACT_MODEL`); no pipeline code depends on it. The
-Groq account offered three general chat models that fit the task; all three ran
-on the same 30 labelled notes with ICD-10 `rag`:
+The model is one setting (`MEDEXTRACT_MODEL`); no pipeline code depends on it. Two
+free-tier models ran the same 30 MACCROBAT case reports, ICD-10 `deterministic`
+(string matching, so the scores compare extraction only), prompt `final`, temperature 0:
 
-| | **qwen3.8-27b** (in use) | gpt-oss-20b | gpt-oss-120b |
-|---|---|---|---|
-| extraction F1 | **0.790** | 0.763 | 0.782 |
-| valid JSON on first try | 1.000 | 1.000 | 1.000 |
-| ICD-10 top-1 | 0.778 | 0.778 | 0.778 |
-| facts dropped as unsupported | 0.000 | 0.070 | 0.067 |
-| identical output over 5 runs | 1.000 | 0.500 | not run |
+| | **Nemotron 3.5 Super** (in use) | gpt-oss-120b |
+|---|---|---|
+| report | `eval_20261205T130733Z.md` | `eval_20261205T135943Z.md` |
+| provider · model | openrouter.ai · [`nvidia/nemotron-3.5-super-vl:free`](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) (thinking off) | api.groq.com · [`openai/gpt-oss-120b`](https://console.groq.com/docs/model/openai/gpt-oss-120b) |
+| notes scored / failed | 30 / 0 | 30 / 0 |
+| symptoms P / R / F1 | 0.711 / 0.333 / **0.454** | 0.838 / 0.273 / 0.412 |
+| diagnosis P / R / F1 | 0.642 / 0.423 / **0.510** | 0.652 / 0.366 / 0.469 |
+| medical history P / R / F1 | 0.455 / 0.517 / 0.484 | 0.577 / 0.517 / **0.545** |
+| medications P / R / F1 | 0.951 / 0.713 / **0.815** | 1.000 / 0.556 / 0.714 |
+| procedures P / R / F1 | 0.347 / 0.538 / **0.422** | 0.288 / 0.615 / 0.392 |
+| all fields P / R / F1 | 0.646 / 0.431 / **0.517** | 0.634 / 0.372 / 0.469 |
+| valid JSON on first try / repair rate | 0.933 / 0.067 | 0.967 / 0.033 |
+| facts dropped as unsupported / incoherent | 0.116 / 0.020 | 0.102 / 0.051 |
 
-**Why Qwen.** It ties the others on JSON validity, ICD-10 and urgency and has the
-highest F1 (mostly recall; with 30 notes a 0.02–0.03 gap is close to noise).
-Grounding dropped none of its facts, because it copies evidence verbatim. It spends
-no hidden reasoning tokens, which matters under the free tier's tokens-per-minute
-limit ([Groq rate limits](https://console.groq.com/docs/rate-limits)).
-It gave identical output over repeated runs.
+The main Nemotron run went through OpenRouter's free tier, which serves the same model
+as [NVIDIA's API](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b) (the app's primary provider since then).
 
-**Why not fine-tuning.** There is no training data (the only labels are 30
-author-written notes, needed for testing). Facts must come from the note and codes
-from the code service, so a fine-tuned model would need the same checks. ICD-10
-changes every year; with live retrieval a code update needs no retraining.
+**Why Nemotron.** Higher F1 on four of five fields and overall, mostly from recall:
+it finds more of the labelled facts. gpt-oss-120b is more precise on symptoms,
+diagnosis, history and medications and had one fewer repair, but misses more. With 30 notes
+and one run per model, gaps of a few hundredths are close to noise; the recall gap on symptoms and
+medications is the clearest difference. Nemotron is a reasoning model; the app runs it
+with thinking off (`MEDEXTRACT_LLM_EXTRA_BODY`), so the output budget goes to the JSON
+answer and not to hidden reasoning.
+
+**Free-API limits.** NVIDIA's API allows about 40 requests per minute (evaluation runs
+use `--sleep 2`); OpenRouter's free tier allows 50 requests a day, failed calls
+included ([OpenRouter limits](https://openrouter.ai/docs/limits)); Groq's free tier has per-minute and daily token limits
+([Groq rate limits](https://console.groq.com/docs/rate-limits)), so the comparison
+ran with `--sleep 30`. These limits are why the evaluation sets are small and why the
+app has a fallback provider.
+
+**Why not fine-tuning.** There is no training data of our own (the 30 labelled case
+reports are needed for testing). Facts must come from the note and codes from the code
+service, so a fine-tuned model would need the same checks. ICD-10 changes every year;
+with live retrieval a code update needs no retraining.
 
 ## 6. GenAI techniques
 
@@ -167,7 +231,11 @@ Prompts live next to the code that uses them:
 [`extraction/repair_prompt.md`](src/medextract/extraction/repair_prompt.md) (fix
 output that failed the schema) and
 [`icd10/select_prompt.md`](src/medextract/icd10/select_prompt.md) (pick one
-ICD-10 candidate or none).
+ICD-10 candidate or none),
+[`icd10/rewrite_prompt.md`](src/medextract/icd10/rewrite_prompt.md) (ICD-10 search
+phrases with the same meaning) and
+[`reporting/summary_prompt.md`](src/medextract/reporting/summary_prompt.md)
+(clinician and patient summaries from the numbered facts).
 
 The extraction prompt has labelled sections, one per rule: role, explicit facts
 only, verbatim evidence, assertion status with trigger words ("denies", "h/o",
@@ -201,18 +269,58 @@ Symptoms, denied conditions and family history are never coded.
 term + evidence
   → retrieve: top-5 ICD-10-CM candidates from NLM (exact term; broader query if fewer than 5)
   → select:   LLM gets term, status, evidence, other conditions, numbered list → {"index", "confidence", "reason"}
+  → rewrite:  if the pick is none or below 0.6 (or nothing was retrieved): one LLM call for ≤ 3
+              search phrases, retrieve again, merge and dedupe, select once more
   → validate: index in range, code matches that index, confidence ≥ 0.6, code still valid on NLM
   → accept (needs_review if confidence < 0.8)   or   abstain (code null, needs_review true)
 ```
 
 An LLM asked for a code from memory can return codes that do not exist; here every
-code comes from the official service and is re-checked. String matching cannot
+code comes from the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apidoc/icd10cm/v3/doc.html), which serves the
+[official ICD-10-CM code set](https://www.cdc.gov/nchs/icd/icd-10-cm/index.html) (CDC/NCHS), and is re-checked. String matching cannot
 judge between close codes: the generic code is not always NLM's top lexical hit
 (check it yourself:
 [NLM search for "hypertension"](https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?terms=hypertension&sf=code,name)),
 while the LLM reads the note and picks among the candidates. Candidates, choice, confidence and reason are saved in
 `resolution_path` and shown in the UI. `MEDEXTRACT_ICD10_MODE=deterministic` uses
 string matching only; RAG mode also falls back to it if the selection call fails.
+
+### ICD-10 query rewriting
+
+When the selection returns none or a confidence below `MEDEXTRACT_ICD10_MIN_CONF`, the
+LLM is asked once for up to 3 ICD-10-CM search phrases with the same meaning (expanded
+abbreviations, standard names; no new diagnosis, site, cause or severity). Retrieval
+runs on them, new candidates are merged with the old ones and the selection runs once
+more. Hallucination is contained because the model only writes search words: phrases
+shaped like a code are discarded, the code still comes from retrieval, is picked by
+index and re-validated, and the existing tool-call limits apply (one call is kept for
+validation). Every step is in `resolution_path`; `MEDEXTRACT_ICD10_REWRITE=off` turns it off.
+
+### Generated summaries
+
+The LLM gets only the validated facts, numbered and with their status, never the note,
+and returns a clinician summary and a patient summary in English and Modern Standard
+Arabic; every sentence lists the fact numbers it is based on. Hallucination is
+contained by checks on each sentence (drop reason in brackets): it must cite existing
+facts [`no_citation`, `bad_citation`]; every number must appear in a cited fact's text
+or its dose / frequency / duration, Arabic-Indic digits included [`number_mismatch`]
+(a trailing "(1, 2, 3)" is removed first, but only if every number in it is one of the
+sentence's cited facts); a negated fact needs a negation cue and a present fact may
+not carry one [`negation_mismatch`]. **Clinician sentences require 100% coverage of
+medical words**: after removing a fixed, documented list of linking words
+(`LINKING_WORDS` in `summary.py`: grammar words, field labels such as "diagnoses",
+"include", "current", and status labels such as "possible", "family") every remaining
+word must appear in a cited fact's text, its verbatim evidence span from the note or
+its structured fields [`uncovered_terms`], and the sentence may not name a fact it does
+not cite [`uncited_fact`]. The LLM is never shown the evidence spans. **Patient summaries are checked by citation, uncited facts (English
+only), numbers and negation, because plain-language paraphrase ("high blood pressure"
+for hypertension) can't be verified by word matching.** A part with no sentence left
+falls back: the clinician summary to the template summary, a patient summary to none;
+if the call fails or nothing is kept, the template summary is used.
+`MEDEXTRACT_SUMMARY_MODE=template` turns it off. `/extract` returns `summary`
+(clinician text) and `patient_summary: {en, ar}`; `/extract/rich` adds each sentence's
+citations and the dropped sentences; the UI shows Clinician / Patient (EN) / Patient
+(AR) tabs, Arabic right-to-left.
 
 ### Validation, repair and grounding
 
@@ -227,15 +335,17 @@ string matching only; RAG mode also falls back to it if the selection call fails
 
 Inputs and outputs for TC01–TC11 are in
 [`examples/test_cases.json`](examples/test_cases.json) (rich output plus the flat
-`/extract` output under `"flat"`), produced with `qwen/qwen3.8-27b`, ICD-10 `rag`.
-Regenerate with `python -m eval.evaluate testcases TC01 TC11`.
+`/extract` output under `"flat"`). All eleven were answered by
+`integrate.api.nvidia.com` · `nvidia/nemotron-3.5-super-vl-120b-a12b` (no fallback
+call; each output's `meta.answered_by` records it), ICD-10 `rag`. Regenerate with
+`python -m eval.evaluate testcases TC01 TC11 --sleep 2`.
 
 | TC | Input (short) | Expected | Verdict |
 |---|---|---|---|
 | TC01 | cough and fever for 3 days; history of asthma; taking salbutamol | cough, fever present; asthma history; salbutamol; asthma → J45.909 | PASS |
 | TC02 | cough and fever; no diagnosis documented | no invented diagnosis | PASS |
-| TC03 | denies diabetes; mother has diabetes | negated + family_history; not coded | PASS |
-| TC04 | denies chest pain, shortness of breath, dizziness | all three negated | PASS |
+| TC03 | denies diabetes; mother has diabetes | negated + family_history; not coded | PARTIAL |
+| TC04 | denies chest pain, shortness of breath, dizziness | all three negated | PARTIAL |
 | TC05 | amoxicillin 500 mg twice daily for 7 days | name / dose / frequency / duration split | PASS |
 | TC06 | presents with headache | headache only; rest null/empty | PASS |
 | TC07 | has cough and fever | repair if the structure is invalid | PASS |
@@ -245,112 +355,304 @@ Regenerate with `python -m eval.evaluate testcases TC01 TC11`.
 | TC11 | type 2 diabetes mellitus with hyperglycemia; metformin | E11.65, not E11.9 | PASS |
 | TC12 | mocked LLM returns E11.649, not among the candidates | not emitted; abstain | PASS |
 
-Caveats:
-- TC02: the model did not try to invent a diagnosis; rejection is forced in `tests/test_pipeline.py`.
-- TC07: valid on the first try; repair ran live in TC09 and is forced in `tests/test_pipeline.py::test_repair_then_success`.
-- TC11: split into two terms that both got E11.65; the second is marked `shared_code_with`.
+Notes:
+- TC03: the denial is kept as `negated` and nothing is coded, but the mother's diabetes is missing (no `family_history` fact), and the denied diabetes is filed under symptoms. The first output failed the schema and was repaired once.
+- TC04: chest pain is kept as `negated`; shortness of breath and dizziness were removed by grounding (`evidence_not_found`), so they are missing rather than wrong. None is listed as present. One repair.
+- TC02: the model did not try to invent a diagnosis; rejection is also forced in `tests/test_pipeline.py`.
+- TC07: valid on the first try, so no repair here. Repair ran live in TC03, TC04 and TC05, and on 2 of 30 MACCROBAT notes (repair rate 0.067, `eval_20261205T130733Z.md`); it is forced in `tests/test_pipeline.py::test_repair_then_success`.
+- TC11: one diagnosis term, coded E11.65.
 - TC12: uses a mocked LLM (`tests/test_icd10.py`); a real model cannot be made to return an outside code on demand.
 
-The 151 tests in `tests/` run offline with a scripted LLM and a fake code source.
+The 226 tests in `tests/` run offline with a scripted LLM and a fake code source.
 
 ## 8. Evaluation
 
-Every number is from the named file in [`eval/reports/`](eval/reports/). All runs:
-prompt `final`, temperature 0. `eval/datasets/labeled_mini.jsonl` has 30 notes
-written and labelled by the author (no patient data), with urgency on 7 notes and
-9 gold ICD-10 terms. P/R/F1 compares extracted present symptoms, diagnoses and
-medications with gold terms (match = one contains the other).
+Every number is from the named file in [`eval/reports/`](eval/reports/); each report
+records the provider host and the model that answered. All runs: prompt `final`,
+temperature 0, 0 failed notes or runs.
+
+### Data
+
+| set | source | size | labelled by | licence |
+|---|---|---|---|---|
+| [`maccrobat_30.jsonl`](eval/datasets/maccrobat_30.jsonl) | MACCROBAT2020 clinical case reports ([DOI 10.6084/m9.figshare.9764942.v2](https://doi.org/10.6084/m9.figshare.9764942.v2); annotation scheme: [Caufield et al.](https://www.medrxiv.org/content/10.1101/19009118v1)), via a [pinned HuggingFace mirror](https://huggingface.co/datasets/singh-aditya/MACCROBAT_biomedical_ner/resolve/1470ebf27c9fdf65850ceb841ccd757e4aa79aa5/MACCROBAT2020-V2.json) | 30 of 200 reports, `random.Random(42)`; after cleaning: 399 symptom, 123 diagnosis, 29 history, 108 medication and 479 procedure terms (65 in `procedures_strict`) | clinical experts (MACCROBAT annotators) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [`icd10_gold.jsonl`](eval/datasets/icd10_gold.jsonl) | 15 distinct diagnosis terms from the MACCROBAT gold above, each with the note it comes from | 15 terms | codes chosen by the author for the term as written and checked on the [NLM ICD-10-CM service](https://clinicaltables.nlm.nih.gov/apidoc/icd10cm/v3/doc.html) (2026-12-05) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms; [ICD-10-CM](https://www.cdc.gov/nchs/icd/icd-10-cm/index.html) public domain |
+| [`grounding_maccrobat.jsonl`](eval/datasets/grounding_maccrobat.jsonl) | 10 MACCROBAT notes (`random.Random(42)`), 4 injected facts each, built by `python -m eval.evaluate build-grounding` | 40 cases: 20 to keep, 20 to reject | built by rule from the MACCROBAT gold | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [`examples/test_cases.json`](examples/test_cases.json) | short notes written by the author (no patient data) | 11 live cases (+ TC12 mocked) | the author | this repo (MIT) |
+
+MACCROBAT labels map to gold fields as: `Sign_symptom` → symptoms, `Disease_disorder` →
+diagnosis, `History` → medical history, `Medication` → medications (names only: the
+data does not link doses to drugs), `Diagnostic_procedure` and `Therapeutic_procedure`
+→ procedures; other labels are ignored. Terms are lowercased and deduplicated.
+`python -m eval.evaluate build-maccrobat` rebuilds the file, applies these rule-based
+cleaning steps in order and records them, with the counts, in the file's `_meta.cleaning`
+header:
+
+- **brackets**: strip `( ) [ ] { } ® ™`; drop terms that become empty or a duplicate (removed 0);
+- **short**: drop terms shorter than 3 characters such as "ph", "ef", "be" (removed 24: 16 procedure, 5 diagnosis, 3 symptom);
+- **negation**: drop terms containing no, not, without, denied, negative for, did not or ruled out as whole words (removed 15: 13 history such as "no history of smoking", 2 symptom);
+- **measurement** (procedures only): drop terms containing pressure, rate, temperature, saturation, level, value, count, function, status, situation or index, or a lab-test name (fixed list in `evaluate.py`) with no procedure word (removed 180);
+- **procedures_strict**: keep the cleaned procedure terms that contain a procedure word (scan, ct, mri, x-ray, ultrasound, echocardiography, ecg, ekg, biopsy, endoscopy, colonoscopy, angiography, catheterization, surgery, resection, transplant, dialysis, intubation, ventilation, excision, puncture, drainage, implantation); the procedures field is scored against this list.
+
+The grounding set's four cases per note: a gold diagnosis and a gold symptom, each
+cited to the real sentence that contains it (keep); a diagnosis from another note,
+none of whose words occur in this note, cited to a real sentence (reject); a gold fact
+cited to a real sentence that shares no word with it (reject).
+
+P/R/F1 compares extracted terms with gold terms (match = one contains the other). The
+per-field table scores each of the five fields against its own gold list (procedures
+against `procedures_strict`); "all fields" pools the five.
 
 ```bash
-python -m eval.evaluate quality --dataset eval/datasets/labeled_mini.jsonl --icd10-mode rag --model <id>
-python -m eval.evaluate consistency --n 10 --k 5 --model <id>
-python -m eval.evaluate grounding        # offline
+python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd10-mode deterministic --sleep 2
+python -m eval.evaluate quality ... --model openai/gpt-oss-120b --base-url https://api.groq.com/openai/v1 \
+    --api-key-env MEDEXTRACT_GROQ_API_KEY --no-fallback --sleep 30           # comparison
+python -m eval.evaluate quality ... --resume eval/reports/runs/eval_<ts>.jsonl [--only ID,ID]
+python -m eval.evaluate icd10 --mode rag --no-fallback --sleep 2             # or --mode deterministic (no LLM)
+python -m eval.evaluate icd10 --mode rag --rewrite on|off --no-fallback --sleep 2
+python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --limit 10 --no-fallback --sleep 2
+python -m eval.evaluate consistency --n 10 --k 5 --icd10-mode deterministic --no-fallback --sleep 2
+python -m eval.evaluate grounding                                            # offline
+python -m eval.evaluate errors --run eval/reports/runs/eval_<ts>.jsonl       # offline
 ```
 
-`--sleep <s>` paces calls under a rate limit. The reports were produced before the eval
-scripts were merged into `evaluate.py`; their "command" lines show the old names
-(run_eval, consistency_eval, grounding_eval).
+`--sleep <s>` paces calls under a rate limit. `--resume` takes the per-note records of
+an earlier run, re-runs only its failed notes (or the `--only` ids) and writes one
+merged report; `--limit N` scores the first N notes. Per-note records are kept
+locally in `eval/reports/runs/` (not committed).
 
 ### Quality
 
-| metric | **qwen3.8-27b** (`eval_20261204T134401Z.md`) | gpt-oss-20b (`eval_20261202T053104Z.md`) | gpt-oss-120b (`eval_20261202T060559Z.md`) |
-|---|---|---|---|
-| precision / recall / F1 | 0.816 / 0.765 / **0.790** | 0.817 / 0.716 / 0.763 | 0.813 / 0.753 / 0.782 |
-| valid JSON on first try / repair rate | 1.000 / 0.000 | 1.000 / 0.000 | 1.000 / 0.000 |
-| ICD-10 top-1 / abstention / wrong code | 0.778 / 0.222 / 0.000 | 0.778 / 0.222 / 0.000 | 0.778 / 0.222 / 0.000 |
-| invalid ICD-10 codes | 0 of 20 | 0 of 22 | 0 of 20 |
-| urgency accuracy | 0.714 | 0.714 | 0.714 |
-| failed notes | 0 | 0 | 0 |
+Extraction, Nemotron (`eval_20261205T130733Z.md`, openrouter.ai ·
+`nvidia/nemotron-3.5-super-vl:free`, 30 notes):
 
-ICD-10, RAG vs string matching (gpt-oss-20b, 9 gold terms):
+| field | precision | recall | F1 | tp | fp | fn |
+|---|---|---|---|---|---|---|
+| symptoms | 0.711 | 0.333 | 0.454 | 133 | 54 | 266 |
+| diagnosis | 0.642 | 0.423 | 0.510 | 52 | 29 | 71 |
+| medical_history | 0.455 | 0.517 | 0.484 | 15 | 18 | 14 |
+| medications | 0.951 | 0.713 | 0.815 | 77 | 4 | 31 |
+| procedures_strict | 0.347 | 0.538 | 0.422 | 35 | 66 | 30 |
+| **all fields** | **0.646** | **0.431** | **0.517** | | | |
 
-| metric | RAG (`eval_20261202T053104Z.md`) | string matching (`eval_20261202T053619Z.md`) |
+Valid JSON on the first try 0.933, repair rate 0.067, 0 invalid ICD-10 codes among 28
+checked. The comparison with gpt-oss-120b on Groq (`eval_20261205T135943Z.md`, same
+30 notes, same metrics) is in [Model selection](#5-model-selection).
+
+ICD-10 on the 15 gold terms, coded directly (no extraction):
+
+| metric | RAG (`icd10_20261205T140101Z.md`, integrate.api.nvidia.com · Nemotron) | string matching (`icd10_20261205T142026Z.md`, no LLM) |
 |---|---|---|
-| correct / abstained / wrong code | **7** / 2 / 0 | 0 / 1 / 8 |
-| invalid codes emitted | 0 of 22 | 0 of 24 |
+| correct / abstained / wrong code | **10** / 2 / 3 | 3 / 3 / 9 |
+| invalid codes emitted | 0 | 0 |
 
-String matching takes NLM's top lexical hit and is wrong on 8 of 9 terms: it often
-picks a related but wrong code. Gold terms are matched by exact string, so "acute myocardial
-infarction" coded I21.9 counts as an abstention for gold "myocardial infarction";
-the other abstention is "pneumonia" (J18.9 not in NLM's top candidates).
+String matching takes NLM's top lexical hit and often lands on a related but wrong
+code (pneumonia → A01.03, coronary artery disease → E74.03). RAG's three wrong codes
+are a more specific sibling of the unspecified gold code (heart failure I50.89 for
+I50.9, osteoporosis M81.8 for M81.0, gastritis K29.60 for K29.70); it abstained on
+pneumonia and deep vein thrombosis.
+
+ICD-10 query rewriting, RAG on the same 15 terms (integrate.api.nvidia.com · Nemotron,
+no fallback):
+
+| metric | rewriting off (`icd10_20261205T145332Z.md`) | rewriting on (`icd10_20261205T145457Z.md`) |
+|---|---|---|
+| correct / abstained / wrong code | 10 / 2 / 3 | 10 / 2 / 3 |
+| invalid codes emitted | 0 | 0 |
+| terms where a rewrite round ran | 0 | 2 |
+
+As measured, rewriting fired twice and changed no outcome: 10 of 15 correct both ways.
+The logs (`resolution_path` in each run) show why. For all five terms that were not
+coded correctly, the generic "unspecified" gold code (J18.9 pneumonia, I50.9 heart
+failure, I82.409 deep vein thrombosis, M81.0 osteoporosis, K29.70 gastritis) is not
+among NLM's top-5 lexical hits, so no selection can reach it. Rewriting fired on the two
+abstentions: for pneumonia the rewrite returned no phrase, and the phrases for deep vein
+thrombosis ("thrombosis of deep vein", "deep venous thrombosis") retrieved no new
+candidate. The three wrong codes are confident picks of a candidate, so rewriting does
+not fire for them. On 15 terms this shows the step is safe (no invalid or new wrong
+code), not that it helps; the gap is retrieval.
+
+### Generated summaries
+
+Result: notes 11–20 of `maccrobat_30.jsonl` (MAC056–MAC139), which were not looked at
+while the checks were designed. Extraction then generated summaries,
+integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes. Next to it,
+the development run on notes 1–10 with the earlier checks.
+
+| summary | notes 11–20, final checks (`summaries_20261205T153922Z.md`) | development run: notes 1–10, before the fixes (`summaries_20261205T145851Z.md`) |
+|---|---|---|
+| clinician: kept / dropped (reason) | 23 / 15 (15 `uncovered_terms`) | 7 / 36 (36 `uncovered_terms`) |
+| patient EN: kept / dropped (reason) | 45 / 2 (2 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| patient AR: kept / dropped (reason) | 46 / 1 (1 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| notes with text: clinician / EN / AR | 9 / 10 / 10 of 10 | 6 / 9 / 9 of 10 |
+| whole summary fell back to the template | 0 notes | 1 note |
+| facts cited: clinician / EN / AR | 111 / 138 / 142 of 177 (62.7% / 78.0% / 80.2%) | 22 / 144 / 144 of 178 (12.4% / 80.9% / 80.9%) |
+| readability, patient EN: words per sentence / Flesch reading ease | 15.2 / 49.4 | 15.1 / 41.4 |
+
+Why the rules changed after the development run: the model's category and status labels
+("current diagnoses include", "historical") and fact numbers written into the sentence
+text ("(1, 2, 3)") caused false drops, so those labels became linking words, a trailing
+list of cited numbers is ignored, and a clinician word may also come from the cited
+fact's evidence span. Nothing was changed after the run on notes 11–20.
+
+In that run the 15 clinician drops are status words written out ("present" in 6
+sentences, "negated" in 2), "performed" (4) and verbs such as "triggered" and
+"underwent"; "present" and "negated" are not linking words, and "negated" is not a
+negation cue. The patient drops are "no pain" or "no urine output" said about facts
+cited as present.
+
+Readability is reported for the English patient summary only. A Flesch score of 49.4
+is not plain language: it sits at the border between "difficult" (30–50) and "fairly
+difficult" (50–60), because the patient sentences keep the medical names of the facts.
+No score is given for the clinician summary: the formula counts syllables per word and
+is not meaningful for sentences made of medical terms (see [Limitations](#10-limitations)).
+
+**Example** (MAC114, from `summaries_20261205T153922Z.json`). Note, first sentences:
+*"A 24-year-old Azeri male presented with a chief complaint of blurred vision in both
+eyes. He was diagnosed with achondroplasia in early childhood."* Validated facts given
+to the summary LLM (7): [1] chief complaint: blurred vision in both eyes · [2] blurred
+vision · [3] achondroplasia (diagnosis) · [4] maculopathy · [5] achondroplasia
+(historical) · [6] fluorescein angiography of the posterior segment · [7] optical
+coherence tomography of the optic nerve head.
+
+- Clinician summary (kept): *The patient presents with blurred vision in both eyes.* [1]
+  *Current diagnoses include achondroplasia and maculopathy.* [3, 4]. Dropped
+  (`uncovered_terms`, "performed"): *Fluorescein angiography of the posterior segment
+  and optical coherence tomography of the optic nerve head were performed.* [6, 7]
+- Patient summary, English: *You have blurred vision in both eyes.* [1] *You have
+  achondroplasia and maculopathy.* [3, 4] *You had fluorescein angiography of the
+  posterior segment and optical coherence tomography of the optic nerve head.* [6, 7]
+- Patient summary, Arabic:
+
+<div dir="rtl" lang="ar">
+
+لديك تشوش في الرؤية في كلتا العينين. [1]
+لديك تقزم الغضروف واعتلال البقعة. [3, 4]
+أجريت لك تصوير قاع العين بالفلوريسين وتصوير coherence tomography لرأس العصب البصري. [6, 7]
+
+</div>
+
+The example also shows the limits of the patient checks: the English patient summary
+keeps the technical names, and the Arabic one leaves "coherence tomography" in English;
+both pass, because patient sentences are not checked word by word.
 
 ### Relevance
 
 | metric | value | report |
 |---|---|---|
-| facts dropped as unsupported: qwen / gpt-oss-20b / gpt-oss-120b | 0.000 / 0.070 / 0.067 | the three quality reports |
-| facts dropped as incoherent (all three) | 0.000 | same |
-| adversarial set: unsupported facts rejected / supported kept | 8/8 / 8/8 | `grounding_20261203T164657Z.json` |
+| facts dropped as unsupported (evidence not in the note) | 0.116 | `eval_20261205T130733Z.md` |
+| facts dropped as incoherent (evidence does not support the fact) | 0.020 | same |
+| grounding test: unsupported facts rejected / supported facts kept | 20/20 / 20/20 (all four case kinds 10/10) | `grounding_20261205T135836Z.md` |
 
-The adversarial set (`eval/datasets/grounding_adversarial.jsonl`) has 16 notes
-with injected model outputs, 8 to reject and 8 to keep.
+The grounding test needs no LLM: it feeds the injected facts straight into the
+grounding step.
 
 ### Consistency
 
-First 10 labelled notes, 5 runs each, ICD-10 `rag`, 0 failed runs:
+First 10 MACCROBAT notes, 5 runs each, integrate.api.nvidia.com · Nemotron, ICD-10
+`deterministic`, no fallback, 0 failed runs (`consistency_20261205T141445Z.md`):
 
-| measure | qwen3.8-27b (`consistency_20261203T125649Z.md`) | gpt-oss-20b (`consistency_20261203T123950Z.md`) |
+| measure | value |
+|---|---|
+| symptoms / diagnosis / history (pairwise Jaccard) | 0.749 / 0.718 / 0.606 |
+| medications / procedures (pairwise Jaccard) | 0.861 / 0.839 |
+| chief_complaint / follow_up (pairwise exact match) | 0.900 / 0.830 |
+| ICD-10 code-set agreement / urgency agreement | 0.400 / 0.800 |
+| fully identical output | 0.100 |
+
+Only 1 of 10 notes gave 5 identical outputs. A logged request to NVIDIA confirmed the
+settings: `temperature: 0`, `chat_template_kwargs: {"enable_thinking": false}`, and the
+reply carried no reasoning field, no `<think>` text and 0 reasoning tokens. The
+endpoint still varies with temperature 0 and thinking off. Optional `MEDEXTRACT_LLM_TOP_P` and `MEDEXTRACT_LLM_SEED` are sent only when
+set; they are unset for every reported run.
+
+### Error analysis
+
+`python -m eval.evaluate errors` sorts every missed and extra term of the main run
+by rules (first match wins; rules in the report). From
+`errors_20261205T135931Z.md` (run `eval_20261205T130733Z`):
+
+| category | missed (false negatives) | extra (false positives) |
 |---|---|---|
-| symptoms / diagnosis / history / medications (Jaccard) | 1.000 | 1.000 |
-| procedures (Jaccard) | 1.000 | 0.960 |
-| chief_complaint / follow_up (exact match) | 1.000 / 1.000 | 0.960 / 0.940 |
-| ICD-10 code-set agreement / urgency agreement | 1.000 / 1.000 | 1.000 / 1.000 |
-| fully identical output | **1.000** | 0.500 |
+| abbreviation | 13 | 3 |
+| span size | 21 | 19 |
+| mentioned but not about the patient | 128 | 0 |
+| gold-label noise | 21 | 0 |
+| genuinely missed | 229 | 0 |
+| other | 0 | 149 |
+| **total** | **412** | **171** |
 
-Clinical content and codes were stable for both; gpt-oss-20b varied in free-text
-wording and confidence numbers. (The Qwen run, 2026-12-03 12:56 UTC, predates
-commit `3a9fbfd`, 13:42 UTC the same day, which added the "other conditions" line.)
+"Dropped by grounding" could not be counted: this run did not record the dropped
+facts (later runs do), so those errors fall in the other categories.
 
-## 9. Limitations
+The biggest cause is genuinely missed facts: 229 of 412 missed gold terms occur
+verbatim in the note, 150 of them symptoms; the model lists the main findings of a
+long case report, not every mention. Next, 128 missed terms sit in negated,
+family-history or differential sentences, which MACCROBAT tags but MedExtract
+deliberately leaves out.
 
-- **Small, author-labelled test set**: 30 short notes; results are not a real-world accuracy claim.
-- **Grounding is word-based**: it cannot check medical truth and drops true synonyms ("afib").
+## 9. Future work
+
+- Self-correction: a second pass that asks the model what it missed, then grounds the additions.
+- Chunking long notes so each part gets the model's full attention.
+
+## 10. Limitations
+
+- **Small test sets**: 30 expert-labelled case reports, 15 ICD-10 terms and 11 short test notes; results are not a general accuracy claim.
+- **MACCROBAT tags mentions, not patient facts**: a ruled-out disease is still tagged `Disease_disorder`, which lowers recall for a system that leaves denied findings out.
+- **MACCROBAT spans are minimal**: in "complained of pain in the …" only "pain" is the symptom (the body part is a separate label), so a short gold term matches any longer extracted term that contains it. The cleaning rules are keyword-based and can miss or over-drop terms.
+- **Case reports are not clinic notes**: they are longer and more formal than everyday notes, and list many tests and values that a clinic note would not.
+- **ICD-10 tested on 15 terms** whose gold codes were chosen by the author (checked on NLM, not by a professional coder).
+- **Urgency is not measured** for accuracy: there is no urgency gold; it is a word list that reflects how the note is written, not clinical severity.
+- **Not fully repeatable**: see [Consistency](#consistency).
+- **A single quality run is one sample**: each model ran the 30 notes once; because the output varies between runs, the per-field numbers and the model comparison could shift on a re-run.
+- **Grounding is word-based**: it cannot check medical truth, drops true synonyms ("afib"), and can drop a fact whose evidence the model quoted inexactly (TC04).
 - **Extraction can still be wrong**: a mislabelled status (negation, uncertainty) passes grounding.
-- **RAG is capped by retrieval**: if the right code is not in the top 5 (e.g. J18.9 for "pneumonia") or NLM is unreachable, coding abstains. Procedures are not coded.
-- **Hosted LLM**: rate limits (HTTP 429), variable latency, internet required.
-- **Urgency is a word list**: it reflects how the note is written, not clinical severity.
+- **RAG is capped by retrieval**: if the right code is not in the top 5 or NLM is unreachable, coding abstains. Query rewriting did not move any of the 15 gold terms. Procedures are not coded.
+- **Patient summaries are not content-checked**: the Arabic summary and the English paraphrase are checked only by citation, numbers, negation cues (and, in English, uncited facts); a wrong or loose rendering of a cited fact passes. Family-history and uncertain wording are not checked.
+- **Clinician summaries are strict**: the 100% word-coverage rule still drops 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed"; a correct sentence can be lost, and the template summary is used when none is left.
+- **Readability formulas are rough**: Flesch reading ease uses a vowel-group syllable count and is made for English prose, not lists of medical terms; there is no Arabic readability measure.
+- **Summaries tested on 10 unseen notes** (after a 10-note development run that shaped the checks), with no human rating of faithfulness or clarity.
+- **Free APIs are for prototyping**: rate limits, variable latency, internet required; free tiers may log prompts and may change terms or models. Use only public or test data, never real patient notes.
 
-## 10. Project structure
+## 11. Project structure
 
 ```text
 MedExtract/
 ├── README.md, LICENSE, pyproject.toml, .env.example
-├── docs/images/                 # UI screenshots
+├── docs/images/                 # UI screenshots (TC10)
 ├── src/medextract/
 │   ├── service.py               # run(note): the pipeline, top to bottom
-│   ├── config.py, schemas.py    # settings; data models and to_brief
+│   ├── config.py, schemas.py    # settings (primary + fallback provider); data models and to_brief
 │   ├── safety.py, llm.py, grounding.py
 │   ├── api.py, cli.py           # FastAPI app; `medextract` command
 │   ├── extraction/              # extraction.py, prompt.md, repair_prompt.md
-│   ├── icd10/                   # coder.py, source.py, select_prompt.md
-│   └── reporting/               # report.py, risk_lexicon.json
+│   ├── icd10/                   # coder.py, source.py, select_prompt.md, rewrite_prompt.md
+│   └── reporting/               # report.py, risk_lexicon.json, summary.py, summary_prompt.md
 ├── eval/
-│   ├── evaluate.py              # quality | consistency | grounding | testcases
-│   ├── datasets/                # labeled_mini.jsonl, grounding_adversarial.jsonl
-│   └── reports/                 # the cited reports
+│   ├── evaluate.py              # quality | consistency | icd10 | summaries | grounding | errors | testcases | build-maccrobat | build-grounding
+│   ├── datasets/                # maccrobat_30.jsonl, icd10_gold.jsonl, grounding_maccrobat.jsonl
+│   └── reports/                 # the cited reports (per-note records in runs/, not committed)
 ├── examples/test_cases.json     # TC01–TC11 inputs and outputs
 ├── tests/                       # test_pipeline.py, test_icd10.py, test_api.py, conftest.py
 └── frontend/                    # React UI
 ```
+
+## 12. Sources
+
+| source | used for |
+|---|---|
+| [MACCROBAT2020 dataset](https://doi.org/10.6084/m9.figshare.9764942.v2) (figshare) | the 30 expert-labelled case reports and their gold terms |
+| [Caufield et al., ACROBAT annotation scheme](https://www.medrxiv.org/content/10.1101/19009118v1) (medRxiv) | what the MACCROBAT labels mean and how mentions are tagged |
+| [Pinned HuggingFace mirror of MACCROBAT2020](https://huggingface.co/datasets/singh-aditya/MACCROBAT_biomedical_ner/resolve/1470ebf27c9fdf65850ceb841ccd757e4aa79aa5/MACCROBAT2020-V2.json) | the file `build-maccrobat` downloads |
+| [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | licence of MACCROBAT and of the datasets built from it |
+| [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apidoc/icd10cm/v3/doc.html) | ICD-10 candidate retrieval (RAG), code checks, the string-matching mode |
+| [ICD-10-CM, CDC/NCHS](https://www.cdc.gov/nchs/icd/icd-10-cm/index.html) | the official code set behind the gold codes |
+| [Nemotron 3.5 Super VL on NVIDIA](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b) | the primary model and provider |
+| [NVIDIA API keys](https://build.nvidia.com/settings/api-keys) | the primary provider's key (Quick start) |
+| [Nemotron 3.5 Super VL (free) on OpenRouter](https://openrouter.ai/nvidia/nemotron-3.5-super-vl:free) | the fallback provider and the main quality run |
+| [OpenRouter limits](https://openrouter.ai/docs/limits) | the free tier's daily request limit |
+| [Groq rate limits](https://console.groq.com/docs/rate-limits) | pacing of the comparison run (`--sleep 30`) |
+| [gpt-oss-120b on Groq](https://console.groq.com/docs/model/openai/gpt-oss-120b) | the comparison model |
 
 MIT licence: see [LICENSE](LICENSE).

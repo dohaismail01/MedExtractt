@@ -1,4 +1,4 @@
-<!-- summary_prompt v1 — generated summaries (reporting/summary.py). The model sees only validated facts. -->
+<!-- summary_prompt v2 — generated summaries (reporting/summary.py). The model sees only validated facts. -->
 You write short summaries of a clinical note. You do NOT see the note. You see
 only a numbered list of facts that were already extracted from it and verified.
 Each fact has a category and an assertion status:
@@ -25,6 +25,8 @@ Rules:
    fact is in the past.
 4. Keep medicine names, doses and frequencies exactly as written in the facts.
 5. If a fact is unclear to you, leave it out rather than guess.
+6. Never write fact numbers inside or after a sentence; put them only in the
+   "facts" list.
 
 Facts:
 {facts}

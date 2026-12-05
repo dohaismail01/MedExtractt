@@ -73,7 +73,7 @@
             "mode:rag",
             "retrieve:asthma:5",
             "candidates:1=J45.998 Other asthma | 2=J82.83 Eosinophilic asthma | 3=J45.991 Cough variant asthma | 4=J45.909 Unspecified asthma, uncomplicated | 5=J45.901 Unspecified asthma with (acute) exacerbation",
-            "llm_select:4=J45.909 conf=0.95 reason=The evidence 'History of asthma' provides no details on type, severity, or exacerbation, making 'Unspecified asthma, uncomplicated' the most appropriate code.",
+            "llm_select:4=J45.909 conf=0.95 reason=The evidence documents a history of asthma without specifying type, laterality, acuity, or complications, so the unspecified uncomplicated code is the best m...",
             "validate:J45.909:ok",
             "accept"
           ]
@@ -81,12 +81,21 @@
       ],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 2,
-        "latency_ms": 2298
+        "latency_ms": 4425,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "cough and fever",
@@ -130,8 +139,8 @@
         "text": "cough and fever",
         "status": "present",
         "evidence": {
-          "text": "cough and fever",
-          "start": 16,
+          "text": "Patient reports cough and fever",
+          "start": 0,
           "end": 31
         }
       },
@@ -140,17 +149,17 @@
           "text": "cough",
           "status": "present",
           "evidence": {
-            "text": "cough",
-            "start": 16,
-            "end": 21
+            "text": "Patient reports cough and fever",
+            "start": 0,
+            "end": 31
           }
         },
         {
           "text": "fever",
           "status": "present",
           "evidence": {
-            "text": "fever",
-            "start": 26,
+            "text": "Patient reports cough and fever",
+            "start": 0,
             "end": 31
           }
         }
@@ -166,12 +175,21 @@
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 46679
+        "latency_ms": 1575,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 1
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "cough and fever",
@@ -207,32 +225,33 @@
         }
       ],
       "diagnosis": [],
-      "medical_history": [
-        {
-          "text": "diabetes",
-          "status": "family_history",
-          "evidence": {
-            "text": "His mother has a history of diabetes",
-            "start": 25,
-            "end": 61
-          }
-        }
-      ],
+      "medical_history": [],
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": "Explicitly denied: diabetes. Family history: diabetes.",
+      "summary": "Explicitly denied: diabetes.",
       "risk_indicators": [],
       "urgency": "routine",
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
-        "repair_attempts": 0,
-        "unsupported_dropped": 0,
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "repair_attempts": 1,
+        "unsupported_dropped": 1,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 8188
+        "latency_ms": 2697,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": [
+          "chief_complaint:(evidence_not_found)"
+        ]
       },
       "flat": {
         "chief_complaint": null,
@@ -242,7 +261,7 @@
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": "Explicitly denied: diabetes. Family history: diabetes.",
+        "summary": "Explicitly denied: diabetes.",
         "risk_indicators": [],
         "urgency": "low",
         "icd10_codes": []
@@ -262,24 +281,6 @@
             "start": 8,
             "end": 25
           }
-        },
-        {
-          "text": "shortness of breath",
-          "status": "negated",
-          "evidence": {
-            "text": "shortness of breath",
-            "start": 27,
-            "end": 46
-          }
-        },
-        {
-          "text": "dizziness",
-          "status": "negated",
-          "evidence": {
-            "text": "dizziness",
-            "start": 52,
-            "end": 61
-          }
         }
       ],
       "diagnosis": [],
@@ -287,18 +288,31 @@
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": "Explicitly denied: chest pain, shortness of breath, dizziness.",
+      "summary": "Explicitly denied: chest pain.",
       "risk_indicators": [],
       "urgency": "routine",
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
-        "repair_attempts": 0,
-        "unsupported_dropped": 0,
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "repair_attempts": 1,
+        "unsupported_dropped": 3,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 5853
+        "latency_ms": 3069,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": [
+          "chief_complaint:(evidence_not_found)",
+          "symptom:shortness of breath(evidence_not_found)",
+          "symptom:dizziness(evidence_not_found)"
+        ]
       },
       "flat": {
         "chief_complaint": null,
@@ -308,7 +322,7 @@
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": "Explicitly denied: chest pain, shortness of breath, dizziness.",
+        "summary": "Explicitly denied: chest pain.",
         "risk_indicators": [],
         "urgency": "low",
         "icd10_codes": []
@@ -343,12 +357,23 @@
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
-        "repair_attempts": 0,
-        "unsupported_dropped": 0,
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "repair_attempts": 1,
+        "unsupported_dropped": 1,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 47792
+        "latency_ms": 3007,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": [
+          "chief_complaint:(evidence_not_found)"
+        ]
       },
       "flat": {
         "chief_complaint": null,
@@ -406,12 +431,21 @@
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 5416
+        "latency_ms": 1302,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 1
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "headache",
@@ -437,9 +471,9 @@
         "text": "cough and fever",
         "status": "present",
         "evidence": {
-          "text": "cough and fever",
-          "start": 12,
-          "end": 27
+          "text": "Patient has cough and fever.",
+          "start": 0,
+          "end": 28
         }
       },
       "symptoms": [
@@ -447,18 +481,18 @@
           "text": "cough",
           "status": "present",
           "evidence": {
-            "text": "cough",
-            "start": 12,
-            "end": 17
+            "text": "Patient has cough and fever.",
+            "start": 0,
+            "end": 28
           }
         },
         {
           "text": "fever",
           "status": "present",
           "evidence": {
-            "text": "fever",
-            "start": 22,
-            "end": 27
+            "text": "Patient has cough and fever.",
+            "start": 0,
+            "end": 28
           }
         }
       ],
@@ -473,12 +507,21 @@
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 11735
+        "latency_ms": 1419,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 1
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "cough and fever",
@@ -502,12 +545,12 @@
     "input": "Patient presents with severe abdominal pain and acute vomiting.",
     "output": {
       "chief_complaint": {
-        "text": "severe abdominal pain and acute vomiting",
+        "text": "severe abdominal pain",
         "status": "present",
         "evidence": {
-          "text": "severe abdominal pain and acute vomiting",
+          "text": "severe abdominal pain",
           "start": 22,
-          "end": 62
+          "end": 43
         }
       },
       "symptoms": [
@@ -535,7 +578,7 @@
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": "Chief complaint: severe abdominal pain and acute vomiting. Reported symptoms: severe abdominal pain, acute vomiting.",
+      "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain, acute vomiting.",
       "risk_indicators": [
         {
           "term": "severe",
@@ -558,15 +601,24 @@
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 12929
+        "latency_ms": 1409,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 1
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
-        "chief_complaint": "severe abdominal pain and acute vomiting",
+        "chief_complaint": "severe abdominal pain",
         "symptoms": [
           "severe abdominal pain",
           "acute vomiting"
@@ -576,7 +628,7 @@
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": "Chief complaint: severe abdominal pain and acute vomiting. Reported symptoms: severe abdominal pain, acute vomiting.",
+        "summary": "Chief complaint: severe abdominal pain. Reported symptoms: severe abdominal pain, acute vomiting.",
         "risk_indicators": [
           "severe",
           "acute"
@@ -589,37 +641,66 @@
   "TC09": {
     "input": "Patient reports an unusual symptom with no clear documented diagnosis.",
     "output": {
-      "chief_complaint": null,
-      "symptoms": [],
+      "chief_complaint": {
+        "text": "unusual symptom",
+        "status": "present",
+        "evidence": {
+          "text": "unusual symptom",
+          "start": 19,
+          "end": 34
+        }
+      },
+      "symptoms": [
+        {
+          "text": "unusual symptom",
+          "status": "present",
+          "evidence": {
+            "text": "unusual symptom",
+            "start": 19,
+            "end": 34
+          }
+        }
+      ],
       "diagnosis": [],
       "medical_history": [],
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": null,
+      "summary": "Chief complaint: unusual symptom. Reported symptoms: unusual symptom.",
       "risk_indicators": [],
-      "urgency": null,
+      "urgency": "routine",
       "icd10_codes": [],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
-        "repair_attempts": 1,
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 10830
+        "latency_ms": 1348,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 1
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
-        "chief_complaint": null,
-        "symptoms": [],
+        "chief_complaint": "unusual symptom",
+        "symptoms": [
+          "unusual symptom"
+        ],
         "diagnosis": [],
         "medical_history": [],
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": null,
+        "summary": "Chief complaint: unusual symptom. Reported symptoms: unusual symptom.",
         "risk_indicators": [],
-        "urgency": null,
+        "urgency": "low",
         "icd10_codes": []
       }
     }
@@ -675,8 +756,8 @@
           "frequency": null,
           "duration": null,
           "evidence": {
-            "text": "Currently taking salbutamol",
-            "start": 76,
+            "text": "salbutamol",
+            "start": 93,
             "end": 103
           }
         }
@@ -707,7 +788,7 @@
             "mode:rag",
             "retrieve:asthma:5",
             "candidates:1=J45.998 Other asthma | 2=J82.83 Eosinophilic asthma | 3=J45.991 Cough variant asthma | 4=J45.909 Unspecified asthma, uncomplicated | 5=J45.901 Unspecified asthma with (acute) exacerbation",
-            "llm_select:4=J45.909 conf=0.95 reason=The evidence 'History of asthma' provides no details on type, severity, or exacerbation, making 'Unspecified asthma, uncomplicated' the most appropriate code.",
+            "llm_select:4=J45.909 conf=0.95 reason=The evidence documents a history of asthma without specifying type, laterality, acuity, or complications, so the unspecified uncomplicated code is the best m...",
             "validate:J45.909:ok",
             "accept"
           ]
@@ -715,12 +796,21 @@
       ],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 2,
-        "latency_ms": 15278
+        "latency_ms": 4437,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "severe cough and fever",
@@ -766,9 +856,9 @@
         "text": "increased thirst and frequent urination",
         "status": "present",
         "evidence": {
-          "text": "increased thirst and frequent urination",
-          "start": 16,
-          "end": 55
+          "text": "Patient reports increased thirst and frequent urination.",
+          "start": 0,
+          "end": 56
         }
       },
       "symptoms": [
@@ -793,21 +883,12 @@
       ],
       "diagnosis": [
         {
-          "text": "type 2 diabetes mellitus",
+          "text": "type 2 diabetes mellitus with hyperglycemia",
           "status": "present",
           "evidence": {
-            "text": "type 2 diabetes mellitus",
-            "start": 68,
-            "end": 92
-          }
-        },
-        {
-          "text": "hyperglycemia",
-          "status": "present",
-          "evidence": {
-            "text": "hyperglycemia",
-            "start": 98,
-            "end": 111
+            "text": "Diagnosis: type 2 diabetes mellitus with hyperglycemia.",
+            "start": 57,
+            "end": 112
           }
         }
       ],
@@ -827,12 +908,12 @@
       ],
       "procedures": [],
       "follow_up": null,
-      "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus, hyperglycemia. Medications: metformin.",
+      "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus with hyperglycemia. Medications: metformin.",
       "risk_indicators": [],
       "urgency": "routine",
       "icd10_codes": [
         {
-          "source_term": "type 2 diabetes mellitus",
+          "source_term": "type 2 diabetes mellitus with hyperglycemia",
           "code": "E11.65",
           "description": "Type 2 diabetes mellitus with hyperglycemia",
           "code_system": "ICD-10-CM",
@@ -840,39 +921,33 @@
           "needs_review": false,
           "resolution_path": [
             "mode:rag",
+            "retrieve:type 2 diabetes mellitus with hyperglycemia:1",
+            "broaden:core_term",
             "retrieve:type 2 diabetes mellitus:5",
-            "candidates:1=E11.621 Type 2 diabetes mellitus with foot ulcer | 2=E11.65 Type 2 diabetes mellitus with hyperglycemia | 3=E11.9 Type 2 diabetes mellitus without complications | 4=E11.622 Type 2 diabetes mellitus with other skin ulcer | 5=E11.36 Type 2 diabetes mellitus with diabetic cataract",
-            "llm_select:2=E11.65 conf=1.00 reason=The note documents type 2 diabetes mellitus and hyperglycemia, which corresponds to the combination code E11.65.",
+            "candidates:1=E11.65 Type 2 diabetes mellitus with hyperglycemia | 2=E11.621 Type 2 diabetes mellitus with foot ulcer | 3=E11.9 Type 2 diabetes mellitus without complications | 4=E11.622 Type 2 diabetes mellitus with other skin ulcer | 5=E11.36 Type 2 diabetes mellitus with diabetic cataract",
+            "llm_select:1=E11.65 conf=1.00 reason=The diagnosis exactly matches candidate 1.",
             "validate:E11.65:ok",
             "accept"
-          ]
-        },
-        {
-          "source_term": "hyperglycemia",
-          "code": "E11.65",
-          "description": "Type 2 diabetes mellitus with hyperglycemia",
-          "code_system": "ICD-10-CM",
-          "confidence": 0.95,
-          "needs_review": false,
-          "resolution_path": [
-            "mode:rag",
-            "retrieve:hyperglycemia:5",
-            "candidates:1=R73.9 Hyperglycemia, unspecified | 2=E10.65 Type 1 diabetes mellitus with hyperglycemia | 3=E11.65 Type 2 diabetes mellitus with hyperglycemia | 4=E13.65 Other specified diabetes mellitus with hyperglycemia | 5=E09.65 Drug or chemical induced diabetes mellitus with hyperglycemia",
-            "llm_select:3=E11.65 conf=0.95 reason=The note documents both type 2 diabetes mellitus and hyperglycemia, so the combination code E11.65 is the most specific and appropriate choice.",
-            "validate:E11.65:ok",
-            "accept",
-            "shared_code_with:type 2 diabetes mellitus"
           ]
         }
       ],
       "meta": {
         "prompt_version": "final",
-        "model": "qwen/qwen3.8-27b",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "repair_attempts": 0,
         "unsupported_dropped": 0,
         "incoherent_dropped": 0,
-        "icd10_tool_calls": 4,
-        "latency_ms": 6664
+        "icd10_tool_calls": 3,
+        "latency_ms": 4943,
+        "answered_by": [
+          {
+            "provider": "integrate.api.nvidia.com",
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "calls": 2
+          }
+        ],
+        "fallback_calls": 0,
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": "increased thirst and frequent urination",
@@ -881,8 +956,7 @@
           "frequent urination"
         ],
         "diagnosis": [
-          "type 2 diabetes mellitus",
-          "hyperglycemia"
+          "type 2 diabetes mellitus with hyperglycemia"
         ],
         "medical_history": [],
         "medications": [
@@ -895,22 +969,15 @@
         ],
         "procedures": [],
         "follow_up": null,
-        "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus, hyperglycemia. Medications: metformin.",
+        "summary": "Chief complaint: increased thirst and frequent urination. Reported symptoms: increased thirst, frequent urination. Documented diagnoses: type 2 diabetes mellitus with hyperglycemia. Medications: metformin.",
         "risk_indicators": [],
         "urgency": "low",
         "icd10_codes": [
           {
-            "diagnosis": "type 2 diabetes mellitus",
+            "diagnosis": "type 2 diabetes mellitus with hyperglycemia",
             "code": "E11.65",
             "description": "Type 2 diabetes mellitus with hyperglycemia",
             "confidence": 1.0,
-            "needs_review": false
-          },
-          {
-            "diagnosis": "hyperglycemia",
-            "code": "E11.65",
-            "description": "Type 2 diabetes mellitus with hyperglycemia",
-            "confidence": 0.95,
             "needs_review": false
           }
         ]

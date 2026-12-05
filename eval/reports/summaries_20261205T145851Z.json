@@ -1,0 +1,2437 @@
+{
+  "generated": "20261205T145851Z",
+  "command": "python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --limit 10 --no-fallback --sleep 2",
+  "dataset": "eval/datasets/maccrobat_30.jsonl",
+  "provider": "integrate.api.nvidia.com",
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "limit": 10,
+  "metrics": {
+    "notes": 10,
+    "ok": 10,
+    "errors": 0,
+    "llm_answered": 10,
+    "template_fallback": 1,
+    "fields": {
+      "clinician_summary": {
+        "kept": 7,
+        "dropped": 36,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 36,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 0
+        },
+        "notes_with_text": 6,
+        "facts": 178,
+        "facts_cited": 22,
+        "facts_covered": 0.124
+      },
+      "patient_summary_en": {
+        "kept": 45,
+        "dropped": 8,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 7,
+          "negation_mismatch": 1
+        },
+        "notes_with_text": 9,
+        "facts": 178,
+        "facts_cited": 144,
+        "facts_covered": 0.809
+      },
+      "patient_summary_ar": {
+        "kept": 45,
+        "dropped": 8,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 7,
+          "negation_mismatch": 1
+        },
+        "notes_with_text": 9,
+        "facts": 178,
+        "facts_cited": 144,
+        "facts_covered": 0.809
+      }
+    },
+    "readability": {
+      "patient_summary_en": {
+        "sentences": 45,
+        "words": 679,
+        "words_per_sentence": 15.1,
+        "flesch": 41.4
+      },
+      "clinician_summary": {
+        "sentences": 7,
+        "words": 133,
+        "words_per_sentence": 19.0,
+        "flesch": 31.1
+      }
+    }
+  },
+  "per_note": [
+    {
+      "id": "MAC006",
+      "note_chars": 3565,
+      "summary": "Reported symptoms: severe dyspnoea, tachypnea, tachycardia, cyanosis, hemoptysis, oliguric, behavioral problems, adipose stature. Documented diagnoses: attention-deficit hyperactivity disorder (ADHD). Possible (uncertain): dilated cardiomyopathy, drug-induced cardiomyopathy. History: overweight, body mass index (BMI) of 40.",
+      "patient_summary": {
+        "en": "You have severe shortness of breath, fast breathing, a fast heartbeat, blue skin, coughing up blood, low urine output, behavior problems, and obesity. You have ADHD, and you might have a heart muscle problem or a heart muscle problem caused by medicine. You were overweight in the past and had a BMI of 40. You are taking quetiapine fumarate (Seroquel®) 900 mg daily, methylphenidate (Concerta®) 54 mg daily, unfractionated heparin, vasoactive drugs, noradrenaline, dobutamine, nitroprusside, an ACE-inhibitor, a beta-blocker, and diuretics. You have had a chest X-ray, a chest CT scan, an echocardiogram, intermittent hemodialysis, an intraaortic balloon pump insertion, coronary angiography, and a heart biopsy from the right ventricle.",
+        "ar": "لديك ضيق تنفس شديد، وتنفس سريع، وسرعة في ضربات القلب، وزرقة في الجلد، وسعال مع دم، وقلة في البول، ومشاكل سلوكية، وسمنة. لديك اضطراب فرط الحركة ونقص الانتباه، وقد يكون لديك مشكلة في عضلة القلب أو مشكلة في عضلة القلب ناتجة عن دواء. كنت تعاني من زيادة الوزن في الماضي وكان مؤشر كتلة الجسم لديك 40. أنت تتناول كويتيابين فومارات (سيروكويل) 900 ملغ يوميًا، وميثيلفينيدات (كونسيرتا) 54 ملغ يوميًا، وهبارين غير مجزأ، وأدوية وعائية، ونورأدرينالين، ودوبامين، ونتروسوسيد، ومثبط إنزيم تحويل الأ angiotensin، وحاصرات بيتا، ومدرات البول. لقد أجريت لك أشعة سينية على الصدر، وتصوير مقطعي للصدر، وتصوير بالموجات فوق الصوتية للقلب، وغسيل كلوي متقطع، وتركيب بالون أبهري داخل الشريان، وتصوير الأوعية التاجية، وخزعة من عضلة القلب من البطين الأيمن."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "symptom",
+            "text": "severe dyspnoea",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "tachypnea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "tachycardia",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "cyanosis",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "hemoptysis",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "oliguric",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "behavioral problems",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "adipose stature",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "attention-deficit hyperactivity disorder (ADHD)",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "dilated cardiomyopathy",
+            "status": "uncertain"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "drug-induced cardiomyopathy",
+            "status": "uncertain"
+          },
+          {
+            "id": 12,
+            "category": "medical_history",
+            "text": "overweight",
+            "status": "historical"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "body mass index (BMI) of 40",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "medication",
+            "text": "quetiapine fumarate (Seroquel®) (900 mg, daily)",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "medication",
+            "text": "methylphenidate (Concerta®) (54 mg, daily)",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "medication",
+            "text": "unfractionated heparin",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "medication",
+            "text": "vasoactive drugs",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "medication",
+            "text": "noradrenaline",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "medication",
+            "text": "dobutamine",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "medication",
+            "text": "nitroprusside",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "medication",
+            "text": "angiotensin-converting enzyme (ACE)-inhibitor",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "medication",
+            "text": "beta-blocker",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "medication",
+            "text": "diuretics",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "procedure",
+            "text": "chest X-ray",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "procedure",
+            "text": "thoracic computed tomography scan",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "procedure",
+            "text": "echocardiography",
+            "status": "present"
+          },
+          {
+            "id": 27,
+            "category": "procedure",
+            "text": "intermittent hemodialysis",
+            "status": "present"
+          },
+          {
+            "id": 28,
+            "category": "procedure",
+            "text": "intraaortic balloon pump (IABP) insertion",
+            "status": "present"
+          },
+          {
+            "id": 29,
+            "category": "procedure",
+            "text": "coronary angiography",
+            "status": "present"
+          },
+          {
+            "id": 30,
+            "category": "procedure",
+            "text": "endomyocardial biopsy from the right ventricle",
+            "status": "present"
+          }
+        ],
+        "clinician": [],
+        "patient_en": [
+          {
+            "sentence": "You have severe shortness of breath, fast breathing, a fast heartbeat, blue skin, coughing up blood, low urine output, behavior problems, and obesity.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "You have ADHD, and you might have a heart muscle problem or a heart muscle problem caused by medicine.",
+            "facts": [
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "You were overweight in the past and had a BMI of 40.",
+            "facts": [
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "You are taking quetiapine fumarate (Seroquel®) 900 mg daily, methylphenidate (Concerta®) 54 mg daily, unfractionated heparin, vasoactive drugs, noradrenaline, dobutamine, nitroprusside, an ACE-inhibitor, a beta-blocker, and diuretics.",
+            "facts": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ]
+          },
+          {
+            "sentence": "You have had a chest X-ray, a chest CT scan, an echocardiogram, intermittent hemodialysis, an intraaortic balloon pump insertion, coronary angiography, and a heart biopsy from the right ventricle.",
+            "facts": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق تنفس شديد، وتنفس سريع، وسرعة في ضربات القلب، وزرقة في الجلد، وسعال مع دم، وقلة في البول، ومشاكل سلوكية، وسمنة.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "لديك اضطراب فرط الحركة ونقص الانتباه، وقد يكون لديك مشكلة في عضلة القلب أو مشكلة في عضلة القلب ناتجة عن دواء.",
+            "facts": [
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "كنت تعاني من زيادة الوزن في الماضي وكان مؤشر كتلة الجسم لديك 40.",
+            "facts": [
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "أنت تتناول كويتيابين فومارات (سيروكويل) 900 ملغ يوميًا، وميثيلفينيدات (كونسيرتا) 54 ملغ يوميًا، وهبارين غير مجزأ، وأدوية وعائية، ونورأدرينالين، ودوبامين، ونتروسوسيد، ومثبط إنزيم تحويل الأ angiotensin، وحاصرات بيتا، ومدرات البول.",
+            "facts": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك أشعة سينية على الصدر، وتصوير مقطعي للصدر، وتصوير بالموجات فوق الصوتية للقلب، وغسيل كلوي متقطع، وتركيب بالون أبهري داخل الشريان، وتصوير الأوعية التاجية، وخزعة من عضلة القلب من البطين الأيمن.",
+            "facts": [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with severe dyspnoea, tachypnea, tachycardia, cyanosis, hemoptysis, oliguria, behavioral problems, and adipose stature.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include ADHD, with possible dilated cardiomyopathy and possible drug-induced cardiomyopathy.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a historical overweight status and a historical BMI of 40.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current medications include quetiapine fumarate (Seroquel®) 900 mg daily, methylphenidate (Concerta®) 54 mg daily, unfractionated heparin, vasoactive drugs, noradrenaline, dobutamine, nitroprusside, an ACE-inhibitor, a beta-blocker, and diuretics.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Procedures performed include chest X-ray, thoracic CT scan, echocardiography, intermittent hemodialysis, IABP insertion, coronary angiography, and right ventricular endomyocardial biopsy.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": [
+          "clinician_summary: no sentence kept"
+        ]
+      }
+    },
+    {
+      "id": "MAC007",
+      "note_chars": 1253,
+      "summary": "The patient presents with insertion of a high pressure container with tanning spray into his rectum.",
+      "patient_summary": {
+        "en": "You had a high pressure container with tanning spray inserted into your rectum. You had a flexible sigmoidoscopy. You had a pneumatic dilatation balloon insertion.",
+        "ar": "لقد تم إدخال حاوية عالية الضغط تحتوي على بخار التسمير إلى مستقيمك. لقد أجريت لك تنظير السيني المرن. لقد أجريت لك إدخال بالون التمدد الهوائي."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "insertion of a high pressure container with tanning spray into his rectum",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "procedure",
+            "text": "flexible sigmoidoscopy",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "procedure",
+            "text": "pneumatic dilatation balloon insertion",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with insertion of a high pressure container with tanning spray into his rectum.",
+            "facts": [
+              1
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You had a high pressure container with tanning spray inserted into your rectum.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You had a flexible sigmoidoscopy.",
+            "facts": [
+              2
+            ]
+          },
+          {
+            "sentence": "You had a pneumatic dilatation balloon insertion.",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لقد تم إدخال حاوية عالية الضغط تحتوي على بخار التسمير إلى مستقيمك.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك تنظير السيني المرن.",
+            "facts": [
+              2
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك إدخال بالون التمدد الهوائي.",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Flexible sigmoidoscopy and pneumatic dilatation balloon insertion were performed.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC008",
+      "note_chars": 2142,
+      "summary": "The patient presents with sudden onset dyspnea, sinus tachycardia, elevated jugular venous pressure, a left-sided third heart sound, and bibasilar crackles. Three months following discharge, the patient returned to her previous activity level.",
+      "patient_summary": {
+        "en": "You have sudden shortness of breath. You do not have chest discomfort or subjective shortness of breath. You have pulmonary edema, mild diastolic dysfunction, a multinodular goiter, and NPPE from an enlarged goiter. Anterolateral ischemia and tracheal stenosis are possible but not confirmed. You had a heart problem in the past and received intubation, breathing support, extubation, mechanical ventilation, heart catheterization, thyroid surgery, and bronchoscopy during surgery. Three months after leaving the hospital, you returned to your previous activity level.",
+        "ar": "لديك ضيق في التنفس بدأ فجأة. ليس لديك ألم في الصدر أو ضيق ذاتي في التنفس. لديك وذمة رئوية، وقصور انبساطي خفيف، ودرقية درنية متعددة العقيدات، وذمة رئوية سلبية الضغط نتيجة لتضخم الدرقية. نقص تروية القلب anterolateral وضيق القصبة الهوائية ممكنان ولكن غير مؤكدين. كان لديك مشكلة في القلب في الماضي، وخضعت لأنبوب تنفس، ودعم تنفسي، وإزالة أنبوب تنفس، وتهوية ميكانيكية، وقسطرة قلبية، واستئصال درقي، ومنظار قصبي أثناء الجراحة. بعد ثلاثة أشهر من الخروج من المستشفى، عدت إلى مستوى نشاطك السابق."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "sudden onset of dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "chest discomfort",
+            "status": "negated"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "sinus tachycardia",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "elevated jugular venous pressure",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "left-sided third heart sound",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "bibasilar crackles",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "subjective dyspnea",
+            "status": "negated"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "anterolateral ischemia",
+            "status": "uncertain"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "pulmonary edema",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "mild diastolic dysfunction",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "multinodular goiter",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "tracheal stenosis",
+            "status": "uncertain"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "NPPE secondary to an enlarged goiter",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "medical_history",
+            "text": "cardiac history",
+            "status": "historical"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "intubation",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "procedure",
+            "text": "ventilatory support",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "extubation",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "procedure",
+            "text": "mechanical ventilation",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "procedure",
+            "text": "cardiac catheterization",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "procedure",
+            "text": "thyroidectomy",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "procedure",
+            "text": "intraoperative bronchoscopy",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "follow_up",
+            "text": "three months following discharge, the patient returned to her previous activity level",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with sudden onset dyspnea, sinus tachycardia, elevated jugular venous pressure, a left-sided third heart sound, and bibasilar crackles.",
+            "facts": [
+              1,
+              2,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "Three months following discharge, the patient returned to her previous activity level.",
+            "facts": [
+              23
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have sudden shortness of breath.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You do not have chest discomfort or subjective shortness of breath.",
+            "facts": [
+              3,
+              8
+            ]
+          },
+          {
+            "sentence": "You have pulmonary edema, mild diastolic dysfunction, a multinodular goiter, and NPPE from an enlarged goiter.",
+            "facts": [
+              10,
+              11,
+              12,
+              14
+            ]
+          },
+          {
+            "sentence": "Anterolateral ischemia and tracheal stenosis are possible but not confirmed.",
+            "facts": [
+              9,
+              13
+            ]
+          },
+          {
+            "sentence": "You had a heart problem in the past and received intubation, breathing support, extubation, mechanical ventilation, heart catheterization, thyroid surgery, and bronchoscopy during surgery.",
+            "facts": [
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "Three months after leaving the hospital, you returned to your previous activity level.",
+            "facts": [
+              23
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق في التنفس بدأ فجأة.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "ليس لديك ألم في الصدر أو ضيق ذاتي في التنفس.",
+            "facts": [
+              3,
+              8
+            ]
+          },
+          {
+            "sentence": "لديك وذمة رئوية، وقصور انبساطي خفيف، ودرقية درنية متعددة العقيدات، وذمة رئوية سلبية الضغط نتيجة لتضخم الدرقية.",
+            "facts": [
+              10,
+              11,
+              12,
+              14
+            ]
+          },
+          {
+            "sentence": "نقص تروية القلب anterolateral وضيق القصبة الهوائية ممكنان ولكن غير مؤكدين.",
+            "facts": [
+              9,
+              13
+            ]
+          },
+          {
+            "sentence": "كان لديك مشكلة في القلب في الماضي، وخضعت لأنبوب تنفس، ودعم تنفسي، وإزالة أنبوب تنفس، وتهوية ميكانيكية، وقسطرة قلبية، واستئصال درقي، ومنظار قصبي أثناء الجراحة.",
+            "facts": [
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "بعد ثلاثة أشهر من الخروج من المستشفى، عدت إلى مستوى نشاطك السابق.",
+            "facts": [
+              23
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Diagnoses include pulmonary edema, mild diastolic dysfunction, multinodular goiter, and NPPE secondary to an enlarged goiter; anterolateral ischemia and tracheal stenosis are uncertain.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Chest discomfort and subjective dyspnea are negated.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a historical cardiac history and underwent intubation, ventilatory support, extubation, mechanical ventilation, cardiac catheterization, thyroidectomy, and intraoperative bronchoscopy.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC022",
+      "note_chars": 2216,
+      "summary": "The patient presents with vaginal bleeding and abnormal Pap smears, productive cough, shortness of breath, and progressive exertional dyspnea.",
+      "patient_summary": {
+        "en": "You have vaginal bleeding and abnormal Pap smears. You have a productive cough, shortness of breath, and progressive exertional dyspnea. You have invasive non-keratinizing SCC of the cervix and lymphangitic carcinomatosis in the lung metastatic from SCC of the cervix. You are taking Carbo/Taxol and corticosteroids. You have had radical hysterectomy with salpingo-oophorectomy, external beam radiotherapy, intracavitary brachytherapy, bronchoscopy, left thoracoscopy, and open wedge left lung biopsy.",
+        "ar": "لديك نزيف مهبلي ومسحات عنق الرحم غير طبيعية. لديك سعال مصحوب ببلغم وضيق في التنفس وضيق تنفس متزايد عند المجهود. لديك سرطان عنق الرحم الغازي غير المتقرن وسرطان الليمفاوي الوعائي في الرئة المنتشر من سرطان عنق الرحم. أنت تتناول Carbo/Taxol والكورتيكوستيرويدات. لقد أجريت لك استئصال رحم جذري مع استئصال البوق والمبيض، والعلاج الإشعاعي الخارجي، والعلاج الإشعاعي التجويفي، وتنظير القصبات، وتنظير الصدر الأيسر، وخزعة رئة أيسر مفتوحة على شكل إسفين."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "vaginal bleeding and abnormal Pap smears",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "productive cough",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "shortness of breath",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "progressive exertional dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "diagnosis",
+            "text": "invasive non-keratinizing SCC of the cervix",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "lymphangitic carcinomatosis in the lung metastatic from SCC of the cervix",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "medical_history",
+            "text": "invasive non-keratinizing SCC of the cervix",
+            "status": "historical"
+          },
+          {
+            "id": 8,
+            "category": "medical_history",
+            "text": "radical hysterectomy with salpingo-oophorectomy",
+            "status": "historical"
+          },
+          {
+            "id": 9,
+            "category": "medical_history",
+            "text": "external beam radiotherapy and intracavitary brachytherapy",
+            "status": "historical"
+          },
+          {
+            "id": 10,
+            "category": "medication",
+            "text": "Carbo/Taxol",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "medication",
+            "text": "corticosteroids",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "procedure",
+            "text": "radical hysterectomy with salpingo-oophorectomy",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "procedure",
+            "text": "external beam radiotherapy",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "procedure",
+            "text": "intracavitary brachytherapy",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "bronchoscopy",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "left thoracoscopy",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "procedure",
+            "text": "open wedge left lung biopsy",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with vaginal bleeding and abnormal Pap smears, productive cough, shortness of breath, and progressive exertional dyspnea.",
+            "facts": [
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have vaginal bleeding and abnormal Pap smears.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You have a productive cough, shortness of breath, and progressive exertional dyspnea.",
+            "facts": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "You have invasive non-keratinizing SCC of the cervix and lymphangitic carcinomatosis in the lung metastatic from SCC of the cervix.",
+            "facts": [
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "You are taking Carbo/Taxol and corticosteroids.",
+            "facts": [
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "You have had radical hysterectomy with salpingo-oophorectomy, external beam radiotherapy, intracavitary brachytherapy, bronchoscopy, left thoracoscopy, and open wedge left lung biopsy.",
+            "facts": [
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نزيف مهبلي ومسحات عنق الرحم غير طبيعية.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك سعال مصحوب ببلغم وضيق في التنفس وضيق تنفس متزايد عند المجهود.",
+            "facts": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "لديك سرطان عنق الرحم الغازي غير المتقرن وسرطان الليمفاوي الوعائي في الرئة المنتشر من سرطان عنق الرحم.",
+            "facts": [
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "أنت تتناول Carbo/Taxol والكورتيكوستيرويدات.",
+            "facts": [
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك استئصال رحم جذري مع استئصال البوق والمبيض، والعلاج الإشعاعي الخارجي، والعلاج الإشعاعي التجويفي، وتنظير القصبات، وتنظير الصدر الأيسر، وخزعة رئة أيسر مفتوحة على شكل إسفين.",
+            "facts": [
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include invasive non-keratinizing SCC of the cervix and lymphangitic carcinomatosis in the lung metastatic from SCC of the cervix.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient is taking Carbo/Taxol and corticosteroids and has undergone radical hysterectomy with salpingo-oophorectomy, external beam radiotherapy, intracavitary brachytherapy, bronchoscopy, left thoracoscopy, and open wedge left lung biopsy.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC023",
+      "note_chars": 2184,
+      "summary": "The patient presents with very frequent gelastic seizures, warmth throughout the face, dizziness, sudden laughter, simple motor partial seizures in both arms, and left arm involvement.",
+      "patient_summary": {
+        "en": "You have very frequent gelastic seizures, warmth throughout your face, dizziness, sudden laughter, simple motor partial seizures in both arms, and left arm involvement. You do not have affective connotation or impairment of consciousness state. You have a minimal hypodense frontal right paramedian lesion, a small right parenchymal homogeneous lesion, and grade Ⅱ astrocytoma. You smoked in the past. You are taking Keppra – Levetiracetam (250 mg, 3 x ... /day) and Phenytoin (100 mg, 3 x ... /day). You had an interhemispheric microsurgical approach and total removal of tumour.",
+        "ar": "لديك نوبات جلاتسية متكررة جدًا، ودفء في جميع أنحاء الوجه، ودوخة، وضحك مفاجئ، ونوبات جزئية حركية بسيطة في كلا الذراعين، ومشاركة الذراع الأيسر. ليس لديك دلالة عاطفية أو ضعف في حالة الوعي. لديك آفة نضحية أمامية جبهية يمينية وسطية الحد الأدنى، وآفة صغيرة متجانسة في النسيج الدماغي الأيمن، ورم نجمي من الدرجة Ⅱ. كنت تدخن في الماضي. أنت تتناول Keppra – Levetiracetam (250 ملغ، 3 × ... /اليوم) وPhenytoin (100 ملغ، 3 × ... /اليوم). لقد خضعت لنهج مجهري بين نصفي الكرة الدماغية وإزالة كاملة للورم."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "very frequent gelastic seizures",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "warmth throughout the face",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "dizziness",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "sudden laughter",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "simple motor partial seizures in both arms",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "left arm involvement",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "affective connotation",
+            "status": "negated"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "impairment of consciousness state",
+            "status": "negated"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "minimal hypodense frontal right paramedian lesion",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "small right parenchymal homogeneous lesion",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "grade Ⅱ astrocytoma",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "medical_history",
+            "text": "smoker",
+            "status": "historical"
+          },
+          {
+            "id": 13,
+            "category": "medication",
+            "text": "Keppra – Levetiracetam (250 mg, 3 x ... /day)",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "medication",
+            "text": "Phenytoin (100 mg, 3 x ... /day)",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "interhemispheric microsurgical approach",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "total removal of tumour",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with very frequent gelastic seizures, warmth throughout the face, dizziness, sudden laughter, simple motor partial seizures in both arms, and left arm involvement.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have very frequent gelastic seizures, warmth throughout your face, dizziness, sudden laughter, simple motor partial seizures in both arms, and left arm involvement.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "You do not have affective connotation or impairment of consciousness state.",
+            "facts": [
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "You have a minimal hypodense frontal right paramedian lesion, a small right parenchymal homogeneous lesion, and grade Ⅱ astrocytoma.",
+            "facts": [
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "You smoked in the past.",
+            "facts": [
+              12
+            ]
+          },
+          {
+            "sentence": "You are taking Keppra – Levetiracetam (250 mg, 3 x ... /day) and Phenytoin (100 mg, 3 x ... /day).",
+            "facts": [
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "You had an interhemispheric microsurgical approach and total removal of tumour.",
+            "facts": [
+              15,
+              16
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نوبات جلاتسية متكررة جدًا، ودفء في جميع أنحاء الوجه، ودوخة، وضحك مفاجئ، ونوبات جزئية حركية بسيطة في كلا الذراعين، ومشاركة الذراع الأيسر.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "ليس لديك دلالة عاطفية أو ضعف في حالة الوعي.",
+            "facts": [
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "لديك آفة نضحية أمامية جبهية يمينية وسطية الحد الأدنى، وآفة صغيرة متجانسة في النسيج الدماغي الأيمن، ورم نجمي من الدرجة Ⅱ.",
+            "facts": [
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "كنت تدخن في الماضي.",
+            "facts": [
+              12
+            ]
+          },
+          {
+            "sentence": "أنت تتناول Keppra – Levetiracetam (250 ملغ، 3 × ... /اليوم) وPhenytoin (100 ملغ، 3 × ... /اليوم).",
+            "facts": [
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "لقد خضعت لنهج مجهري بين نصفي الكرة الدماغية وإزالة كاملة للورم.",
+            "facts": [
+              15,
+              16
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Affective connotation and impairment of consciousness state are negated.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Diagnoses include a minimal hypodense frontal right paramedian lesion, a small right parenchymal homogeneous lesion, and grade Ⅱ astrocytoma.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a historical smoking history and is currently taking Keppra – Levetiracetam (250 mg, 3 x ... /day) and Phenytoin (100 mg, 3 x ... /day).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Procedures performed include an interhemispheric microsurgical approach and total removal of tumour.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC026",
+      "note_chars": 1978,
+      "summary": "Chief complaint: dyspnea, orthopnea, lower extremities swelling, palpitations. Reported symptoms: dyspnea, orthopnea, lower extremities swelling, palpitations, pain in the upper right abdominal region, pain enhanced by palpation. Documented diagnoses: IVth degree chronic heart failure NYHA, Atrial septal defect ostium secundum type with left–to–right shunt, Severe tricuspid insufficiency, 4th degree mitral insufficiency, Severe pulmonary hypertension of 75 mm Hg, Chronic atrial fibrillation, Right bundle branch block. History: atrial fibrillation.",
+      "patient_summary": {
+        "en": "You have shortness of breath, trouble breathing when lying down, swelling in your legs, a fast or irregular heartbeat, and pain in the upper right part of your belly that hurts when pressed. You have severe heart failure, a hole in your heart with blood flowing from left to right, severe valve problems, high blood pressure in your lungs, and an irregular heartbeat. You also have a right bundle branch block and have had an irregular heartbeat in the past.",
+        "ar": "لديك ضيق في التنفس، وصعوبة في التنفس عند الاستلقاء، وتورم في الساقين، وخفقان في القلب، وألم في الجزء العلوي الأيمن من البطن يزداد عند الضغط عليه. لديك قصور قلبي شديد، وثقب في القلب مع تدفق الدم من اليسار إلى اليمين، ومشاكل شديدة في الصمامات، وارتفاع في ضغط الدم في الرئتين، وعدم انتظام في ضربات القلب. لديك أيضًا حزمة فرعية يمينية، وكان لديك عدم انتظام في ضربات القلب في الماضي."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "dyspnea, orthopnea, lower extremities swelling, palpitations",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "orthopnea",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "lower extremities swelling",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "palpitations",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "pain in the upper right abdominal region",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "pain enhanced by palpation",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "IVth degree chronic heart failure NYHA",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "Atrial septal defect ostium secundum type with left–to–right shunt",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "Severe tricuspid insufficiency",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "4th degree mitral insufficiency",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "Severe pulmonary hypertension of 75 mm Hg",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "Chronic atrial fibrillation",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "Right bundle branch block",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "medical_history",
+            "text": "atrial fibrillation",
+            "status": "historical"
+          }
+        ],
+        "clinician": [],
+        "patient_en": [
+          {
+            "sentence": "You have shortness of breath, trouble breathing when lying down, swelling in your legs, a fast or irregular heartbeat, and pain in the upper right part of your belly that hurts when pressed.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "You have severe heart failure, a hole in your heart with blood flowing from left to right, severe valve problems, high blood pressure in your lungs, and an irregular heartbeat.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "You also have a right bundle branch block and have had an irregular heartbeat in the past.",
+            "facts": [
+              14,
+              15
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق في التنفس، وصعوبة في التنفس عند الاستلقاء، وتورم في الساقين، وخفقان في القلب، وألم في الجزء العلوي الأيمن من البطن يزداد عند الضغط عليه.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "لديك قصور قلبي شديد، وثقب في القلب مع تدفق الدم من اليسار إلى اليمين، ومشاكل شديدة في الصمامات، وارتفاع في ضغط الدم في الرئتين، وعدم انتظام في ضربات القلب.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا حزمة فرعية يمينية، وكان لديك عدم انتظام في ضربات القلب في الماضي.",
+            "facts": [
+              14,
+              15
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with dyspnea, orthopnea, lower extremity swelling, palpitations, and right upper quadrant abdominal pain that is enhanced by palpation.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include IVth degree chronic heart failure NYHA, atrial septal defect ostium secundum type with left-to-right shunt, severe tricuspid insufficiency, 4th degree mitral insufficiency, severe pulmonary hypertension of 75 mm Hg, chronic atrial fibrillation, and right bundle branch block.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Atrial fibrillation is also noted in the patient's medical history.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": [
+          "clinician_summary: no sentence kept"
+        ]
+      }
+    },
+    {
+      "id": "MAC028",
+      "note_chars": 4502,
+      "summary": "The patient presents with signs and symptoms of congestive heart failure, heart failure, and palpitations.",
+      "patient_summary": {
+        "en": "You have signs and symptoms of congestive heart failure and heart failure. You also have palpitations. You do not have right-sided heart failure or surgery. You have cor triatriatum with obstructive behavior causing pulmonary hypertension, persistent atrial flutter, and cor triatriatum. You had acute pulmonary oedema after labor in the past. You had median sternotomy, cardiopulmonary bypass, excision of the diaphragm, and closure of the left atrial appendage.",
+        "ar": "لديك علامات وأعراض قصور القلب الاحتقاني وقصور القلب. لديك أيضًا خفقان في القلب. ليس لديك قصور في الجانب الأيمن من القلب أو جراحة. لديك ثلاثية الأذين مع سلوك سدادي يسبب ارتفاع ضغط الدم الرئوي، وخفقان الأذين المستمر، وثلاثية الأذين. كان لديك وذمة رئوية حادة بعد المخاض في الماضي. أجريت لك عملية شق القص الأوسط، وتجاوز القلب والرئة، واستئصال الحجاب الحاجز، وإغلاق ملحق الأذين الأيسر."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "signs and symptoms of congestive heart failure",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "heart failure",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "palpitations",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "right-sided heart failure",
+            "status": "negated"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "surgery",
+            "status": "negated"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "cor triatriatum with obstructive behavior causing pulmonary hypertension",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "persistent atrial flutter",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "cor triatriatum",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "medical_history",
+            "text": "acute pulmonary oedema after labor",
+            "status": "historical"
+          },
+          {
+            "id": 10,
+            "category": "procedure",
+            "text": "median sternotomy",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "procedure",
+            "text": "cardiopulmonary bypass",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "procedure",
+            "text": "excision of the diaphragm",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "procedure",
+            "text": "closure of the left atrial appendage",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "follow_up",
+            "text": "At 3 months follow-up, the patient was asymptomatic (NYHA class I), in sinus rhythm. TTE and MRI revealed a mildly dilated LV with great improvement in systolic function and an estimated LVEF of 50%",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with signs and symptoms of congestive heart failure, heart failure, and palpitations.",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have signs and symptoms of congestive heart failure and heart failure.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You also have palpitations.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "You do not have right-sided heart failure or surgery.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "You have cor triatriatum with obstructive behavior causing pulmonary hypertension, persistent atrial flutter, and cor triatriatum.",
+            "facts": [
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "You had acute pulmonary oedema after labor in the past.",
+            "facts": [
+              9
+            ]
+          },
+          {
+            "sentence": "You had median sternotomy, cardiopulmonary bypass, excision of the diaphragm, and closure of the left atrial appendage.",
+            "facts": [
+              10,
+              11,
+              12,
+              13
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك علامات وأعراض قصور القلب الاحتقاني وقصور القلب.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا خفقان في القلب.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "ليس لديك قصور في الجانب الأيمن من القلب أو جراحة.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "لديك ثلاثية الأذين مع سلوك سدادي يسبب ارتفاع ضغط الدم الرئوي، وخفقان الأذين المستمر، وثلاثية الأذين.",
+            "facts": [
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "كان لديك وذمة رئوية حادة بعد المخاض في الماضي.",
+            "facts": [
+              9
+            ]
+          },
+          {
+            "sentence": "أجريت لك عملية شق القص الأوسط، وتجاوز القلب والرئة، واستئصال الحجاب الحاجز، وإغلاق ملحق الأذين الأيسر.",
+            "facts": [
+              10,
+              11,
+              12,
+              13
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Right-sided heart failure and surgery are negated.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include cor triatriatum with obstructive behavior causing pulmonary hypertension, persistent atrial flutter, and cor triatriatum.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Medical history includes acute pulmonary oedema after labor.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Procedures performed include median sternotomy, cardiopulmonary bypass, excision of the diaphragm, and closure of the left atrial appendage.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "At 3 months follow-up, the patient was asymptomatic (NYHA class I), in sinus rhythm, with a mildly dilated LV, improved systolic function, and an estimated LVEF of 50%.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "At your 3 month follow-up, you had no symptoms, were in a normal heart rhythm, and your heart pump function was estimated at 50%.",
+            "reason": "negation_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "في المتابعة بعد 3 أشهر، لم تكن لديك أعراض، وكان إيقاع قلبك طبيعيًا، وكانت وظيفة ضخ قلبك مقدرة بنسبة 50%.",
+            "reason": "negation_mismatch"
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC035",
+      "note_chars": 2257,
+      "summary": "Chief complaint: epistaxis, bleeding from the dental extraction site and a widespread purpuric rash. Reported symptoms: epistaxis, bleeding from the dental extraction site, widespread purpuric rash, generalised chickenpox rash, extensive generalised petechiae, purpuric rash, short systolic murmur grade 2/6 at the left sternal border, asymptomatic. Explicitly denied: myocarditis, maternal lupus. Documented diagnoses: acute idiopathic thrombocytopenia, complete heart block, congenital complete heart block.",
+      "patient_summary": null,
+      "detail": {
+        "mode": "template",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "epistaxis, bleeding from the dental extraction site and a widespread purpuric rash",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "epistaxis",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "bleeding from the dental extraction site",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "widespread purpuric rash",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "generalised chickenpox rash",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "extensive generalised petechiae",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "purpuric rash",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "short systolic murmur grade 2/6 at the left sternal border",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "myocarditis",
+            "status": "negated"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "maternal lupus",
+            "status": "negated"
+          },
+          {
+            "id": 11,
+            "category": "symptom",
+            "text": "asymptomatic",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "acute idiopathic thrombocytopenia",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "acute thrombocytopenia presumed to be due to varicella infection",
+            "status": "uncertain"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "complete heart block",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "diagnosis",
+            "text": "complete heart block secondary to varicella infection",
+            "status": "uncertain"
+          },
+          {
+            "id": 16,
+            "category": "diagnosis",
+            "text": "congenital complete heart block",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "medical_history",
+            "text": "healthy prior to this admission",
+            "status": "historical"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "ECG",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "procedure",
+            "text": "echocardiogram",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "procedure",
+            "text": "follow-up 24 h tape",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "follow_up",
+            "text": "The need for a pacemaker is being considered on follow-up",
+            "status": "present"
+          }
+        ],
+        "clinician": [],
+        "patient_en": [],
+        "patient_ar": [],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with epistaxis, bleeding from a dental extraction site, and a widespread purpuric rash, along with generalised chickenpox rash and extensive petechiae (1, 2, 3, 4, 5, 6, 7).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "A short systolic murmur grade 2/6 at the left sternal border is present, while myocarditis is negated (8, 9).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Diagnoses include acute idiopathic thrombocytopenia and complete heart block, with acute thrombocytopenia presumed due to varicella infection and complete heart block secondary to varicella infection both uncertain (12, 13, 14, 15).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Congenital complete heart block is present, and the patient was healthy prior to this admission (16, 17).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "ECG, echocardiogram, and a 24-hour follow-up tape were performed, and the need for a pacemaker is being considered on follow-up (18, 19, 20, 21).",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You have bleeding from your nose and from a dental extraction site (1, 2, 3).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You have a widespread purpuric rash, a generalised chickenpox rash, and extensive petechiae (4, 5, 6, 7).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You have a short systolic murmur, but you do not have myocarditis (8, 9).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You have acute idiopathic thrombocytopenia and complete heart block (12, 14).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "It is possible that your thrombocytopenia is due to chickenpox infection and that your complete heart block is secondary to chickenpox infection (13, 15).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You were healthy before this admission, and you had an ECG, an echocardiogram, and a 24-hour follow-up tape (17, 18, 19, 20).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "The need for a pacemaker is being considered on follow-up (21).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "لديك نزيف من الأنف ومن موقع خلع الأسنان (1, 2, 3).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "لديك طفح بثرائي واسع النطاق، وطفح جدري مائي عام، وبقع حمراء واسعة النطاق (4, 5, 6, 7).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "لديك ضيق قلبي انقباضي قصير، ولكن ليس لديك التهاب عضلة القلب (8, 9).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "لديك قلة صفيحات دموية حادة مجهولة السبب وانسداد قلبي كامل (12, 14).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "من الممكن أن تكون قلة الصفيحات الدموية ناتجة عن عدوى جدري مائي وأن يكون الانسداد القلبي الكامل ثانويًا لعدوى جدري مائي (13, 15).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "كنت بصحة جيدة قبل هذا الدخول، وأجريت تخطيط كهرباء القلب، ومخطط صدى القلب، وشريط متابعة لمدة 24 ساعة (17, 18, 19, 20).",
+            "reason": "number_mismatch"
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "يتم النظر في الحاجة إلى منظم ضربات القلب في المتابعة (21).",
+            "reason": "number_mismatch"
+          }
+        ],
+        "fallbacks": [
+          "clinician_summary: no sentence kept",
+          "patient_summary_en: no sentence kept",
+          "patient_summary_ar: no sentence kept"
+        ]
+      }
+    },
+    {
+      "id": "MAC050",
+      "note_chars": 3167,
+      "summary": "Chief complaint: progressive dyspnoea and recurring syncopes. Reported symptoms: dyspnoea, heart failure, acute renal failure, transient renal failure, recurring pleural effusions. Documented diagnoses: grade III severe symptomatic aortic stenosis, severe mitral regurgitation, moderate-to-severe aortic regurgitation, recurrent severe MR, aortic paravalvular leakage, partial posterior mitral leaflet detachment. History: coronary artery disease, right coronary artery (RCA) stenting, severe femoral arteriopathy.",
+      "patient_summary": {
+        "en": "You have progressive shortness of breath and recurring fainting. You also have heart failure, acute kidney failure, temporary kidney failure, and fluid around your lungs that keeps coming back. You have severe heart valve problems, including aortic stenosis, mitral regurgitation, and aortic regurgitation. In the past, you had coronary artery disease, a stent in your right coronary artery, and severe artery disease in your leg. You have had many heart procedures, including valve replacements, valve repairs, bypass surgery, and closure of a hole in your heart. Three months after surgery, you were stable and doing more physiotherapy.",
+        "ar": "لديك ضيق في التنفس يتزايد تدريجياً وإغماء متكرر. لديك أيضًا قصور في القلب، وفشل كلوي حاد، وفشل كلوي مؤقت، وتراكم سائل حول الرئتين يعود مراراً. لديك مشاكل خطيرة في صمامات القلب، بما في ذلك تضيق الأبهري، وقصور الصمام التاجي، وقصور الصمام الأبهري. في الماضي، كنت تعاني من مرض الشريان التاجي، ودعامات في الشريان التاجي الأيمن، ومرض شديد في شرايين الساق. لقد خضعت للعديد من إجراءات القلب، بما في ذلك استبدال الصمامات، وإصلاح الصمامات، وجراحة مجازة الشريان التاجي، وإغلاق ثقب في القلب. بعد ثلاثة أشهر من الجراحة، كنت مستقرًا وتخضع لمزيد من العلاج الطبيعي."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "progressive dyspnoea and recurring syncopes",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "dyspnoea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "heart failure",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "acute renal failure",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "transient renal failure",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "recurring pleural effusions",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "grade III severe symptomatic aortic stenosis",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "severe mitral regurgitation",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "moderate-to-severe aortic regurgitation",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "recurrent severe MR",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "aortic paravalvular leakage",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "partial posterior mitral leaflet detachment",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "coronary artery disease",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "medical_history",
+            "text": "right coronary artery (RCA) stenting",
+            "status": "historical"
+          },
+          {
+            "id": 15,
+            "category": "medical_history",
+            "text": "severe femoral arteriopathy",
+            "status": "historical"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "trans-subclavian TAVI",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "procedure",
+            "text": "implantation of a CoreValve prosthesis",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "interventional mitral valve repair using the MitraClip",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "procedure",
+            "text": "procedurally dependent atrial septal defect (ASD) closure AMPLATZER PFO Occluder",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "procedure",
+            "text": "conventional aortic and mitral valve replacement",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "procedure",
+            "text": "coronary artery bypass surgery",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "procedure",
+            "text": "median sternotomy",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "procedure",
+            "text": "removal of the CoreValve prosthesis",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "procedure",
+            "text": "implantation of an Edwards Perimount aortic valve prosthesis",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "procedure",
+            "text": "vein-grafting of the circumflex coronary artery",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "procedure",
+            "text": "implantation of an Edwards Perimount mitral valve prosthesis",
+            "status": "present"
+          },
+          {
+            "id": 27,
+            "category": "procedure",
+            "text": "removal of the atrial septal occluder",
+            "status": "present"
+          },
+          {
+            "id": 28,
+            "category": "procedure",
+            "text": "direct closure of the resulting septal defect with a single-suture line",
+            "status": "present"
+          },
+          {
+            "id": 29,
+            "category": "follow_up",
+            "text": "At follow-up three months after surgery, the patient was still in a cardiopulmonary stable condition, undergoing additional physiotherapy.",
+            "status": "present"
+          }
+        ],
+        "clinician": [],
+        "patient_en": [
+          {
+            "sentence": "You have progressive shortness of breath and recurring fainting.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You also have heart failure, acute kidney failure, temporary kidney failure, and fluid around your lungs that keeps coming back.",
+            "facts": [
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "You have severe heart valve problems, including aortic stenosis, mitral regurgitation, and aortic regurgitation.",
+            "facts": [
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "In the past, you had coronary artery disease, a stent in your right coronary artery, and severe artery disease in your leg.",
+            "facts": [
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "sentence": "You have had many heart procedures, including valve replacements, valve repairs, bypass surgery, and closure of a hole in your heart.",
+            "facts": [
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ]
+          },
+          {
+            "sentence": "Three months after surgery, you were stable and doing more physiotherapy.",
+            "facts": [
+              29
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق في التنفس يتزايد تدريجياً وإغماء متكرر.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا قصور في القلب، وفشل كلوي حاد، وفشل كلوي مؤقت، وتراكم سائل حول الرئتين يعود مراراً.",
+            "facts": [
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "لديك مشاكل خطيرة في صمامات القلب، بما في ذلك تضيق الأبهري، وقصور الصمام التاجي، وقصور الصمام الأبهري.",
+            "facts": [
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "في الماضي، كنت تعاني من مرض الشريان التاجي، ودعامات في الشريان التاجي الأيمن، ومرض شديد في شرايين الساق.",
+            "facts": [
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "sentence": "لقد خضعت للعديد من إجراءات القلب، بما في ذلك استبدال الصمامات، وإصلاح الصمامات، وجراحة مجازة الشريان التاجي، وإغلاق ثقب في القلب.",
+            "facts": [
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ]
+          },
+          {
+            "sentence": "بعد ثلاثة أشهر من الجراحة، كنت مستقرًا وتخضع لمزيد من العلاج الطبيعي.",
+            "facts": [
+              29
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with progressive dyspnoea, recurring syncope, heart failure, acute renal failure, transient renal failure, and recurring pleural effusions.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include grade III severe symptomatic aortic stenosis, severe mitral regurgitation, moderate-to-severe aortic regurgitation, recurrent severe MR, aortic paravalvular leakage, and partial posterior mitral leaflet detachment.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a historical history of coronary artery disease, RCA stenting, and severe femoral arteriopathy.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Procedures performed include trans-subclavian TAVI with CoreValve implantation, MitraClip repair, ASD closure with AMPLATZER PFO Occluder, conventional aortic and mitral valve replacement, CABG, median sternotomy, CoreValve removal, Edwards Perimount aortic and mitral valve prosthesis implantation, circumflex vein-grafting, atrial septal occluder removal, and septal defect closure with a single-suture line.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "At three-month follow-up, the patient remained cardiopulmonary stable and was undergoing additional physiotherapy.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": [
+          "clinician_summary: no sentence kept"
+        ]
+      }
+    },
+    {
+      "id": "MAC055",
+      "note_chars": 1992,
+      "summary": "The patient presents with a left upper lobe lung mass, multiple bilateral intrapulmonary metastases, left pleural effusion, and 2R/4R/10L/11L lymphadenopathy.",
+      "patient_summary": {
+        "en": "You have a mass in the upper part of your left lung and cancer that has spread to both lungs. You also have fluid around your left lung and swollen lymph nodes. You are short of breath and have adenocarcinoma. You are taking gemcitabine, cisplatin, pemetrexed, nedaplatin, and crizotinib 250 mg twice daily. You smoked in the past and had a biopsy of the left lung lesion.",
+        "ar": "لديك كتلة في الجزء العلوي من الرئة الأيسر وسرطان انتشر إلى الرئتين. لديك أيضًا سائل حول الرئة الأيسر وعقد ليمفاوية متورمة. أنت تعاني من ضيق في التنفس ولديك غدة سرطانية. أنت تتناول جيمسيتابين وسيسبلاتين وبيميتريكس ونيدابلاتين وكريزوتينيب 250 ملغ مرتين يوميًا. كنت تدخن في الماضي وأجريت خزعة لآفة الرئة الأيسر."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "left upper lobe lung mass with multiple bilateral intrapulmonary metastases, left pleural effusion, and 2R/4R/10L/11L lymphadenopathy",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "shortness of breath",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "diagnosis",
+            "text": "adenocarcinoma",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "medical_history",
+            "text": "smoking history",
+            "status": "historical"
+          },
+          {
+            "id": 5,
+            "category": "medication",
+            "text": "gemcitabine",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "medication",
+            "text": "cisplatin",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "medication",
+            "text": "pemetrexed",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "medication",
+            "text": "nedaplatin",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "medication",
+            "text": "crizotinib (250 mg, twice daily)",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "procedure",
+            "text": "computed tomography–guided biopsy of the left upper lobe lesion",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with a left upper lobe lung mass, multiple bilateral intrapulmonary metastases, left pleural effusion, and 2R/4R/10L/11L lymphadenopathy.",
+            "facts": [
+              1
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have a mass in the upper part of your left lung and cancer that has spread to both lungs.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You also have fluid around your left lung and swollen lymph nodes.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You are short of breath and have adenocarcinoma.",
+            "facts": [
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "You are taking gemcitabine, cisplatin, pemetrexed, nedaplatin, and crizotinib 250 mg twice daily.",
+            "facts": [
+              5,
+              6,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "You smoked in the past and had a biopsy of the left lung lesion.",
+            "facts": [
+              4,
+              10
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك كتلة في الجزء العلوي من الرئة الأيسر وسرطان انتشر إلى الرئتين.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا سائل حول الرئة الأيسر وعقد ليمفاوية متورمة.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "أنت تعاني من ضيق في التنفس ولديك غدة سرطانية.",
+            "facts": [
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "أنت تتناول جيمسيتابين وسيسبلاتين وبيميتريكس ونيدابلاتين وكريزوتينيب 250 ملغ مرتين يوميًا.",
+            "facts": [
+              5,
+              6,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "كنت تدخن في الماضي وأجريت خزعة لآفة الرئة الأيسر.",
+            "facts": [
+              4,
+              10
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Shortness of breath is present, and adenocarcinoma has been diagnosed.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current medications include gemcitabine, cisplatin, pemetrexed, nedaplatin, and crizotinib 250 mg twice daily.",
+            "reason": "uncovered_terms"
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a historical smoking history and underwent computed tomography–guided biopsy of the left upper lobe lesion.",
+            "reason": "uncovered_terms"
+          }
+        ],
+        "fallbacks": []
+      }
+    }
+  ]
+}

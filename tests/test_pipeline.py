@@ -1,13 +1,15 @@
 """Pipeline tests: schemas, llm, extraction + repair, grounding, reporting, safety,
 the service end to end, and the eval metrics. All offline (scripted LLM, fake ICD-10 source)."""
 
+import json
+
 import httpx
 import pytest
 from pydantic import ValidationError
 
 from conftest import ScriptedClient
 import medextract.llm as oc
-from eval.evaluate import aggregate, grounding_report, jaccard, note_consistency
+from eval.evaluate import aggregate, field_counts, grounding_report, jaccard, maccrobat_gold, note_consistency
 from medextract.config import get_settings
 from medextract.extraction.extraction import load_prompt, run_extract_validated
 from medextract.grounding import StructuralError, coherence, ground, locate, parse_structural
@@ -55,7 +57,9 @@ def test_evidence_offsets_optional():
 def _cfg(**over):
     base = dict(llm_provider="openai_compat", model="test-model",
                 llm_base_url="https://example.test/v1", llm_api_key="k",
-                llm_max_retries=3, llm_retry_base_delay=0.01, llm_retry_max_delay=0.02)
+                llm_max_retries=3, llm_retry_base_delay=0.01, llm_retry_max_delay=0.02,
+                llm_extra_body={}, llm_top_p=None, llm_seed=None,
+                fallback_base_url="", fallback_model="")   # never the real .env chain
     base.update(over)
     return get_settings().model_copy(update=base)
 
@@ -140,6 +144,116 @@ def test_empty_content_raises_llmerror_not_typeerror(monkeypatch):
     _patch_sequence(monkeypatch, [_resp(200, body)])
     with pytest.raises(LLMError, match="no content"):
         oc.OpenAICompatClient(_cfg()).complete("s", "u")
+
+
+_DAILY_429 = {"error": {"message": "Rate limit exceeded: free-models-per-day. Add credits to unlock more."}}
+_MINUTE_429 = {"error": {"message": "Rate limit reached: requests per minute (RPM)"}}
+_FB = dict(fallback_base_url="https://backup.test/v1", fallback_model="test-model-free",
+           fallback_api_key_env="MEDEXTRACT_TEST_FALLBACK_KEY", fallback_same_model=True,
+           fallback_extra_body={"reasoning": {"enabled": False}})
+
+
+def _patch_hosts(monkeypatch, replies):
+    """Fake providers answering per host: replies[host] is a list of responses (last repeats)."""
+    seen, bodies = [], []
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        h = url.split("/")[2]
+        seen.append(h)
+        bodies.append(json)
+        rs = replies[h]
+        return rs[min(seen.count(h) - 1, len(rs) - 1)]
+
+    monkeypatch.setattr(oc.httpx, "post", fake_post)
+    monkeypatch.setattr(oc.time, "sleep", lambda s: None)
+    monkeypatch.setenv("MEDEXTRACT_TEST_FALLBACK_KEY", "fk")
+    return seen, bodies
+
+
+def test_extra_body_passed_through_per_provider(monkeypatch):
+    seen, bodies = _patch_hosts(monkeypatch, {"example.test": [_resp(503)], "backup.test": [_resp(200, _OK)]})
+    cfg = _cfg(llm_extra_body={"chat_template_kwargs": {"enable_thinking": False}}, llm_max_retries=0, **_FB)
+    oc.OpenAICompatClient(cfg).complete("s", "u")
+    assert bodies[0]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert bodies[1]["reasoning"] == {"enabled": False} and "chat_template_kwargs" not in bodies[1]
+    assert bodies[1]["model"] == "test-model-free"
+
+
+def test_top_p_and_seed_sent_only_when_set(monkeypatch):
+    _, bodies = _patch_hosts(monkeypatch, {"example.test": [_resp(200, _OK), _resp(200, _OK)]})
+    oc.OpenAICompatClient(_cfg()).complete("s", "u")
+    oc.OpenAICompatClient(_cfg(llm_top_p=1.0, llm_seed=42)).complete("s", "u")
+    assert "top_p" not in bodies[0] and "seed" not in bodies[0]
+    assert (bodies[1]["top_p"], bodies[1]["seed"], bodies[1]["temperature"]) == (1.0, 42, 0)
+
+
+def test_daily_limit_429_switches_at_once_and_sticks(monkeypatch):
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(429, _DAILY_429)],
+                                         "backup.test": [_resp(200, _OK)]})
+    client = oc.OpenAICompatClient(_cfg(**_FB))
+    client.complete("s", "u")
+    assert seen == ["example.test", "backup.test"]        # a daily limit is not retried
+    assert client.sticky
+    client.complete("s", "u")
+    assert seen[2:] == ["backup.test"]                    # sticky: the primary is not asked again
+    assert client.fallback_calls == 2
+    assert client.answered_by == [{"provider": "backup.test", "model": "test-model-free", "calls": 2}]
+
+
+def test_per_minute_429_retried_on_primary_without_switching(monkeypatch):
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(429, _MINUTE_429), _resp(200, _OK)],
+                                         "backup.test": [_resp(200, _OK)]})
+    client = oc.OpenAICompatClient(_cfg(**_FB))
+    client.complete("s", "u")
+    assert seen == ["example.test", "example.test"] and client.fallback_calls == 0 and not client.sticky
+    assert client.answered_by == [{"provider": "example.test", "model": "test-model", "calls": 1}]
+
+
+def test_per_minute_429_after_retries_switches_one_call_only(monkeypatch):
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(429, _MINUTE_429)],
+                                         "backup.test": [_resp(200, _OK)]})
+    client = oc.OpenAICompatClient(_cfg(llm_max_retries=2, **_FB))
+    client.complete("s", "u")
+    assert seen == ["example.test"] * 3 + ["backup.test"] and not client.sticky
+    client.complete("s", "u")
+    assert seen[4] == "example.test"                      # not sticky: next call tries the primary
+
+
+def test_413_switches_without_retry(monkeypatch):
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(413)], "backup.test": [_resp(200, _OK)]})
+    oc.OpenAICompatClient(_cfg(**_FB)).complete("s", "u")
+    assert seen == ["example.test", "backup.test"]
+
+
+def test_no_switch_without_fallback_or_on_other_errors(monkeypatch):
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(429, _DAILY_429)], "backup.test": [_resp(200, _OK)]})
+    with pytest.raises(LLMError) as err:
+        oc.OpenAICompatClient(_cfg(**_FB), use_fallback=False).complete("s", "u")   # --no-fallback
+    assert err.value.status == 429 and err.value.daily_limit and seen == ["example.test"]
+    seen, _ = _patch_hosts(monkeypatch, {"example.test": [_resp(401)], "backup.test": [_resp(200, _OK)]})
+    with pytest.raises(LLMError, match="401"):
+        oc.OpenAICompatClient(_cfg(**_FB)).complete("s", "u")
+    assert seen == ["example.test"]                       # auth errors never switch
+    _patch_hosts(monkeypatch, {"example.test": [_resp(503)]})
+    with pytest.raises(LLMError, match="503"):
+        oc.OpenAICompatClient(_cfg(llm_max_retries=0)).complete("s", "u")   # no fallback configured
+
+
+def test_answered_by_recorded_in_run_meta(monkeypatch):
+    from medextract import service
+
+    class Client:
+        fallback_calls = 1
+        answered_by = [{"provider": "example.test", "model": "m", "calls": 1},
+                       {"provider": "backup.test", "model": "m-free", "calls": 1}]
+
+        def complete(self, system, user):
+            return "{}"
+
+    monkeypatch.setattr(service, "get_client", lambda cfg=None, **kw: Client())
+    meta = run("Patient reports cough.", include_icd10=False).meta
+    assert [(a.provider, a.calls) for a in meta.answered_by] == [("example.test", 1), ("backup.test", 1)]
+    assert meta.fallback_calls == 1 and meta.dropped_facts == []
 
 
 # ---- extraction ----
@@ -882,6 +996,336 @@ def test_grounding_robustness_perfect_on_curated_set():
     assert report["retention_rate"] == 1.0
 
 
+def test_maccrobat_label_mapping():
+    ents = [{"text": "Palpitations", "label": "SIGN_SYMPTOM"},
+            {"text": "palpitations", "label": "SIGN_SYMPTOM"},          # duplicate after lowercasing
+            {"text": "Atrial  Flutter", "label": "DISEASE_DISORDER"},   # whitespace collapsed
+            {"text": "previously healthy", "label": "HISTORY"},
+            {"text": "Metoprolol", "label": "MEDICATION"},
+            {"text": "50 mg", "label": "DOSAGE"},                        # ignored label
+            {"text": "ECG", "label": "DIAGNOSTIC_PROCEDURE"},
+            {"text": "ablation", "label": "THERAPEUTIC_PROCEDURE"},
+            {"text": "28-year-old", "label": "AGE"}]                     # ignored label
+    assert maccrobat_gold(ents) == {
+        "symptoms_present": ["palpitations"], "diagnosis": ["atrial flutter"],
+        "medical_history": ["previously healthy"], "medications": ["metoprolol"],
+        "procedures": ["ecg", "ablation"], "procedures_strict": ["ecg"]}
+    assert maccrobat_gold([{"text": "x", "label": "SEVERITY"}]) == {"procedures_strict": []}
+
+
+def _gold(*pairs):
+    removed = {}
+    return maccrobat_gold([{"text": t, "label": l} for t, l in pairs], removed), removed
+
+
+def test_maccrobat_cleaning_short_and_brackets():
+    gold, removed = _gold(("pH", "DIAGNOSTIC_PROCEDURE"), ("EF", "DIAGNOSTIC_PROCEDURE"),
+                          ("be", "SIGN_SYMPTOM"), ("Xarelto®", "MEDICATION"), ("Xarelto", "MEDICATION"),
+                          ("(PET-CT)", "DIAGNOSTIC_PROCEDURE"), ("()", "DISEASE_DISORDER"),
+                          ("Lyme disease [suspected]", "DISEASE_DISORDER"))
+    assert gold["medications"] == ["xarelto"]                  # "®" stripped, then a duplicate
+    assert gold["procedures"] == ["pet-ct"]                    # brackets stripped
+    assert gold["diagnosis"] == ["lyme disease suspected"]
+    assert "symptoms_present" not in gold
+    assert removed["short"] == {"procedures": 2, "symptoms_present": 1}
+    assert removed["brackets"] == {"medications": 1, "diagnosis": 1}   # duplicate; empty
+
+
+def test_maccrobat_cleaning_negation_cues():
+    gold, removed = _gold(("no history of smoking", "HISTORY"), ("did not show embolism", "SIGN_SYMPTOM"),
+                          ("without fever", "SIGN_SYMPTOM"), ("denied chest pain", "SIGN_SYMPTOM"),
+                          ("negative for malignancy", "DISEASE_DISORDER"), ("ruled out MI", "DISEASE_DISORDER"),
+                          ("not tender", "SIGN_SYMPTOM"), ("nodule", "SIGN_SYMPTOM"),     # "no" is a whole word only
+                          ("hypertension", "HISTORY"))
+    assert gold["symptoms_present"] == ["nodule"]
+    assert gold["medical_history"] == ["hypertension"]
+    assert "diagnosis" not in gold
+    assert removed["negation"] == {"medical_history": 1, "symptoms_present": 4, "diagnosis": 2}
+
+
+def test_maccrobat_cleaning_measurements_and_strict_procedures():
+    terms = ["blood pressure", "heart rate", "oxygen saturations", "hemoglobin level", "ct value",
+             "liver function tests", "c-reactive protein", "hemoglobin",           # dropped
+             "CT scan", "biopsies", "coronary artery bypass surgery", "x-ray",      # strict
+             "physical examination", "blood culture biopsy"]                         # kept, not strict
+    gold, removed = _gold(*[(t, "DIAGNOSTIC_PROCEDURE") for t in terms],
+                          ("blood pressure", "SIGN_SYMPTOM"))   # measurement rule is procedures-only
+    assert removed["measurement"] == {"procedures": 8}
+    assert gold["procedures"] == ["ct scan", "biopsies", "coronary artery bypass surgery", "x-ray",
+                                  "physical examination", "blood culture biopsy"]
+    assert gold["procedures_strict"] == ["ct scan", "biopsies", "coronary artery bypass surgery", "x-ray",
+                                         "blood culture biopsy"]   # lab name kept: has a procedure word
+    assert gold["symptoms_present"] == ["blood pressure"]
+    assert _gold(("doctor", "THERAPEUTIC_PROCEDURE"))[0]["procedures_strict"] == []  # "ct" is a whole word
+
+
+def test_maccrobat_dataset_header_documents_cleaning():
+    from eval.evaluate import MACCROBAT_OUT
+    meta = json.loads(MACCROBAT_OUT.read_text(encoding="utf-8").splitlines()[0])["_meta"]
+    assert set(meta["cleaning"]["rules"]) == {"brackets", "short", "negation", "measurement",
+                                              "procedures_strict"}
+    assert set(meta["cleaning"]["removed"]) == {"brackets", "short", "negation", "measurement"}
+    assert meta["licence"] == "CC BY 4.0"
+
+
+def test_field_counts_per_field():
+    brief = {"symptoms": ["chest pain", "nausea"], "diagnosis": [], "medical_history": ["hypertension"],
+             "medications": [{"name": "Aspirin"}], "procedures": ["ecg"]}
+    gold = {"symptoms_present": ["pain"], "diagnosis_uncertain": ["mi"], "medications": ["aspirin"],
+            "procedures": ["ecg", "echocardiogram"]}
+    c = field_counts(brief, gold)
+    assert c["symptoms"] == [1, 1, 0]          # "pain" contained in "chest pain"; "nausea" is a false positive
+    assert c["diagnosis"] == [0, 0, 1]         # uncertain gold diagnoses count as diagnosis
+    assert c["medical_history"] == [0, 1, 0]   # no gold history for this note
+    assert c["medications"] == [1, 0, 0]       # names compared case-insensitively
+    assert c["procedures"] == [1, 0, 1]
+    strict = field_counts(brief, {**gold, "procedures_strict": ["ecg", "ct scan"]})
+    assert "procedures" not in strict and strict["procedures_strict"] == [1, 0, 1]
+
+
+def test_code_check_separates_unreachable_from_invalid(monkeypatch):
+    import eval.evaluate as ev
+    monkeypatch.setattr(ev.time, "sleep", lambda s: None)
+
+    class Checker:
+        def __init__(self, replies):
+            self.replies = list(replies)
+
+        def _get(self, params):
+            return self.replies.pop(0)
+
+    found = [1, ["I10"], None, [["I10", "Essential (primary) hypertension"]]]
+    assert ev.code_exists(Checker([None, found]), "I10") is True     # retried after a failure
+    assert ev.code_exists(Checker([[0, [], None, []]]), "X99.9") is False
+    assert ev.code_exists(Checker([None, None, None]), "I10") is None  # unreachable, not invalid
+
+
+_CHAIN = dict(llm_base_url="https://primary.test/v1", model="m", llm_extra_body={"x": 1},
+              fallback_base_url="https://backup.test/v1", fallback_model="m-free",
+              fallback_api_key_env="MEDEXTRACT_TEST_FALLBACK_KEY", fallback_same_model=True)
+
+
+def test_eval_config_uses_fallback_only_when_asked(monkeypatch):
+    import eval.evaluate as ev
+    monkeypatch.setattr(ev, "get_settings", lambda: get_settings().model_copy(update=_CHAIN))
+    assert not ev.config("rag", None).has_fallback                         # consistency / icd10
+    assert ev.config(fallback=True).has_fallback                            # quality / testcases
+    monkeypatch.setenv("MEDEXTRACT_TEST_GROQ", "gk")
+    cmp_cfg = ev.config(model="openai/gpt-oss-120b", base_url="https://api.groq.com/openai/v1",
+                        api_key_env="MEDEXTRACT_TEST_GROQ", fallback=True)
+    assert (cmp_cfg.llm_api_key, cmp_cfg.llm_extra_body, cmp_cfg.has_fallback) == ("gk", {}, False)
+    with pytest.raises(SystemExit, match="not set"):
+        ev.config(api_key_env="MEDEXTRACT_TEST_UNSET_VAR")
+    monkeypatch.setenv("MEDEXTRACT_TEST_FALLBACK_KEY", "fk")
+    fb = ev.fallback_config(ev.config(fallback=True))
+    assert (fb.llm_base_url, fb.model, fb.llm_api_key, fb.has_fallback) == ("https://backup.test/v1", "m-free", "fk", False)
+
+
+def test_budget_check_reads_openrouter_free_requests(monkeypatch):
+    import eval.evaluate as ev
+    replies = []
+    monkeypatch.setattr(httpx, "get", lambda url, headers, timeout: replies.pop(0))
+    cfg = get_settings().model_copy(update={"llm_base_url": "https://openrouter.ai/api/v1", "llm_api_key": "k"})
+    replies.append(httpx.Response(200, json={"data": {"free_model_daily_requests": 50}}))
+    ev.require_budget(cfg, 39, "day 1")                                  # enough: no exit
+    replies.append(httpx.Response(200, json={"data": {"free_model_daily_requests": {"remaining": 10}}}))
+    with pytest.raises(SystemExit, match="10 requests left"):
+        ev.require_budget(cfg, 30, "quality")
+    replies.append(httpx.Response(200, json={"data": {"usage": 0}}))
+    with pytest.raises(SystemExit, match="no free_model_daily_requests"):
+        ev.require_budget(cfg, 1, "quality")
+    other = cfg.model_copy(update={"llm_base_url": "https://api.example.com/v1"})
+    assert ev.daily_budget(other) is None                                # other providers: no check
+
+
+def test_consistency_takes_dataset_and_icd10_mode_and_never_falls_back(monkeypatch, tmp_path):
+    import eval.evaluate as ev
+    data = tmp_path / "d.jsonl"
+    data.write_text("\n".join(json.dumps({"id": i, "note": f"note {i}"}) for i in "ABC"), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(ev, "run", lambda note, cfg=None, fallback=True: calls.append(fallback) or cfg)
+    monkeypatch.setattr(ev, "to_brief", lambda cfg: {"symptoms": [cfg.icd10_mode]})
+    needed = []
+    r = ev.consistency(2, 3, None, 0, dataset=data, icd10_mode="deterministic", budget=needed.append)
+    assert (r["dataset"], r["icd10_mode"], r["n_notes"], r["failed_runs"]) == (str(data), "deterministic", 2, 0)
+    assert needed == [6] and r["summary"]["fully_identical_rate"] == 1.0
+    assert calls == [False] * 6 and r["provider"]
+
+
+def _record(i, ok=True, model="m", provider="primary.test"):
+    rec = {"id": i, "note": f"note {i}", "model": model, "provider": provider}
+    if not ok:
+        return {**rec, "error": "LLM HTTP 429"}
+    return {**rec, "output": {"symptoms": ["cough"], "procedures": ["ct scan"]}, "icd10": [],
+            "pred_terms": ["cough"], "repair_attempts": 0, "unsupported_dropped": 0, "incoherent_dropped": 0}
+
+
+def _dataset(tmp_path):
+    data = tmp_path / "d.jsonl"
+    rows = [{"id": i, "note": f"note {i}", "gold": {"symptoms_present": ["cough"],
+                                                   "procedures_strict": ["ct scan"]}} for i in "ABC"]
+    data.write_text("\n".join(json.dumps(r) for r in [{"_meta": {}}] + rows) + "\n", encoding="utf-8")
+    return data
+
+
+def _resume_setup(monkeypatch, tmp_path):
+    import eval.evaluate as ev
+    ran = []
+    monkeypatch.setattr(ev, "NoteRunner", lambda cfg, fb: lambda row: ran.append(row["id"]) or _record(row["id"]))
+    monkeypatch.setattr(ev, "get_settings", lambda: get_settings().model_copy(
+        update={"model": "m", "icd10_mode": "rag", "fallback_base_url": "", "llm_base_url": "https://primary.test/v1"}))
+    monkeypatch.setattr(ev, "NlmOnlineSource", lambda: None)
+    return ev, _dataset(tmp_path), ran
+
+
+def test_resume_reruns_only_failed_notes_and_merges(monkeypatch, tmp_path):
+    ev, data, ran = _resume_setup(monkeypatch, tmp_path)
+    prev = tmp_path / "prev.jsonl"
+    prev.write_text("\n".join(json.dumps(r) for r in [_record("A"), _record("B", ok=False), _record("C")]),
+                    encoding="utf-8")
+    report, records = ev.quality(data, "rag", "m", 0, resume=prev)
+    assert ran == ["B"]
+    assert report["rerun_notes"] == ["B"] and report["resumed_from"] == str(prev)
+    assert (report["notes"], report["failed_notes"], report["complete"]) == (3, 0, True)
+    assert report["extraction_by_field"]["procedures_strict"]["tp"] == 3
+    assert [r["id"] for r in records] == ["A", "B", "C"]
+
+    ran.clear()
+    report, _ = ev.quality(data, "rag", "m", 0, only=["C"], resume=prev)   # --only picks what re-runs
+    assert ran == ["C"] and report["rerun_notes"] == ["C"]
+    assert report["failed_notes"] == 1 and report["complete"] is False
+
+    other = tmp_path / "other.jsonl"
+    other.write_text(json.dumps({**_record("A"), "model": "x"}), encoding="utf-8")
+    with pytest.raises(SystemExit):                                       # records from another model
+        ev.quality(data, "rag", "m", 0, resume=other)
+
+
+def test_records_saved_per_note_and_partial_file_resumes(monkeypatch, tmp_path):
+    ev, data, ran = _resume_setup(monkeypatch, tmp_path)
+    save = tmp_path / "runs" / "eval_x.jsonl"
+    seen = []
+
+    def runner(row):  # the file already holds every earlier note when the next one starts
+        seen.append(len(save.read_text(encoding="utf-8").splitlines()))
+        return _record(row["id"], ok=row["id"] != "B")
+    monkeypatch.setattr(ev, "NoteRunner", lambda cfg, fb: runner)
+    ev.quality(data, "rag", "m", 0, save=save)
+    assert seen == [0, 1, 2]
+    assert [r["id"] for r in ev.load_records(save).values()] == ["A", "B", "C"]
+
+    partial = tmp_path / "partial.jsonl"                                  # a run stopped after A and B
+    partial.write_text("\n".join(save.read_text(encoding="utf-8").splitlines()[:2]), encoding="utf-8")
+    monkeypatch.setattr(ev, "NoteRunner", lambda cfg, fb: lambda row: ran.append(row["id"]) or _record(row["id"]))
+    report, _ = ev.quality(data, "rag", "m", 0, resume=partial)
+    assert ran == ["B", "C"] and report["rerun_notes"] == ["B", "C"]     # failed + missing
+    assert report["complete"] is True
+
+
+def _chain_setup(monkeypatch, tmp_path, same_model, fail):
+    """Real NoteRunner; run() fails on the primary host per `fail(note, call_no)`."""
+    import eval.evaluate as ev
+    chain = {**_CHAIN, "fallback_same_model": same_model, "fallback_model": "m-free" if same_model else "other"}
+    monkeypatch.setattr(ev, "get_settings", lambda: get_settings().model_copy(update=chain))
+    monkeypatch.setattr(ev, "NlmOnlineSource", lambda: None)
+    calls = []
+
+    def fake_run(note, cfg=None, fallback=True):
+        assert fallback is False                      # the switch happens between notes, not inside
+        h = ev.host(cfg.llm_base_url)
+        calls.append((note[-1], h))
+        if h == "primary.test" and (err := fail(note[-1])):
+            raise err
+        return cfg
+    monkeypatch.setattr(ev, "run", fake_run)
+    monkeypatch.setattr(ev, "_record", lambda row, cfg, resp: _record(row["id"], model=cfg.model,
+                                                                      provider=ev.host(cfg.llm_base_url)))
+    return ev, _dataset(tmp_path), calls
+
+
+def test_note_level_switch_same_model_is_sticky_and_pooled(monkeypatch, tmp_path):
+    daily = LLMError("LLM HTTP 429: free-models-per-day", status=429, daily_limit=True)
+    ev, data, calls = _chain_setup(monkeypatch, tmp_path, True, lambda n: daily if n == "A" else None)
+    report, records = ev.quality(data, "deterministic", None, 0)
+    assert calls == [("A", "primary.test"), ("A", "backup.test"), ("B", "backup.test"), ("C", "backup.test")]
+    assert report["switched_notes"] == ["A"] and report["mixed"] is False and report["complete"] is True
+    assert report["answered_by"] == ["backup.test · m-free"] and "extraction_by_field" in report
+
+
+def test_different_model_fallback_gives_per_model_tables(monkeypatch, tmp_path):
+    busy = LLMError("LLM HTTP 503: overloaded", status=503)
+    ev, data, calls = _chain_setup(monkeypatch, tmp_path, False, lambda n: busy if n == "B" else None)
+    report, _ = ev.quality(data, "deterministic", None, 0)
+    assert [h for n, h in calls if n == "C"] == ["primary.test"]          # a 503 is not sticky
+    assert report["mixed"] is True and set(report["by_model"]) == {"m", "other"}
+    assert report["by_model"]["other"]["notes"] == 1 and "extraction_by_field" not in report
+
+
+def test_no_fallback_stops_on_unrecovered_429_and_keeps_done_notes(monkeypatch, tmp_path):
+    rl = LLMError("LLM HTTP 429: rate limited", status=429)
+    ev, data, calls = _chain_setup(monkeypatch, tmp_path, True, lambda n: rl if n == "B" else None)
+    save = tmp_path / "runs" / "r.jsonl"
+    with pytest.raises(ev.RateLimitStop) as stop:
+        ev.quality(data, "deterministic", None, 0, save=save, fallback=False)
+    assert "Left: B, C" in str(stop.value) and "--resume" in str(stop.value)
+    assert list(ev.load_records(save)) == ["A"]
+    assert all(h == "primary.test" for _, h in calls)
+
+
+def test_grounding_set_builder_is_deterministic_and_well_formed():
+    import eval.evaluate as ev
+    rows = ev.load(ev.DATASET)
+    a, b = ev.build_grounding_set(rows), ev.build_grounding_set(rows)
+    assert a == b and len(a) == 40 and len({c["note_id"] for c in a}) == 10
+    assert [c["expected"] for c in a[:4]] == ["keep", "keep", "reject", "reject"]
+    for c in a:
+        (field, [fact]), = c["injected"].items()
+        assert fact["evidence"] in c["note"]                               # every span is real text
+        if c["id"].endswith(("-1", "-2")):
+            assert ev._contains(fact["evidence"], fact["text"])           # keep: the span names the fact
+        elif c["id"].endswith("-3"):
+            assert not ev.content_words(fact["text"]) & ev.content_words(c["note"])  # foreign diagnosis
+        else:
+            assert not ev.content_words(fact["text"]) & ev.content_words(fact["evidence"])
+    on_file = ev.load(ev.GROUNDING_SET)
+    assert [c["id"] for c in on_file] == [c["id"] for c in a]              # the committed file is current
+
+
+def test_error_categories():
+    import eval.evaluate as ev
+    note = ("A 60-year-old man with DVT of the left leg. There was no evidence of pneumonia. "
+            "His mother had breast cancer. He developed a pleural effusion and mild ascites.")
+    c = lambda term, kind, others=(), dropped=(): ev.classify(term, kind, set(others), note, list(dropped))  # noqa: E731
+    assert c("dvt", "missed") == "abbreviation"                            # capitalised in the note
+    assert c("deep vein thrombosis", "extra", {"dvt"}) == "abbreviation"   # initials of the other side
+    assert c("left pleural effusion", "missed", {"pleural effusion on ct"}) == "span size"
+    assert c("ascites", "missed", dropped=["mild ascites"]) == "dropped by grounding"
+    assert c("pneumonia", "missed") == "mentioned but not about the patient"   # negated sentence
+    assert c("breast cancer", "missed") == "mentioned but not about the patient"  # family history
+    assert c("lesion", "missed") == "gold-label noise"
+    assert c("pleural effusion", "missed") == "genuinely missed"
+    assert c("sepsis", "missed") == "other"                                # not in the note verbatim
+    assert c("fatigue", "extra") == "other"
+
+
+def test_error_analysis_counts_per_field(tmp_path):
+    import eval.evaluate as ev
+    data = tmp_path / "d.jsonl"
+    data.write_text(json.dumps({"id": "A", "note": "Fever and DVT. Chest pain.",
+                                "gold": {"symptoms_present": ["fever", "chest pain"], "diagnosis": ["dvt"]}}),
+                    encoding="utf-8")
+    run_file = tmp_path / "r.jsonl"
+    run_file.write_text(json.dumps({"id": "A", "note": "Fever and DVT. Chest pain.", "model": "m",
+                                    "provider": "p", "output": {"symptoms": ["fever"],
+                                                                "diagnosis": ["deep vein thrombosis"]}}),
+                        encoding="utf-8")
+    r = ev.error_analysis(run_file, data)
+    assert r["counts"]["missed"]["symptoms"]["genuinely missed"] == 1      # chest pain
+    assert r["counts"]["missed"]["diagnosis"]["abbreviation"] == 1         # dvt vs deep vein thrombosis
+    assert r["counts"]["extra"]["diagnosis"]["abbreviation"] == 1
+    assert r["dropped_facts_recorded"] is False and r["examples"]["abbreviation"]
+
+
 def _out(symptoms, codes, urgency="low", conf=0.9, cc="cough"):
     return {
         "chief_complaint": cc, "symptoms": symptoms, "diagnosis": ["pneumonia"],
@@ -954,11 +1398,12 @@ def _gen(output, result=None, **kw):
 
 
 def test_summary_facts_are_numbered_with_status():
-    facts, support = number_facts(_sum_result())
+    facts, support, evidence = number_facts(_sum_result())
     assert [(f.id, f.text, f.status.value) for f in facts] == [
         (1, "chest pain", "present"), (2, "fever", "negated"),
         (3, "hypertension", "family_history"), (4, "aspirin (81 mg, daily)", "present")]
     assert support[4] == "aspirin (81 mg, daily)"
+    assert evidence[4] == "aspirin 81 mg daily"
 
 
 def test_summary_prompt_gets_facts_not_the_note():
@@ -1193,3 +1638,149 @@ def test_service_generated_summary_end_to_end(scripted_run):
     assert brief["summary"] == resp.summary
     assert brief["patient_summary"] == {"en": "You have chest pain.", "ar": AR_OK["sentence"]}
     assert resp.summary_detail.clinician[0].facts == [1, 4]
+
+
+# ---- summaries eval metrics (eval/evaluate.py) ----
+def test_syllable_count_rough_rule():
+    from eval.evaluate import syllables
+    assert [syllables(w) for w in ("pain", "fever", "the", "table", "hypertension", "")] == [1, 2, 1, 2, 4, 0]
+
+
+def test_readability_words_per_sentence_and_flesch():
+    from eval.evaluate import readability
+    r = readability(["You have chest pain.", "You take aspirin 81 mg daily."])
+    assert (r["sentences"], r["words"], r["words_per_sentence"]) == (2, 9, 4.5)
+    # 12 syllables (as-pi-rin, dai-ly) / 9 words
+    assert r["flesch"] == round(206.835 - 1.015 * 4.5 - 84.6 * 12 / 9, 1) == 89.5
+    assert readability([]) is None
+
+
+def _detail(mode="llm", facts=3, clinician=(), en=(), ar=(), dropped=(), fallbacks=()):
+    sent = lambda xs: [{"sentence": s, "facts": f} for s, f in xs]  # noqa: E731
+    return {"mode": mode, "facts": [{"id": i} for i in range(1, facts + 1)], "clinician": sent(clinician),
+            "patient_en": sent(en), "patient_ar": sent(ar),
+            "dropped": [{"field": f, "reason": r, "sentence": "x"} for f, r in dropped],
+            "fallbacks": list(fallbacks)}
+
+
+def test_summary_metrics_counts_reasons_coverage_and_errors():
+    from eval.evaluate import summary_metrics
+    records = [
+        {"id": 1, "detail": _detail(clinician=[("Chest pain.", [1]), ("Aspirin.", [1, 2])],
+                                    en=[("You have chest pain.", [1])], ar=[("x", [3])],
+                                    dropped=[("clinician_summary", "uncovered_terms"),
+                                             ("patient_summary_en", "uncited_fact"),
+                                             ("patient_summary_ar", "number_mismatch")])},
+        {"id": 2, "detail": _detail(mode="template", facts=2, fallbacks=["llm_error: down"])},
+        {"id": 3, "error": "extraction failed"},
+    ]
+    m = summary_metrics(records)
+    assert (m["notes"], m["ok"], m["errors"], m["llm_answered"], m["template_fallback"]) == (3, 2, 1, 1, 1)
+    c = m["fields"]["clinician_summary"]
+    assert (c["kept"], c["dropped"], c["dropped_by_reason"]["uncovered_terms"]) == (2, 1, 1)
+    # facts of LLM-answered notes only: 3; clinician cites {1, 2}
+    assert (c["facts"], c["facts_cited"], c["facts_covered"]) == (3, 2, 0.667)
+    assert m["fields"]["patient_summary_en"]["dropped_by_reason"]["uncited_fact"] == 1
+    assert m["fields"]["patient_summary_ar"]["facts_cited"] == 1
+    assert m["readability"]["patient_summary_en"]["words"] == 4
+
+
+def test_summaries_eval_offline_runner(tmp_path):
+    import json as _json
+    from eval.evaluate import summaries_eval
+    data = tmp_path / "notes.jsonl"
+    data.write_text("\n".join(_json.dumps(r) for r in [
+        {"_meta": {}}, {"id": "A", "note": NOTE, "gold": {}}, {"id": "B", "note": "x", "gold": {}}]) + "\n",
+        encoding="utf-8")
+    gen = {"clinician_summary": [{"sentence": "Chest pain.", "facts": [1]}],
+           "patient_summary_en": [{"sentence": "You have chest pain.", "facts": [1]}],
+           "patient_summary_ar": [{"sentence": "ألم في الصدر.", "facts": [1]}]}
+
+    def runner(note):
+        if note == "x":
+            raise ExtractionFailed(["bad"])
+        client = ScriptedClient([NOTE_OUTPUT, gen])
+        from medextract import service
+        orig = service.get_client
+        service.get_client = lambda cfg=None, fallback=True: client
+        try:
+            return run(note, cfg=_sum_cfg(), include_icd10=False)
+        finally:
+            service.get_client = orig
+
+    r = summaries_eval(data, limit=5, sleep=0, runner=runner)
+    m = r["metrics"]
+    assert (m["notes"], m["ok"], m["errors"]) == (2, 1, 1)
+    assert m["fields"]["clinician_summary"]["kept"] == 1
+    assert r["per_note"][0]["patient_summary"]["en"] == "You have chest pain."
+    # --offset skips notes: only B is run
+    r = summaries_eval(data, limit=5, sleep=0, runner=runner, offset=1)
+    assert [n["id"] for n in r["per_note"]] == ["B"] and r["offset"] == 1
+
+
+# ---- summary checks, phase 1b fixes: labels, written-in citations, evidence ----
+def test_summary_field_and_status_labels_are_linking_words():
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(diagnosis=[
+        CF(text="adenocarcinoma", evidence=Evidence(text="adenocarcinoma")),
+        CF(text="pneumonia", status=Status.UNCERTAIN, evidence=Evidence(text="possible pneumonia"))])
+    _, _, detail, _ = _gen({"clinician_summary": [
+        {"sentence": "Current diagnoses include adenocarcinoma.", "facts": [1]},
+        {"sentence": "Possible pneumonia is uncertain.", "facts": [2]},
+    ]}, result=r)
+    assert [s.sentence for s in detail.clinician] == [
+        "Current diagnoses include adenocarcinoma.", "Possible pneumonia is uncertain."]
+    assert detail.dropped == []
+
+
+def test_summary_written_in_citation_list_is_ignored_when_all_cited():
+    _, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient reports chest pain (1).", "facts": [1]}],
+        "patient_summary_en": [
+            {"sentence": "You take aspirin 81 mg daily (1, 4).", "facts": [1, 4]},
+            {"sentence": "You have chest pain. [1]", "facts": [1]},
+        ],
+        "patient_summary_ar": [{"sentence": "تعاني من ألم في الصدر (١).", "facts": [1]}],
+    })
+    # the citation list is removed from the kept sentence; the facts keep the citations
+    assert [s.sentence for s in detail.clinician] == ["Patient reports chest pain."]
+    assert patient.en == "You take aspirin 81 mg daily. You have chest pain."
+    assert patient.ar == "تعاني من ألم في الصدر."
+    assert detail.dropped == []
+
+
+def test_summary_citation_list_with_uncited_number_or_wrong_dose_dropped():
+    _, patient, detail, _ = _gen({
+        "patient_summary_en": [
+            {"sentence": "You have chest pain (1, 2, 99).", "facts": [1, 2]},   # 99 not cited
+            {"sentence": "You have chest pain (4).", "facts": [1]},             # 4 not cited here
+            {"sentence": "You take aspirin 325 mg daily (4).", "facts": [4]},   # wrong dose
+            {"sentence": "You have chest pain.", "facts": [1]},
+        ],
+    })
+    assert patient.en == "You have chest pain."
+    assert [d.reason for d in detail.dropped] == ["number_mismatch"] * 3
+    assert detail.dropped[0].facts == [1, 2]
+
+
+def test_summary_word_from_cited_evidence_span_is_covered():
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(symptoms=[CF(text="chest pain", evidence=Evidence(
+        text="severe chest pain radiating to the left arm", start=0, end=43))])
+    summary, _, detail, _ = _gen({"clinician_summary": [
+        {"sentence": "Severe chest pain radiating to the left arm.", "facts": [1]}]}, result=r)
+    assert summary == "Severe chest pain radiating to the left arm." and detail.dropped == []
+
+
+def test_summary_medical_word_in_no_cited_fact_or_evidence_dropped():
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(symptoms=[
+        CF(text="chest pain", evidence=Evidence(text="severe chest pain radiating to the left arm")),
+        CF(text="diaphoresis", evidence=Evidence(text="profuse diaphoresis"))])
+    _, _, detail, _ = _gen({"clinician_summary": [
+        # "diaphoresis" is in fact 2, which this sentence does not cite
+        {"sentence": "Severe chest pain with diaphoresis.", "facts": [1]},
+        {"sentence": "Severe chest pain with nausea.", "facts": [1]}]}, result=r)
+    assert detail.clinician == []
+    assert [d.reason for d in detail.dropped] == ["uncovered_terms", "uncovered_terms"]
+

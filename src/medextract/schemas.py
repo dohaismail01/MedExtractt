@@ -74,6 +74,12 @@ class ExtractionResult(BaseModel):
     follow_up: Optional[str] = None
 
 
+class AnsweredBy(BaseModel):
+    provider: str  # API host, e.g. integrate.api.nvidia.com
+    model: str
+    calls: int     # LLM calls of this run it answered (extraction, repair, ICD-10)
+
+
 class RunMeta(BaseModel):
     prompt_version: str
     model: str
@@ -83,6 +89,9 @@ class RunMeta(BaseModel):
     icd10_tool_calls: int = 0
     latency_ms: int = 0
     summary_mode: Optional[str] = None  # "llm" or "template" (what produced the summary)
+    answered_by: List[AnsweredBy] = Field(default_factory=list)  # provider + model per answering endpoint
+    fallback_calls: int = 0                # of those calls, answered by the fallback provider
+    dropped_facts: List[str] = Field(default_factory=list)  # "field:text(reason)" removed by grounding
 
 
 # --- Generated summaries (reporting/summary.py) -----------------------------
@@ -105,6 +114,7 @@ class DroppedSentence(BaseModel):
     # no_citation | bad_citation | uncovered_terms | uncited_fact | number_mismatch
     # | negation_mismatch
     reason: str
+    facts: List[int] = Field(default_factory=list)  # the fact numbers the sentence cited
 
 
 class PatientSummary(BaseModel):
