@@ -118,7 +118,7 @@ def mock_llm(monkeypatch):
     from medextract import service
 
     state = {"client": ScriptedClient([_DEFAULT_OUTPUT])}
-    monkeypatch.setattr(service, "get_client", lambda cfg=None: state["client"])
+    monkeypatch.setattr(service, "get_client", lambda cfg=None, **kw: state["client"])
 
     def set_output(*outputs):
         state["client"] = ScriptedClient(list(outputs) or [_DEFAULT_OUTPUT])

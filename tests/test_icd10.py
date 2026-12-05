@@ -480,3 +480,74 @@ def test_shared_combination_code_is_recorded():
     assert [c.code for c in codes] == ["E11.65", "E11.65"]
     assert not any(p.startswith("shared_code_with") for p in codes[0].resolution_path)
     assert codes[1].resolution_path[-1] == f"shared_code_with:{dm}"
+
+
+# ---- eval: ICD-10 coding of the gold terms (python -m eval.evaluate icd10) ----
+
+class _Checker:
+    """Stands in for NLM's code lookup in the eval's independent validity check."""
+    def __init__(self, known):
+        self.known = known
+
+    def _get(self, params):
+        code = params["terms"].upper()
+        return [1, [code], None, [[code, "x"]]] if code in self.known else [0, [], None, []]
+
+
+def _icd_gold(tmp_path, rows):
+    path = tmp_path / "icd.jsonl"
+    lines = [{"_meta": {}}] + [{"id": f"ICD{i:02d}", "term": t, "gold_code": c, "official_description": ""}
+                               for i, (t, c) in enumerate(rows, 1)]
+    path.write_text("\n".join(json.dumps(l) for l in lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_icd10_eval_rag_counts_correct_wrong_abstained(tmp_path):
+    from eval.evaluate import icd10_eval
+    data = _icd_gold(tmp_path, [("hypertension", "I10"), ("asthma", "J45.20"), ("madeupitis", "X00")])
+    client = ScriptedClient([{"index": 1, "confidence": 0.95, "reason": "match"}])
+    r = icd10_eval("rag", "m", dataset=data, source=FakeIcd10Source(), client=client,
+                   checker=_Checker({"I10", "J45.909"}))
+    assert (r["mode"], r["model"], r["terms"]) == ("rag", "m", 3)
+    assert (r["correct"], r["wrong"], r["abstained"], r["invalid"]) == (1, 1, 1, 0)
+    assert client.calls == 2                      # no candidates for "madeupitis" -> no LLM call
+    assert r["llm_errors"] == 0 and r["complete"] is True
+    assert [t["outcome"] for t in r["per_term"]] == ["correct", "wrong", "abstained"]
+
+
+def test_icd10_eval_deterministic_uses_no_llm_and_flags_invalid_codes(tmp_path):
+    from eval.evaluate import icd10_eval
+    data = _icd_gold(tmp_path, [("pneumonia", "J18.9"), ("type 2 diabetes", "E11.9")])
+    r = icd10_eval("deterministic", "m", dataset=data, source=FakeIcd10Source(), checker=_Checker({"J18.9"}))
+    assert (r["mode"], r["model"]) == ("deterministic", None)
+    assert (r["correct"], r["invalid"]) == (2, 1)     # E11.9 not known to the checker -> invalid
+
+
+class _FailingClient:
+    def __init__(self, status):
+        self.status = status
+
+    def complete(self, system, user):
+        raise LLMError(f"LLM HTTP {self.status}: x", status=self.status)
+
+
+def test_icd10_eval_stops_on_429_and_counts_other_llm_errors(tmp_path):
+    import pytest
+    from eval.evaluate import RateLimitStop, icd10_eval
+    data = _icd_gold(tmp_path, [("hypertension", "I10"), ("asthma", "J45.909")])
+    with pytest.raises(RateLimitStop):
+        icd10_eval("rag", "m", dataset=data, source=FakeIcd10Source(), client=_FailingClient(429),
+                   checker=_Checker({"I10"}))
+    r = icd10_eval("rag", "m", dataset=data, source=FakeIcd10Source(), client=_FailingClient(500),
+                   checker=_Checker({"I10", "J45.909"}))
+    assert r["llm_errors"] == 2 and r["complete"] is False   # string-matched instead: never hidden
+
+
+def test_icd10_gold_set_is_15_distinct_maccrobat_diagnoses():
+    from eval.evaluate import ICD10_GOLD, MACCROBAT_OUT, load
+    rows = load(ICD10_GOLD)
+    gold = {r["id"]: r["gold"] for r in load(MACCROBAT_OUT)}
+    assert len(rows) == 15 and len({r["term"] for r in rows}) == 15
+    assert all(r["term"] in gold[r["note"]]["diagnosis"] for r in rows)   # expert-tagged in that note
+    assert all(r["gold_code"] and r["official_description"] for r in rows)
+    assert {r["gold_code"]: r["official_description"] for r in rows}["Q21.10"] == "Atrial septal defect, unspecified"

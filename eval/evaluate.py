@@ -1,50 +1,147 @@
-"""Evaluation: quality, consistency, grounding and the saved test cases.
+"""Evaluation on MACCROBAT case reports: quality, consistency, ICD-10, grounding, error
+analysis and the saved test cases.
 
-    python -m eval.evaluate quality      --dataset eval/datasets/labeled_mini.jsonl --icd10-mode rag --model <id>
-    python -m eval.evaluate consistency  --n 10 --k 5 --model <id>
-    python -m eval.evaluate grounding    (offline, no LLM)
+    python -m eval.evaluate quality      [--dataset eval/datasets/maccrobat_30.jsonl] --icd10-mode deterministic
+                                         [--model <id>] [--base-url <url> --api-key-env <VAR>] [--no-fallback]
+                                         [--limit N] [--only ID,ID] [--resume eval/reports/runs/eval_<ts>.jsonl]
+    python -m eval.evaluate consistency  --n 10 --k 5 --icd10-mode deterministic --no-fallback
+    python -m eval.evaluate icd10        --mode rag|deterministic --no-fallback   (eval/datasets/icd10_gold.jsonl)
+    python -m eval.evaluate grounding    (offline: eval/datasets/grounding_maccrobat.jsonl)
+    python -m eval.evaluate errors       --run eval/reports/runs/eval_<ts>.jsonl   (offline)
     python -m eval.evaluate testcases    [TC01 TC11 ...]
+    python -m eval.evaluate build-maccrobat | build-grounding   (rebuild the datasets)
 
-Writes eval/reports/eval_<ts>, consistency_<ts> (.json + .md) or grounding_<ts>.json.
---sleep pauses between LLM runs (for a tokens-per-minute limit)."""
+Writes eval/reports/{eval,consistency,icd10,grounding,errors}_<ts>.md (+ .json).
+--sleep pauses between LLM runs (for a requests-per-minute limit).
+
+Providers: the primary from .env, or --base-url/--api-key-env (then .env's extra body
+is not sent: it is provider-specific). The fallback provider from .env is used only by
+`quality` (switching between notes, never inside one) and `testcases`; consistency and
+icd10 never use it. A per-minute HTTP 429 is retried with backoff on the same provider;
+an unrecovered 429 with no fallback stops the run (per-note records are kept for
+--resume). Every report records the provider host and the model that answered."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import random
 import re
 import sys
 import time
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from medextract.config import get_settings  # noqa: E402
+from medextract.config import env_value, get_settings  # noqa: E402
 from medextract.extraction import PROMPT_ID  # noqa: E402
 from medextract.grounding import ground  # noqa: E402
-from medextract.icd10.source import NlmOnlineSource  # noqa: E402
-from medextract.llm import LLMError  # noqa: E402
+from medextract.icd10.coder import Icd10Coder  # noqa: E402
+from medextract.icd10.source import Icd10Tools, NlmOnlineSource  # noqa: E402
+from medextract.llm import LLMError, get_client  # noqa: E402
 from medextract.schemas import ExtractionFailed, LLMExtraction, Status, to_brief  # noqa: E402
 from medextract.service import run  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
-DATASET = ROOT / "datasets" / "labeled_mini.jsonl"
-ADVERSARIAL = ROOT / "datasets" / "grounding_adversarial.jsonl"
+DATASET = ROOT / "datasets" / "maccrobat_30.jsonl"
+GROUNDING_SET = ROOT / "datasets" / "grounding_maccrobat.jsonl"
+ICD10_GOLD = ROOT / "datasets" / "icd10_gold.jsonl"
 REPORTS = ROOT / "reports"
 CASES_FILE = ROOT.parent / "examples" / "test_cases.json"
 LIST_FIELDS = ["symptoms", "diagnosis", "medical_history", "medications", "procedures"]
 SCALAR_FIELDS = ["chief_complaint", "urgency", "follow_up"]
+SWITCH_ON = {413, 429, 500, 502, 503, 504}  # failures after which the fallback provider may take over
 
 
 def load(path: Path) -> List[dict]:
-    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    """Dataset rows; a leading {"_meta": ...} line (source and licence note) is skipped."""
+    rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    return [r for r in rows if "_meta" not in r]
 
 
-def config(icd10_mode: str | None, model: str | None):
-    return get_settings().model_copy(update={k: v for k, v in (("icd10_mode", icd10_mode), ("model", model)) if v})
+def host(url: str) -> str:
+    return urlparse(url or "").netloc or (url or "")
+
+
+def config(icd10_mode: str | None = None, model: str | None = None, base_url: str | None = None,
+           api_key_env: str | None = None, fallback: bool = False):
+    """Settings for an eval run: the primary provider (or --base-url / --api-key-env, without
+    .env's provider-specific extra body), and the fallback provider only if `fallback`."""
+    s = get_settings()
+    up: Dict[str, Any] = {k: v for k, v in (("icd10_mode", icd10_mode), ("model", model)) if v}
+    if base_url:
+        up.update(llm_base_url=base_url, llm_extra_body={})
+    if api_key_env:
+        key = env_value(api_key_env)
+        if not key:
+            raise SystemExit(f"{api_key_env} is not set (environment or .env)")
+        up["llm_api_key"] = key
+    if not fallback or base_url:  # a fallback only backs up the configured primary
+        up["fallback_base_url"] = ""
+    return s.model_copy(update=up)
+
+
+def fallback_config(cfg):
+    """The fallback provider as a primary-only configuration, or None."""
+    if not cfg.has_fallback:
+        return None
+    return cfg.model_copy(update={"llm_base_url": cfg.fallback_base_url, "model": cfg.fallback_model,
+                                  "llm_api_key": env_value(cfg.fallback_api_key_env),
+                                  "llm_extra_body": dict(cfg.fallback_extra_body), "fallback_base_url": ""})
+
+
+class RateLimitStop(SystemExit):
+    """HTTP 429 that the run cannot get past: it stops instead of retrying in a loop."""
+
+
+def stop_on_rate_limit(e: Exception, where: str) -> None:
+    if isinstance(e, LLMError) and e.status == 429:
+        kind = "daily limit" if getattr(e, "daily_limit", False) else "rate limit"
+        raise RateLimitStop(f"HTTP 429 ({kind}) at {where}: stopped.")
+
+
+def daily_budget(cfg) -> int | None:
+    """Free-model requests left today, from OpenRouter's GET /key; None for other providers."""
+    if "openrouter.ai" not in (cfg.llm_base_url or ""):
+        return None
+    import httpx
+
+    r = httpx.get(cfg.llm_base_url.rstrip("/") + "/key",
+                  headers={"Authorization": f"Bearer {cfg.llm_api_key}"}, timeout=30)
+    if r.status_code != 200:
+        raise SystemExit(f"OpenRouter GET /key answered HTTP {r.status_code}; not starting the run")
+    data = r.json().get("data") or {}
+    left = data.get("free_model_daily_requests")
+    if isinstance(left, dict):
+        left = left.get("remaining")
+    if isinstance(left, bool) or not isinstance(left, (int, float)):
+        raise SystemExit("OpenRouter GET /key has no free_model_daily_requests count; fields: "
+                         + ", ".join(sorted(data)))
+    return int(left)
+
+
+def require_budget(cfg, needed: int, what: str) -> None:
+    """On an OpenRouter primary, refuse to start a run that cannot finish within today's
+    free-model requests."""
+    left = daily_budget(cfg)
+    if left is None:
+        return
+    print(f"OpenRouter free-model requests left today: {left}; {what} needs at least {needed}",
+          file=sys.stderr)
+    if left < needed:
+        raise SystemExit(f"not starting {what}: {left} requests left today, at least {needed} needed")
+
+
+def rel(path: Path) -> str:
+    """Repo-relative path with forward slashes, for reports."""
+    try:
+        return Path(path).resolve().relative_to(ROOT.parent).as_posix()
+    except ValueError:
+        return str(path)
 
 
 def stamp() -> str:
@@ -53,6 +150,10 @@ def stamp() -> str:
 
 def rate(num: int, den: int) -> float | None:
     return round(num / den, 3) if den else None
+
+
+def provider_line(cfg) -> str:
+    return f"{host(cfg.llm_base_url)} · {cfg.model}"
 
 
 # ---- quality ----
@@ -68,90 +169,259 @@ def _matches(term: str, others: set) -> bool:
     return any(term in o or o in term for o in others)
 
 
-def quality(dataset: Path, icd10_mode: str | None, model: str | None, sleep: float):
-    """Extraction P/R/F1 against gold terms, label-free checks, ICD-10 and urgency accuracy."""
-    cfg = config(icd10_mode, model)
-    checker = NlmOnlineSource()  # independent validity check of every emitted code
-    valid: Dict[str, bool] = {}
-    c = dict.fromkeys(["notes", "failed", "tp", "fp", "fn", "pred", "unsupported", "incoherent",
-                       "first_pass", "repaired", "icd_tp", "icd_total", "icd_abstain", "icd_wrong",
-                       "icd_emitted", "icd_invalid", "urg_ok", "urg_total"], 0)
-    outputs: List[dict] = []
-    for i, row in enumerate(load(dataset)):
-        time.sleep(sleep if i else 0)
-        gold = row.get("gold", {})
+# Gold keys scored for each output field (a field missing from a note's gold counts as empty).
+GOLD_KEYS = {"symptoms": ("symptoms_present",), "diagnosis": ("diagnosis", "diagnosis_uncertain"),
+             "medical_history": ("medical_history",), "medications": ("medications",),
+             "procedures": ("procedures",)}
+STRICT = "procedures_strict"  # when a note's gold has it, procedures are scored against it
+
+
+def field_label(field: str, gold: Dict[str, Any]) -> str:
+    return STRICT if field == "procedures" and STRICT in gold else field
+
+
+def field_terms(brief: Dict[str, Any], gold: Dict[str, Any], field: str):
+    """(label, predicted terms, gold terms) of one field, lowercased."""
+    label = field_label(field, gold)
+    keys = (STRICT,) if label == STRICT else GOLD_KEYS[field]
+    vals = brief.get(field) or []
+    pred = {(v["name"] if isinstance(v, dict) else v).lower() for v in vals if v}
+    return label, pred, {t.lower() for k in keys for t in gold.get(k, [])}
+
+
+def field_counts(brief: Dict[str, Any], gold: Dict[str, Any]) -> Dict[str, List[int]]:
+    """Per field [tp, fp, fn] of the flat output against gold terms (match = one contains the other).
+    Procedures use the gold `procedures_strict` list when present (key "procedures_strict")."""
+    counts = {}
+    for field in GOLD_KEYS:
+        label, pred, goldset = field_terms(brief, gold, field)
+        matched = {g for g in goldset if _matches(g, pred)}
+        counts[label] = [len(matched), len({p for p in pred if not _matches(p, goldset)}),
+                         len(goldset - matched)]
+    return counts
+
+
+def code_exists(checker: NlmOnlineSource, code: str, tries: int = 3) -> bool | None:
+    """True/False if NLM answered; None if it could not be reached (not counted as invalid)."""
+    for attempt in range(tries):
+        data = checker._get({"terms": code, "sf": "code", "df": "code,name", "maxList": 7})
+        if data is not None:
+            pairs = data[3] if len(data) > 3 and isinstance(data[3], list) else []
+            return any(r and r[0].upper() == code.upper().strip() for r in pairs)
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def _record(row: Dict[str, Any], cfg, resp) -> Dict[str, Any]:
+    pred = {s.text.lower() for s in resp.symptoms if s.status == Status.PRESENT}
+    pred |= {d.text.lower() for d in resp.diagnosis} | {m.name.lower() for m in resp.medications}
+    return {"id": row.get("id"), "note": row["note"], "provider": host(cfg.llm_base_url), "model": cfg.model,
+            "output": to_brief(resp), "icd10": [x.model_dump(mode="json") for x in resp.icd10_codes],
+            "pred_terms": sorted(pred), "repair_attempts": resp.meta.repair_attempts,
+            "answered_by": [a.model_dump() for a in resp.meta.answered_by],
+            "unsupported_dropped": resp.meta.unsupported_dropped,
+            "incoherent_dropped": resp.meta.incoherent_dropped, "dropped_facts": resp.meta.dropped_facts}
+
+
+class NoteRunner:
+    """Runs one note at a time on ONE provider (every call of a note goes to the same one).
+    If the primary fails a note with HTTP 413/429/5xx (after its retries) and a fallback is
+    configured, the whole note is re-run on the fallback; a daily-limit 429 keeps every later
+    note on the fallback (sticky)."""
+
+    def __init__(self, cfg, fallback_cfg=None):
+        self.cfg, self.fallback_cfg, self.sticky = cfg, fallback_cfg, False
+
+    def _try(self, row, cfg):
+        return _record(row, cfg, run(row["note"], cfg=cfg, fallback=False))
+
+    def __call__(self, row: Dict[str, Any]) -> Dict[str, Any]:
+        rid = row.get("id")
+        first = self.fallback_cfg if self.sticky and self.fallback_cfg else self.cfg
         try:
-            resp = run(row["note"], cfg=cfg)
-        except (LLMError, ExtractionFailed) as e:  # record and continue with the batch
+            return self._try(row, first)
+        except (LLMError, ExtractionFailed) as e:
+            switch = (first is self.cfg and self.fallback_cfg is not None
+                      and isinstance(e, LLMError) and e.status in SWITCH_ON)
+            if not switch:
+                stop_on_rate_limit(e, f"note {rid} ({host(first.llm_base_url)})")
+                print(f"  ! note {rid} failed: {str(e)[:120]}", file=sys.stderr)
+                return {"id": rid, "note": row["note"], "provider": host(first.llm_base_url),
+                        "model": first.model, "error": str(e)[:300]}
+            self.sticky = self.sticky or getattr(e, "daily_limit", False)
+            print(f"  note {rid}: primary failed (HTTP {e.status}), re-running it on the fallback"
+                  + (" (daily limit: fallback for the rest of the run)" if self.sticky else ""), file=sys.stderr)
+        try:
+            rec = self._try(row, self.fallback_cfg)
+            return {**rec, "switched": True}
+        except (LLMError, ExtractionFailed) as e:
+            stop_on_rate_limit(e, f"note {rid} ({host(self.fallback_cfg.llm_base_url)})")
+            print(f"  ! note {rid} failed on the fallback: {str(e)[:120]}", file=sys.stderr)
+            return {"id": rid, "note": row["note"], "provider": host(self.fallback_cfg.llm_base_url),
+                    "model": self.fallback_cfg.model, "error": str(e)[:300]}
+
+
+def metrics(rows: List[dict], records: Dict[Any, dict], checker=None) -> Dict[str, Any]:
+    """Extraction P/R/F1 per field and label-free checks over one record per row."""
+    checker = checker or NlmOnlineSource()  # independent validity check of every emitted code
+    valid: Dict[str, bool | None] = {}
+    c = dict.fromkeys(["notes", "failed", "pred", "unsupported", "incoherent", "first_pass", "repaired",
+                       "icd_emitted", "icd_invalid", "icd_unchecked"], 0)
+    by_field: Dict[str, List[int]] = {}
+    for row in rows:
+        rec, gold = records[row.get("id")], row.get("gold", {})
+        if "error" in rec:
             c["failed"] += 1
-            outputs.append({"id": row.get("id"), "note": row["note"], "error": str(e)[:300]})
-            print(f"  ! note {row.get('id')} failed: {str(e)[:120]}", file=sys.stderr)
             continue
         c["notes"] += 1
-        c["unsupported"] += resp.meta.unsupported_dropped
-        c["incoherent"] += resp.meta.incoherent_dropped
-        c["first_pass"] += resp.meta.repair_attempts == 0
-        c["repaired"] += resp.meta.repair_attempts > 0
-        for x in (x for x in resp.icd10_codes if x.code):
-            if x.code.upper() not in valid:
-                valid[x.code.upper()] = checker.validate(x.code)
-            c["icd_emitted"] += 1
-            c["icd_invalid"] += not valid[x.code.upper()]
-        outputs.append({"id": row.get("id"), "note": row["note"], "output": to_brief(resp),
-                        "icd10": [x.model_dump() for x in resp.icd10_codes],
-                        "repair_attempts": resp.meta.repair_attempts,
-                        "unsupported_dropped": resp.meta.unsupported_dropped})
-
-        pred = {s.text.lower() for s in resp.symptoms if s.status == Status.PRESENT}
-        pred |= {d.text.lower() for d in resp.diagnosis} | {m.name.lower() for m in resp.medications}
-        c["pred"] += len(pred)
-        goldset = {t.lower() for key in ("symptoms_present", "diagnosis", "diagnosis_uncertain",
-                                         "medical_history", "medications") for t in gold.get(key, [])}
-        matched = {g for g in goldset if _matches(g, pred)}
-        c["tp"] += len(matched)
-        c["fn"] += len(goldset - matched)
-        c["fp"] += len({p for p in pred if not _matches(p, goldset)})
-
-        by_term = {x.source_term.lower(): x for x in resp.icd10_codes}
-        for term, code in gold.get("icd10", {}).items():
-            got = getattr(by_term.get(term.lower()), "code", None)
-            c["icd_total"] += 1
-            c["icd_abstain" if got is None else "icd_tp" if got.upper() == code.upper() else "icd_wrong"] += 1
-        if "urgency" in gold:
-            c["urg_total"] += 1
-            c["urg_ok"] += resp.urgency == gold["urgency"]
-
-    report = {
-        "notes": c["notes"], "failed_notes": c["failed"], "prompt_version": PROMPT_ID,
-        "model": cfg.model, "icd10_mode": cfg.icd10_mode, "dataset": str(dataset),
-        "extraction": prf(c["tp"], c["fp"], c["fn"]),
+        c["unsupported"] += rec["unsupported_dropped"]
+        c["incoherent"] += rec["incoherent_dropped"]
+        c["first_pass"] += rec["repair_attempts"] == 0
+        c["repaired"] += rec["repair_attempts"] > 0
+        c["pred"] += len(rec["pred_terms"])
+        for code in (x["code"] for x in rec["icd10"] if x.get("code")):
+            if valid.get(code.upper()) is None:  # unknown or unreachable last time: (re)check
+                valid[code.upper()] = code_exists(checker, code)
+            ok = valid[code.upper()]
+            c["icd_unchecked" if ok is None else "icd_emitted"] += 1
+            c["icd_invalid"] += ok is False
+        for f, counts in field_counts(rec["output"], gold).items():
+            by_field[f] = [a + b for a, b in zip(by_field.get(f, [0, 0, 0]), counts)]
+    return {
+        "notes": c["notes"], "failed_notes": c["failed"],
+        "extraction_all_fields": prf(*[sum(v[i] for v in by_field.values()) for i in range(3)]),
+        "extraction_by_field": {f: {**prf(*v), "tp": v[0], "fp": v[1], "fn": v[2]}
+                                for f, v in by_field.items()},
         "unsupported_extraction_rate": round(c["unsupported"] / max(1, c["pred"]), 3),
         "incoherent_extraction_rate": round(c["incoherent"] / max(1, c["pred"]), 3),
         "schema_first_pass_validity": round(c["first_pass"] / max(1, c["notes"]), 3),
         "repair_rate": round(c["repaired"] / max(1, c["notes"]), 3),
-        "icd10_top1_accuracy": rate(c["icd_tp"], c["icd_total"]),
-        "icd10_abstention_rate": rate(c["icd_abstain"], c["icd_total"]),
-        "icd10_wrong_code_rate": rate(c["icd_wrong"], c["icd_total"]),
         "icd10_invalid_code_rate": rate(c["icd_invalid"], c["icd_emitted"]),
         "icd10_codes_checked": c["icd_emitted"],
-        "urgency_accuracy": rate(c["urg_ok"], c["urg_total"]),
+        "icd10_codes_unchecked": c["icd_unchecked"],  # NLM unreachable; not counted as invalid
     }
-    return report, outputs
 
 
-def write_quality(report: Dict, outputs: List[dict], command: str) -> Path:
-    ts = stamp()
+def score(rows: List[dict], records: Dict[Any, dict], cfg, checker=None) -> Dict[str, Any]:
+    """One metrics table when one model answered every note (or the fallback serves the same
+    model); per-model tables, marked "mixed", when different models answered."""
+    done = [records[r.get("id")] for r in rows if "error" not in records[r.get("id")]]
+    models = sorted({r.get("model") for r in done})
+    fb_same = cfg.fallback_same_model and set(models) <= {cfg.model, cfg.fallback_model}
+    mixed = len(models) > 1 and not fb_same
+    providers = sorted({f"{r.get('provider', '?')} · {r.get('model')}" for r in done})
+    head = {"prompt_version": PROMPT_ID, "model": cfg.model, "provider": host(cfg.llm_base_url),
+            "answered_by": providers, "mixed": mixed, "icd10_mode": cfg.icd10_mode,
+            "switched_notes": [r["id"] for r in done if r.get("switched")],
+            "llm_retries": f"{cfg.llm_max_retries} (max wait {cfg.llm_retry_max_delay:g} s)",
+            "extra_body_keys": sorted(cfg.llm_extra_body), "max_output_tokens": cfg.llm_max_tokens}
+    if not mixed:
+        m = metrics(rows, records, checker)
+        return {**head, **m, "complete": m["failed_notes"] == 0}
+    by_model = {mod: metrics([r for r in rows if records[r.get("id")].get("model") == mod], records, checker)
+                for mod in models}
+    failed = sum("error" in records[r.get("id")] for r in rows)
+    return {**head, "notes": len(done), "failed_notes": failed, "complete": failed == 0, "by_model": by_model}
+
+
+def load_records(path: Path) -> Dict[Any, dict]:
+    return {r["id"]: r for r in (json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()
+                                 if l.strip())}
+
+
+def quality(dataset: Path, icd10_mode: str | None, model: str | None, sleep: float,
+            limit: int | None = None, only: List[str] | None = None, resume: Path | None = None,
+            save: Path | None = None, budget=None, base_url: str | None = None,
+            api_key_env: str | None = None, fallback: bool = True, runner=None):
+    """Score the dataset. --resume reuses a previous run's per-note records and re-runs its failed
+    or missing notes (or the --only ids); the report then covers every note of the dataset.
+    With `save`, each note's record is appended to that file as soon as it is done, so a stopped
+    run can be resumed from it. `budget(n)` is called with the number of notes to run first."""
+    cfg = config(icd10_mode, model, base_url, api_key_env, fallback=fallback)
+    runner = runner or NoteRunner(cfg, fallback_config(cfg))
+    rows = load(dataset)[:limit]
+    ids = [r.get("id") for r in rows]
+    unknown = sorted(set(only or []) - set(ids))
+    if unknown:
+        raise SystemExit(f"--only: no note {', '.join(unknown)} in {dataset}")
+    prev: Dict[Any, dict] = {}
+    if resume:
+        prev = load_records(resume)
+        other = [i for i in ids if i in prev and prev[i]["note"] != rows[ids.index(i)]["note"]]
+        allowed = {cfg.model} | ({cfg.fallback_model} if cfg.has_fallback else set())
+        models = {r.get("model") for r in prev.values()} - allowed
+        if other or models:
+            raise SystemExit(f"--resume {resume} does not match this run: different note text {other}, "
+                             f"other models {sorted(map(str, models))}")
+        todo = set(only) if only else {i for i in ids if i not in prev or "error" in prev[i]}
+    else:
+        rows = [r for r in rows if not only or r.get("id") in only]
+        todo = {r.get("id") for r in rows}
+    if budget:
+        budget(len(todo))
+    if save:
+        save.parent.mkdir(parents=True, exist_ok=True)
+        save.write_text("", encoding="utf-8")
+    records, ran = {}, 0
+    for n, row in enumerate(rows, 1):
+        rid = row.get("id")
+        if rid in todo:
+            time.sleep(sleep if ran else 0)
+            try:
+                records[rid] = runner(row)
+            except RateLimitStop as e:
+                left = [r.get("id") for r in rows if r.get("id") not in records]
+                failed = sum("error" in r for r in records.values())
+                resume_hint = f" Saved in {save}; finish with --resume {save}" if save else ""
+                raise RateLimitStop(f"{e} Done: {len(records)} of {len(rows)} notes ({failed} failed). "
+                                    f"Left: {', '.join(map(str, left))}.{resume_hint}") from None
+            ran += 1
+            rec = records[rid]
+            print(f"[{n}/{len(rows)}] {rid} {'failed' if 'error' in rec else 'ok'} ({rec.get('provider')})",
+                  file=sys.stderr)
+        else:
+            records[rid] = prev[rid]
+        if save:
+            with save.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(records[rid], ensure_ascii=False) + "\n")
+    report = {"dataset": rel(dataset), **score(rows, records, cfg)}
+    if resume:
+        report.update(resumed_from=rel(resume), rerun_notes=[i for i in ids if i in todo])
+        report["complete"] = report["complete"] and report["notes"] == len(rows)
+    return report, [records[r.get("id")] for r in rows]
+
+
+def _field_table(by_field: Dict[str, Dict[str, Any]]) -> List[str]:
+    md = ["| field | precision | recall | F1 | tp | fp | fn |", "|---|---|---|---|---|---|---|"]
+    return md + [f"| {f} | {m['precision']} | {m['recall']} | {m['f1']} | {m['tp']} | {m['fp']} | {m['fn']} |"
+                 for f, m in by_field.items()]
+
+
+def write_quality(report: Dict, outputs: List[dict], command: str, ts: str | None = None) -> Path:
+    ts = ts or stamp()
     (REPORTS / "runs").mkdir(parents=True, exist_ok=True)
     (REPORTS / "runs" / f"eval_{ts}.jsonl").write_text(
         "\n".join(json.dumps(o, ensure_ascii=False) for o in outputs) + "\n", encoding="utf-8")
     report = {"generated": ts, "command": command, **report}
     (REPORTS / f"eval_{ts}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    header = ("prompt_version", "model", "notes", "generated", "command", "dataset", "icd10_mode")
+    header = ("prompt_version", "model", "provider", "notes", "generated", "command", "dataset", "icd10_mode")
     md = ["# Eval report", "", f"- generated: {ts}", f"- command: `{command}`",
           f"- dataset: {report['dataset']}", f"- prompt_version: {report['prompt_version']}",
-          f"- model: {report['model']}", f"- icd10_mode: {report['icd10_mode']}",
-          f"- notes: {report['notes']}", "", "| metric | value |", "|---|---|"]
-    md += [f"| {k} | {v} |" for k, v in report.items() if k not in header]
+          f"- primary: {report['provider']} · {report['model']}", f"- icd10_mode: {report['icd10_mode']}",
+          f"- notes: {report['notes']}", f"- per-note records: eval/reports/runs/eval_{ts}.jsonl",
+          "", "| metric | value |", "|---|---|"]
+    md += [f"| {k} | {v} |" for k, v in report.items()
+           if k not in header + ("extraction_by_field", "by_model")]
+    if "by_model" in report:
+        for mod, m in report["by_model"].items():
+            md += ["", f"## Extraction by field: {mod} ({m['notes']} notes, mixed run)", ""]
+            md += _field_table(m["extraction_by_field"])
+    else:
+        md += ["", "## Extraction by field", ""] + _field_table(report["extraction_by_field"])
+    md += ["", "## Per note", "", "| id | provider | model | result |", "|---|---|---|---|"]
+    md += [f"| {o['id']} | {o.get('provider', '?')} | {o.get('model')} | "
+           f"{'failed' if 'error' in o else 'ok' + (' (fallback)' if o.get('switched') else '')} |"
+           for o in outputs]
     path = REPORTS / f"eval_{ts}.md"
     path.write_text("\n".join(md) + "\n", encoding="utf-8")
     return path
@@ -211,19 +481,29 @@ def aggregate(per_note: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def consistency(n: int, k: int, model: str | None, sleep: float) -> Dict[str, Any]:
-    """Run the first N labelled notes K times each (ICD-10 rag) and measure agreement."""
-    cfg = config("rag", model)
-    rows = load(DATASET)[:n]
+def consistency(n: int, k: int, model: str | None, sleep: float, dataset: Path = DATASET,
+                icd10_mode: str = "rag", budget=None, base_url: str | None = None,
+                api_key_env: str | None = None) -> Dict[str, Any]:
+    """Run the first N notes of the dataset K times each on the primary only (no fallback)
+    and measure agreement."""
+    cfg = config(icd10_mode, model, base_url, api_key_env, fallback=False)
+    rows = load(dataset)[:n]
+    if budget:
+        budget(len(rows) * k)
     per_note, failures = [], 0
     for i, row in enumerate(rows):
         outputs, errors = [], []
         for j in range(k):
             try:
-                outputs.append(to_brief(run(row["note"], cfg=cfg)))
+                outputs.append(to_brief(run(row["note"], cfg=cfg, fallback=False)))
             except (LLMError, ExtractionFailed) as e:
+                try:
+                    stop_on_rate_limit(e, f"note {row.get('id', i)} run {j + 1}")
+                except RateLimitStop as stop:
+                    raise RateLimitStop(f"{stop} Done: {i} of {len(rows)} notes fully, {j} runs of "
+                                        f"{row.get('id', i)}. Nothing is saved; re-run the command.") from None
                 failures += 1
-                errors.append(re.sub(r"org_\w+", "org_***", str(e))[:300])
+                errors.append(str(e)[:300])
                 print(f"  ! {row.get('id', i)} run {j + 1} failed: {str(e)[:120]}", file=sys.stderr)
             time.sleep(sleep)
         rec = {"id": row.get("id", i), "errors": errors}
@@ -231,9 +511,10 @@ def consistency(n: int, k: int, model: str | None, sleep: float) -> Dict[str, An
         rec["outputs"] = outputs
         per_note.append(rec)
         print(f"[{rec['id']}] runs ok={len(outputs)}/{k} identical={rec.get('identical')}", file=sys.stderr)
-    return {"dataset": str(DATASET), "model": cfg.model, "prompt_version": PROMPT_ID,
-            "icd10_mode": cfg.icd10_mode, "n_notes": len(rows), "k_runs": k,
-            "failed_runs": failures, "summary": aggregate(per_note), "per_note": per_note}
+    return {"dataset": rel(dataset), "provider": host(cfg.llm_base_url), "model": cfg.model,
+            "prompt_version": PROMPT_ID, "icd10_mode": cfg.icd10_mode, "n_notes": len(rows), "k_runs": k,
+            "failed_runs": failures, "complete": failures == 0, "summary": aggregate(per_note),
+            "per_note": per_note}
 
 
 def write_consistency(result: Dict[str, Any], command: str) -> Path:
@@ -244,7 +525,8 @@ def write_consistency(result: Dict[str, Any], command: str) -> Path:
     s = result["summary"]
     md = ["# Consistency report", "", f"- generated: {ts}", f"- command: `{command}`",
           f"- dataset: {result['dataset']} (first {result['n_notes']} notes)",
-          f"- model: {result['model']} · prompt: {result['prompt_version']} · icd10_mode: {result['icd10_mode']}",
+          f"- provider: {result['provider']} · model: {result['model']} · prompt: {result['prompt_version']} "
+          f"· icd10_mode: {result['icd10_mode']} · fallback: off",
           f"- runs per note (K): {result['k_runs']} · failed runs: {result['failed_runs']} · "
           f"notes scored: {s.get('notes_scored', 0)}", ""]
     if s.get("notes_scored"):
@@ -263,87 +545,562 @@ def write_consistency(result: Dict[str, Any], command: str) -> Path:
     return path
 
 
-# ---- grounding ----
+# ---- ICD-10 coding on its own (gold terms, no extraction) ----
 
-def grounding_report(dataset: Path = ADVERSARIAL) -> Dict:
+def icd10_eval(mode: str, model: str | None, sleep: float = 0.0, dataset: Path = ICD10_GOLD,
+               source=None, client=None, checker=None, budget=None, base_url: str | None = None,
+               api_key_env: str | None = None) -> Dict[str, Any]:
+    """Code each gold term directly (primary only, no fallback) and compare with its gold code:
+    correct / abstained / wrong, plus emitted codes that do not exist in ICD-10-CM (invalid)."""
+    cfg = config(mode, model, base_url, api_key_env, fallback=False)
+    rows = load(dataset)
+    source = source or NlmOnlineSource()
+    if mode == "rag":
+        if budget:
+            budget(len(rows))  # one selection call per term
+        client = client or get_client(cfg, fallback=False)
+    coder = Icd10Coder(source=source, cfg=cfg, client=client if mode == "rag" else None)
+    checker = checker or NlmOnlineSource()
+    per_term: List[Dict[str, Any]] = []
+    for i, row in enumerate(rows):
+        time.sleep(sleep if i and mode == "rag" else 0)
+        sug = coder.resolve(row["term"], Icd10Tools(source), "CM", evidence=row["term"], status="present")
+        error = next((p for p in sug.resolution_path if p.startswith("llm_error:")), None)
+        if error and "HTTP 429" in error:
+            raise RateLimitStop(f"HTTP 429 at {row['id']}: stopped. Done: {i} of {len(rows)} "
+                                "terms; nothing is saved, re-run the command.")
+        got = sug.code
+        outcome = ("abstained" if not got else
+                   "correct" if got.upper() == row["gold_code"].upper() else "wrong")
+        per_term.append({"id": row["id"], "term": row["term"], "gold": row["gold_code"], "code": got,
+                         "description": sug.description, "outcome": outcome,
+                         "exists": code_exists(checker, got) if got else None,
+                         "llm_error": error, "path": sug.resolution_path})
+    count = lambda pred: sum(1 for t in per_term if pred(t))  # noqa: E731
+    errors = count(lambda t: t["llm_error"])
+    rag = coder.mode == "rag"
+    return {"dataset": rel(dataset), "mode": coder.mode, "provider": host(cfg.llm_base_url) if rag else None,
+            "model": cfg.model if rag else None,
+            "terms": len(per_term), "correct": count(lambda t: t["outcome"] == "correct"),
+            "abstained": count(lambda t: t["outcome"] == "abstained"),
+            "wrong": count(lambda t: t["outcome"] == "wrong"),
+            "invalid": count(lambda t: t["exists"] is False),        # emitted code not in ICD-10-CM
+            "unchecked": count(lambda t: t["code"] and t["exists"] is None),  # NLM unreachable
+            "llm_errors": errors,  # selection calls that failed (coded by string matching instead)
+            "complete": errors == 0, "per_term": per_term}
+
+
+def write_icd10(result: Dict[str, Any], command: str) -> Path:
+    ts = stamp()
+    result = {"generated": ts, "command": command, **result}
+    (REPORTS / f"icd10_{ts}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False),
+                                              encoding="utf-8")
+    md = ["# ICD-10 report", "", f"- generated: {ts}", f"- command: `{command}`",
+          f"- dataset: {result['dataset']}", f"- mode: {result['mode']}",
+          (f"- provider: {result['provider']} · model: {result['model']} · fallback: off" if result['model']
+           else "- no LLM (string matching on the NLM service)"),
+          "", "| metric | value |", "|---|---|"]
+    md += [f"| {k} | {result[k]} |" for k in ("terms", "correct", "abstained", "wrong", "invalid",
+                                              "unchecked", "llm_errors", "complete")]
+    md += ["", "## Per term", "", "| id | term | gold | code | outcome | in ICD-10-CM |", "|---|---|---|---|---|---|"]
+    md += [f"| {t['id']} | {t['term']} | {t['gold']} | {t['code'] or '-'} | {t['outcome']} | "
+           f"{'-' if t['exists'] is None else t['exists']} |" for t in result["per_term"]]
+    path = REPORTS / f"icd10_{ts}.md"
+    path.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return path
+
+
+# ---- grounding test set (real MACCROBAT notes, no LLM) ----
+
+_SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
+_STOP = {"with", "from", "that", "this", "were", "which", "after", "into", "their", "there", "than",
+         "have", "been", "also", "and", "the", "for", "was", "his", "her", "who", "had", "of", "in",
+         "on", "at", "to", "a", "an", "or", "by", "as", "is", "be", "no", "not"}
+
+
+def sentences(note: str) -> List[str]:
+    return [s.strip() for s in _SENT.split(note) if s.strip()]
+
+
+def content_words(text: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 3 and w not in _STOP}
+
+
+def _contains(text: str, term: str) -> bool:
+    return re.search(r"(?<![a-z0-9])" + re.escape(term.lower()) + r"(?![a-z0-9])", text.lower()) is not None
+
+
+def build_grounding_set(rows: List[dict], n_notes: int = 10, seed: int = 42) -> List[dict]:
+    """10 notes x 4 cases from real MACCROBAT notes (deterministic for a seed):
+      keep  1: a gold diagnosis of the note, cited to the real sentence that contains it
+      keep  2: a gold symptom of the note, cited to the real sentence that contains it
+      reject 1: a gold diagnosis of a DIFFERENT note (none of its words occur in this note),
+                cited to a real sentence of this note
+      reject 2: a gold fact of this note cited to a real sentence of this note that shares
+                no word with it"""
+    rng = random.Random(seed)
+
+    def located(row, key):
+        out = []
+        for t in row["gold"].get(key, []):
+            if len(t) >= 5 and len(content_words(t)) >= 1:
+                sent = next((s for s in sentences(row["note"]) if _contains(s, t)), None)
+                if sent:
+                    out.append((t, sent))
+        return out
+
+    usable = [r for r in rows if len(located(r, "diagnosis")) >= 2 and located(r, "symptoms_present")]
+    picked = sorted(rng.sample(usable, n_notes), key=lambda r: r["id"])
+    cases = []
+    for row in picked:
+        sents = sentences(row["note"])
+        note_words = content_words(row["note"])
+        diag, symp = located(row, "diagnosis"), located(row, "symptoms_present")
+        d_keep, s_keep = rng.choice(diag), rng.choice(symp)
+        foreign = sorted({t for r in rows if r["id"] != row["id"] for t in r["gold"].get("diagnosis", [])
+                          if len(t) >= 5 and content_words(t) and not content_words(t) & note_words})
+        f_term = rng.choice(foreign)
+        f_sent = rng.choice([s for s in sents if len(s) >= 40])
+        other = [(t, s) for t, s in diag if t != d_keep[0]]
+        o_term = rng.choice(other)[0]
+        o_sent = rng.choice([s for s in sents if len(s) >= 40 and not content_words(s) & content_words(o_term)])
+
+        def case(k, kind, field, text, evidence, expected):
+            return {"id": f"{row['id']}-{k}", "note_id": row["id"], "kind": kind, "expected": expected,
+                    "note": row["note"],
+                    "injected": {field: [{"text": text, "status": "present", "evidence": evidence}]}}
+        cases += [case(1, "gold diagnosis, real span", "diagnosis", d_keep[0], d_keep[1], "keep"),
+                  case(2, "gold symptom, real span", "symptoms", s_keep[0], s_keep[1], "keep"),
+                  case(3, "diagnosis from another note, unrelated sentence", "diagnosis", f_term, f_sent, "reject"),
+                  case(4, "gold diagnosis, sentence that does not mention it", "diagnosis", o_term, o_sent,
+                       "reject")]
+    return cases
+
+
+def build_grounding(out: Path = GROUNDING_SET, dataset: Path = DATASET, seed: int = 42) -> Path:
+    cases = build_grounding_set(load(dataset), seed=seed)
+    meta = {"_meta": {
+        "source": f"10 real MACCROBAT2020 case reports from {rel(dataset)} (CC BY 4.0, "
+                  "DOI 10.6084/m9.figshare.9764942.v2), picked with random.Random(%d)" % seed,
+        "construction": build_grounding_set.__doc__.split("\n", 1)[1].strip(),
+        "use": "python -m eval.evaluate grounding feeds each injected output to the grounding step "
+               "(no LLM); a keep case must survive, a reject case must be dropped"}}
+    out.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in [meta] + cases) + "\n", encoding="utf-8")
+    return out
+
+
+def grounding_report(dataset: Path = GROUNDING_SET) -> Dict:
     """Feed crafted model outputs to ground(): unsupported facts must go, supported ones stay."""
     cfg = get_settings()
     reject = kept_reject = keep = kept_keep = 0
     failures: List[str] = []
+    by_kind: Dict[str, List[int]] = {}
     for row in load(dataset):
         res = ground(row["note"], LLMExtraction.model_validate(row["injected"]),
                      cfg.fuzzy_grounding_threshold, min_coverage=cfg.coherence_min_coverage,
                      token_fuzz=cfg.coherence_token_fuzz).result
         survived = bool(res.chief_complaint) or any(
             (res.symptoms, res.diagnosis, res.medical_history, res.procedures, res.medications))
+        ok = survived if row["expected"] == "keep" else not survived
+        kind = by_kind.setdefault(row.get("kind", row["expected"]), [0, 0])
+        kind[0], kind[1] = kind[0] + ok, kind[1] + 1
         if row["expected"] == "reject":
             reject, kept_reject = reject + 1, kept_reject + survived
             failures += [f"{row['id']}: FALSE ACCEPT (unsupported fact kept)"] if survived else []
         else:
             keep, kept_keep = keep + 1, kept_keep + survived
             failures += [] if survived else [f"{row['id']}: FALSE REJECT (supported fact dropped)"]
-    return {"cases": reject + keep,
+    return {"dataset": rel(dataset), "cases": reject + keep,
             "rejection_rate": round((reject - kept_reject) / max(1, reject), 3),
             "retention_rate": round(kept_keep / max(1, keep), 3),
-            "false_accept": kept_reject, "false_reject": keep - kept_keep, "failures": failures}
+            "false_accept": kept_reject, "false_reject": keep - kept_keep,
+            "by_kind": {k: f"{v[0]}/{v[1]} correct" for k, v in by_kind.items()}, "failures": failures}
+
+
+def write_grounding(result: Dict[str, Any], command: str) -> Path:
+    ts = stamp()
+    result = {"generated": ts, "command": command, **result}
+    (REPORTS / f"grounding_{ts}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    md = ["# Grounding report", "", f"- generated: {ts}", f"- command: `{command}`",
+          f"- dataset: {result['dataset']} (no LLM)", "", "| metric | value |", "|---|---|"]
+    md += [f"| {k} | {result[k]} |" for k in ("cases", "rejection_rate", "retention_rate",
+                                              "false_accept", "false_reject")]
+    md += ["", "| case kind | result |", "|---|---|"] + [f"| {k} | {v} |" for k, v in result["by_kind"].items()]
+    md += ["", "Failures: " + ("; ".join(result["failures"]) or "none")]
+    path = REPORTS / f"grounding_{ts}.md"
+    path.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return path
+
+
+# ---- error analysis (offline, per-note records of a quality run) ----
+
+ERROR_CATEGORIES = ["abbreviation", "span size", "mentioned but not about the patient",
+                    "dropped by grounding", "gold-label noise", "genuinely missed", "other"]
+_NOT_PATIENT = re.compile(r"\b(no|not|without|denied|denies|negative|ruled out|rule out|excluded|unlikely|"
+                          r"family|mother|father|sister|brother|son|daughter|risk of|differential)\b", re.I)
+_VAGUE = {"disease", "diseases", "lesion", "lesions", "mass", "masses", "failure", "infection", "injury",
+          "condition", "abnormality", "abnormalities", "complication", "complications", "malignancy",
+          "tumor", "tumour", "findings", "process", "involvement", "symptoms", "history", "pathology"}
+_FUNCTION_END = re.compile(r"\b(of|in|on|with|to|and|or|the|a|an)$")
+
+
+def _initials(term: str) -> str:
+    return "".join(w[0] for w in re.findall(r"[a-z0-9]+", term) if w not in {"of", "and", "the", "in", "to"})
+
+
+def _is_abbrev(term: str, others: set, note: str) -> bool:
+    """A short single token written in capitals in the note, or the initials of a term on the
+    other side (or the other way round)."""
+    if " " not in term and len(term) <= 6 and re.search(r"\b" + re.escape(term.upper()) + r"\b", note):
+        return True
+    return any((" " not in o and len(o) <= 6 and _initials(term) == o) or
+               (" " not in term and len(term) <= 6 and _initials(o) == term) for o in others)
+
+
+def classify(term: str, kind: str, others: set, note: str, dropped: List[str]) -> str:
+    """Rule-based category of one error (kind "missed" = gold term not extracted, "extra" =
+    extracted term not in gold). The first rule that applies wins."""
+    if _is_abbrev(term, others, note):
+        return "abbreviation"
+    if any(content_words(term) & content_words(o) for o in others):
+        return "span size"
+    if kind == "missed":
+        if any(_matches(term, {d}) for d in dropped):
+            return "dropped by grounding"
+        if any(_NOT_PATIENT.search(s) for s in sentences(note) if _contains(s, term)):
+            return "mentioned but not about the patient"
+        if term in _VAGUE or _FUNCTION_END.search(term) or re.search(r"\d", term):
+            return "gold-label noise"
+        if _contains(note, term):
+            return "genuinely missed"
+    return "other"
+
+
+def _dropped_texts(rec: Dict[str, Any]) -> List[str]:
+    out = []
+    for d in rec.get("dropped_facts") or []:
+        text = d.split(":", 1)[-1]
+        out.append(re.sub(r"\((evidence_not_found|incoherent)\)$", "", text).strip().lower())
+    return out
+
+
+def error_analysis(run_file: Path, dataset: Path = DATASET) -> Dict[str, Any]:
+    gold = {r["id"]: r["gold"] for r in load(dataset)}
+    records = list(load_records(run_file).values())
+    counts = {kind: {} for kind in ("missed", "extra")}
+    examples: Dict[str, List[Dict[str, str]]] = {c: [] for c in ERROR_CATEGORIES}
+    has_dropped = any("dropped_facts" in r for r in records)
+    for rec in records:
+        if "error" in rec:
+            continue
+        g, note, dropped = gold[rec["id"]], rec["note"], _dropped_texts(rec)
+        for field in GOLD_KEYS:
+            label, pred, goldset = field_terms(rec["output"], g, field)
+            errs = [(t, "missed", pred) for t in sorted(goldset) if not _matches(t, pred)]
+            errs += [(t, "extra", goldset) for t in sorted(pred) if not _matches(t, goldset)]
+            for term, kind, others in errs:
+                cat = classify(term, kind, others, note, dropped)
+                per = counts[kind].setdefault(label, dict.fromkeys(ERROR_CATEGORIES, 0))
+                per[cat] += 1
+                if len(examples[cat]) < 2 and not any(e["field"] == label for e in examples[cat]):
+                    sent = next((s for s in sentences(note) if _contains(s, term)), "")
+                    examples[cat].append({"note": rec["id"], "field": label, "kind": kind, "term": term,
+                                          "context": (sent[:160] + "…") if len(sent) > 160 else sent})
+    report = run_file.parent.parent / (run_file.stem + ".md")  # runs/eval_X.jsonl -> eval_X.md
+    m = re.search(r"^- provider: (\S+)", report.read_text(encoding="utf-8"), re.M) if report.exists() else None
+    fallback_host = m.group(1) if m else "?"  # older records keep the provider only in the report
+    models = sorted({f"{r.get('provider', fallback_host)} · {r.get('model')}" for r in records if "error" not in r})
+    return {"run": rel(run_file), "dataset": rel(dataset), "answered_by": models,
+            "notes": sum("error" not in r for r in records), "counts": counts, "examples": examples,
+            "dropped_facts_recorded": has_dropped}
+
+
+def write_errors(result: Dict[str, Any], command: str) -> Path:
+    ts = stamp()
+    result = {"generated": ts, "command": command, **result}
+    (REPORTS / f"errors_{ts}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    md = ["# Error analysis", "", f"- generated: {ts}", f"- command: `{command}`",
+          f"- run: {result['run']} ({result['notes']} notes; {', '.join(result['answered_by'])})",
+          f"- dataset: {result['dataset']}",
+          "- rules, first match wins: abbreviation (short capitalised token, or initials of a term on the "
+          "other side); span size (shares a content word with a term on the other side); dropped by "
+          "grounding (missed gold term matches a fact the grounding step removed); mentioned but not "
+          "about the patient (its sentence has a negation, family or differential cue); gold-label "
+          "noise (vague single word, digits, or ends in a function word); genuinely missed (the gold "
+          "term occurs verbatim in the note); other."]
+    if not result["dropped_facts_recorded"]:
+        md.append("- this run did not record the facts removed by grounding, so \"dropped by grounding\" "
+                  "cannot be attributed (count 0); those errors fall in the later categories.")
+    for kind, title in (("missed", "Missed gold terms (false negatives)"), ("extra", "Extra extracted terms (false positives)")):
+        fields = list(result["counts"][kind])
+        md += ["", f"## {title}", "", "| category | " + " | ".join(fields) + " | total |",
+               "|---|" + "---|" * (len(fields) + 1)]
+        for cat in ERROR_CATEGORIES:
+            vals = [result["counts"][kind][f][cat] for f in fields]
+            if sum(vals):
+                md.append(f"| {cat} | " + " | ".join(map(str, vals)) + f" | {sum(vals)} |")
+        tot = [sum(result["counts"][kind][f].values()) for f in fields]
+        md.append("| **total** | " + " | ".join(map(str, tot)) + f" | {sum(tot)} |")
+    md += ["", "## Examples (2 per category)", "", "| category | note | field | missed/extra | term | sentence in the note |",
+           "|---|---|---|---|---|---|"]
+    for cat, exs in result["examples"].items():
+        md += [f"| {cat} | {e['note']} | {e['field']} | {e['kind']} | {e['term']} | "
+               f"{e['context'].replace('|', '/') or '(not found verbatim)'} |" for e in exs]
+    path = REPORTS / f"errors_{ts}.md"
+    path.write_text("\n".join(md) + "\n", encoding="utf-8")
+    return path
+
+
+# ---- MACCROBAT (expert-annotated case reports) ----
+
+MACCROBAT_URL = ("https://huggingface.co/datasets/singh-aditya/MACCROBAT_biomedical_ner/resolve/"
+                 "1470ebf27c9fdf65850ceb841ccd757e4aa79aa5/MACCROBAT2020-V2.json")
+MACCROBAT_OUT = ROOT / "datasets" / "maccrobat_30.jsonl"
+# MACCROBAT entity label -> gold key. Other labels are ignored.
+# The data has no medication-dosage links, so medications are names only.
+MACCROBAT_LABELS = {"SIGN_SYMPTOM": "symptoms_present", "DISEASE_DISORDER": "diagnosis",
+                    "HISTORY": "medical_history", "MEDICATION": "medications",
+                    "DIAGNOSTIC_PROCEDURE": "procedures", "THERAPEUTIC_PROCEDURE": "procedures"}
+
+
+def _word_pattern(words, plural: bool = True) -> "re.Pattern[str]":
+    """Whole-word regex for `words`; with plural, also "-s"/"-es" (and "-y" -> "-ies")."""
+    def alt(w):
+        if not plural:
+            return re.escape(w)
+        return re.escape(w[:-1]) + "(?:y|ies)" if w.endswith("y") else re.escape(w) + "(?:s|es)?"
+    return re.compile(r"\b(?:" + "|".join(alt(w) for w in words) + r")\b")
+
+
+# Gold-label cleaning, applied in this order by build-maccrobat (counts go to _meta.cleaning).
+BRACKETS = re.compile(r"[()\[\]{}®™]")
+MIN_TERM_LEN = 3
+NEGATION_CUES = ("no", "not", "without", "denied", "negative for", "did not", "ruled out")
+MEASUREMENT_WORDS = ("pressure", "rate", "temperature", "saturation", "level", "value", "count",
+                     "function", "status", "situation", "index")
+LAB_TESTS = ("hemoglobin", "haemoglobin", "glucose", "creatinine", "urea", "bilirubin", "sodium",
+             "potassium", "chloride", "calcium", "magnesium", "phosphate", "phosphorus", "albumin",
+             "protein", "platelet", "leukocyte", "blood cell", "wbc", "rbc", "cbc", "hba1c", "troponin",
+             "bnp", "natriuretic peptide", "d-dimer", "fibrinogen", "ferritin", "iron", "cortisol",
+             "prolactin", "tsh", "thyroxine", "triiodothyronine", "ft3", "ft4", "inr", "prothrombin",
+             "crp", "aminotransferase", "alp", "ldh", "lactate dehydrogenase", "bun", "hco3", "pao2",
+             "pco2", "sao2", "spo2", "antibody", "antigen", "igg", "iga", "igm", "marker", "enzyme",
+             "electrolyte", "catecholamine", "metanephrine", "normetanephrine", "epinephrine",
+             "norepinephrine", "hormone", "complement", "antithrombin", "cytokeratin", "keratin",
+             "vitamin", "egfr", "urinalysis", "culture", "pcr")
+PROCEDURE_WORDS = ("scan", "ct", "mri", "x-ray", "ultrasound", "echocardiography", "ecg", "ekg",
+                   "biopsy", "endoscopy", "colonoscopy", "angiography", "catheterization", "surgery",
+                   "resection", "transplant", "dialysis", "intubation", "ventilation", "excision",
+                   "puncture", "drainage", "implantation")
+_NEGATION = _word_pattern(NEGATION_CUES, plural=False)
+_MEASUREMENT = _word_pattern(MEASUREMENT_WORDS)
+_LAB = _word_pattern(LAB_TESTS)
+_PROCEDURE = _word_pattern(PROCEDURE_WORDS)
+CLEANING_RULES = {
+    "brackets": "strip ( ) [ ] { } ® ™ from each term; drop terms that become empty or a duplicate",
+    "short": f"drop terms shorter than {MIN_TERM_LEN} characters",
+    "negation": "drop terms containing a negation cue (whole words): " + ", ".join(NEGATION_CUES),
+    "measurement": ("procedures only: drop terms containing a measurement word (" + ", ".join(MEASUREMENT_WORDS)
+                    + "; plurals included) or a lab-test name (" + ", ".join(LAB_TESTS)
+                    + ") with no procedure word"),
+    STRICT: ("procedures_strict = the cleaned diagnostic + therapeutic procedure terms that contain a "
+             "procedure word (" + ", ".join(PROCEDURE_WORDS) + "; whole words, plurals included); "
+             "the procedures field is scored against it"),
+}
+
+
+def _drop_reason(term: str, key: str) -> str | None:
+    """The cleaning rule (after bracket stripping) that removes `term` from gold `key`, else None."""
+    if len(term) < MIN_TERM_LEN:
+        return "short"
+    if _NEGATION.search(term):
+        return "negation"
+    if key == "procedures" and (_MEASUREMENT.search(term)
+                                or (_LAB.search(term) and not _PROCEDURE.search(term))):
+        return "measurement"
+    return None
+
+
+def maccrobat_gold(entities: List[Dict[str, Any]],
+                   removed: Dict[str, Dict[str, int]] | None = None) -> Dict[str, List[str]]:
+    """Map MACCROBAT entities ({"text", "label", ...}) to cleaned gold terms (lowercase, deduplicated)
+    plus `procedures_strict`. Each dropped term is counted in removed[rule][gold key]."""
+    removed = {} if removed is None else removed
+    gold: Dict[str, List[str]] = {}
+    seen: set = set()
+    for e in entities:
+        key = MACCROBAT_LABELS.get(str(e.get("label", "")).upper())
+        raw = " ".join(str(e.get("text", "")).lower().split())
+        if not key or not raw or (key, raw) in seen:
+            continue
+        seen.add((key, raw))
+        term = " ".join(BRACKETS.sub("", raw).split())
+        bucket = gold.setdefault(key, [])
+        reason = "brackets" if not term or term in bucket else _drop_reason(term, key)
+        if reason:
+            removed.setdefault(reason, {}).setdefault(key, 0)
+            removed[reason][key] += 1
+        else:
+            bucket.append(term)
+    gold = {k: v for k, v in gold.items() if v}
+    gold[STRICT] = [t for t in gold.get("procedures", []) if _PROCEDURE.search(t)]
+    return gold
+
+
+def build_maccrobat(n: int = 30, seed: int = 42, out: Path = MACCROBAT_OUT) -> Path:
+    """Download MACCROBAT2020 (HuggingFace mirror, pinned revision), sample N reports, write
+    cleaned gold JSONL and print how many gold terms each cleaning rule removed per field."""
+    import httpx
+
+    data = httpx.get(MACCROBAT_URL, timeout=120, follow_redirects=True).raise_for_status().json()["data"]
+    picked = sorted(random.Random(seed).sample(range(len(data)), n))
+    removed: Dict[str, Dict[str, int]] = {}
+    rows = [{"id": f"MAC{i:03d}", "note": data[i]["full_text"],
+             "gold": maccrobat_gold(data[i]["ner_info"], removed)} for i in picked]
+    removed = {r: removed.get(r, {}) for r in ("brackets", "short", "negation", "measurement")}
+    meta = {"_meta": {
+        "source": "MACCROBAT2020 (Caufield et al.), clinical case reports annotated by clinical experts",
+        "doi": "10.6084/m9.figshare.9764942.v2", "dataset_url": "https://doi.org/10.6084/m9.figshare.9764942.v2",
+        "paper_url": "https://www.medrxiv.org/content/10.1101/19009118v1",
+        "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "mirror": MACCROBAT_URL, "sample": f"{n} of {len(data)} reports, random.Random({seed}).sample",
+        "labels": MACCROBAT_LABELS,
+        "cleaning": {"rules": CLEANING_RULES, "removed": removed}}}
+    out.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in [meta] + rows) + "\n",
+                   encoding="utf-8")
+    kept = {k: sum(len(r["gold"].get(k, [])) for r in rows)
+            for k in sorted({k for r in rows for k in r["gold"]})}
+    print("gold terms removed per rule and field:")
+    for rule, per_field in removed.items():
+        print(f"  {rule}: {per_field or 0}")
+    print(f"gold terms kept: {kept}")
+    return out
 
 
 # ---- test cases ----
 
-def testcases(ids: List[str], sleep: float) -> None:
-    """Re-run saved test cases through the live pipeline and overwrite their outputs."""
+def testcases(ids: List[str], sleep: float, budget=None) -> None:
+    """Re-run saved test cases through the live pipeline (fallback provider allowed) and overwrite
+    their outputs; each saved output's meta.answered_by names the provider and model."""
     cases = json.loads(CASES_FILE.read_text(encoding="utf-8"))
     ids = ids or list(cases)
     missing = [i for i in ids if i not in cases]
     if missing:
         raise SystemExit(f"no test case {', '.join(missing)} in {CASES_FILE}")
+    cfg = config(fallback=True)  # model, ICD-10 mode and providers from .env
+    if budget:
+        budget(len(ids))  # at least one extraction call per case, plus ICD-10 selection calls
     for i, case_id in enumerate(ids):
         time.sleep(sleep if i else 0)
         note = cases[case_id]["input"]
-        resp = run(note)
+        try:
+            resp = run(note, cfg=cfg, fallback=True)
+        except LLMError as e:
+            stop_on_rate_limit(e, case_id)
+            raise
         data = resp.model_dump(mode="json")
         data["flat"] = to_brief(resp)
         cases[case_id] = {"input": note, "output": data}
         CASES_FILE.write_text(json.dumps(cases, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        who = ", ".join(f"{a.provider} · {a.model} ({a.calls} calls)" for a in resp.meta.answered_by)
         fallback = [c["source_term"] for c in data["icd10_codes"] if "fallback:deterministic" in c["resolution_path"]]
-        print(f"{case_id}: updated" + (f" (ICD-10 string-matching fallback: {fallback})" if fallback else ""))
+        print(f"{case_id}: updated, answered by {who or 'no LLM call'}"
+              + (f" (ICD-10 string-matching fallback: {fallback})" if fallback else ""))
+
+
+def _provider_args(p: argparse.ArgumentParser, fallback_choice: bool = True) -> None:
+    p.add_argument("--model")
+    p.add_argument("--base-url", help="provider base URL instead of MEDEXTRACT_LLM_BASE_URL")
+    p.add_argument("--api-key-env", help="NAME of the environment variable (or .env entry) holding its key")
+    if fallback_choice:
+        p.add_argument("--no-fallback", action="store_true", help="never use the fallback provider")
+    else:
+        p.add_argument("--no-fallback", action="store_true", help="accepted; this command never uses it")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m eval.evaluate", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    q = sub.add_parser("quality", help="accuracy on the labelled notes")
+    q = sub.add_parser("quality", help="per-field P/R/F1 on MACCROBAT")
     q.add_argument("--dataset", default=str(DATASET))
     q.add_argument("--icd10-mode", choices=["rag", "deterministic"])
-    q.add_argument("--model")
+    _provider_args(q)
     q.add_argument("--sleep", type=float, default=0.0)
-    c = sub.add_parser("consistency", help="agreement over repeated runs")
+    q.add_argument("--limit", type=int, help="score only the first N notes")
+    q.add_argument("--only", help="comma-separated note ids to run (with --resume: re-run these)")
+    q.add_argument("--resume", help="per-note records (eval/reports/runs/eval_<ts>.jsonl) of an earlier "
+                                    "run: re-run only its failed notes and write one merged report")
+    c = sub.add_parser("consistency", help="agreement over repeated runs (no fallback)")
+    c.add_argument("--dataset", default=str(DATASET))
     c.add_argument("--n", type=int, default=10, help="number of notes (first N)")
     c.add_argument("--k", type=int, default=5, help="runs per note")
-    c.add_argument("--model")
+    c.add_argument("--icd10-mode", choices=["rag", "deterministic"], default="rag")
+    _provider_args(c, fallback_choice=False)
     c.add_argument("--sleep", type=float, default=2.0)
-    sub.add_parser("grounding", help="adversarial grounding set (offline)")
+    i10 = sub.add_parser("icd10", help="code the gold ICD-10 terms directly (no extraction, no fallback)")
+    i10.add_argument("--mode", choices=["rag", "deterministic"], required=True)
+    _provider_args(i10, fallback_choice=False)
+    i10.add_argument("--sleep", type=float, default=0.0)
+    sub.add_parser("grounding", help="grounding test set from MACCROBAT notes (offline)")
+    e = sub.add_parser("errors", help="error categories of a quality run (offline)")
+    e.add_argument("--run", required=True, help="per-note records, eval/reports/runs/eval_<ts>.jsonl")
+    e.add_argument("--dataset", default=str(DATASET))
     t = sub.add_parser("testcases", help="regenerate examples/test_cases.json")
     t.add_argument("cases", nargs="*", help="case ids (default: all)")
     t.add_argument("--sleep", type=float, default=30.0)
+    sub.add_parser("build-maccrobat", help="download MACCROBAT and write eval/datasets/maccrobat_30.jsonl")
+    sub.add_parser("build-grounding", help="write eval/datasets/grounding_maccrobat.jsonl")
     args = ap.parse_args()
     command = "python -m eval.evaluate " + " ".join(sys.argv[1:])
     REPORTS.mkdir(parents=True, exist_ok=True)
 
     if args.cmd == "quality":
-        report, outputs = quality(Path(args.dataset), args.icd10_mode, args.model, args.sleep)
+        only = [i.strip() for i in args.only.split(",") if i.strip()] if args.only else None
+        ts = stamp()
+        save = REPORTS / "runs" / f"eval_{ts}.jsonl"
+        print(f"per-note records: {save} (resume with --resume {save})", file=sys.stderr)
+        cfg = config(args.icd10_mode, args.model, args.base_url, args.api_key_env, not args.no_fallback)
+        fb = fallback_config(cfg)
+        print(f"primary: {provider_line(cfg)}" + (f"; fallback between notes: {provider_line(fb)}" if fb else
+                                                  "; no fallback"), file=sys.stderr)
+        report, outputs = quality(Path(args.dataset), args.icd10_mode, args.model, args.sleep, args.limit,
+                                  only, Path(args.resume) if args.resume else None, save,
+                                  budget=lambda n: require_budget(cfg, n, f"quality ({n} notes)"),
+                                  base_url=args.base_url, api_key_env=args.api_key_env,
+                                  fallback=not args.no_fallback)
         print(json.dumps(report, indent=2))
-        print(f"report written to {write_quality(report, outputs, command)}")
+        print(f"report written to {write_quality(report, outputs, command, ts)}")
     elif args.cmd == "consistency":
-        result = consistency(args.n, args.k, args.model, args.sleep)
+        cfg = config(args.icd10_mode, args.model, args.base_url, args.api_key_env)
+        print(f"provider: {provider_line(cfg)}; no fallback", file=sys.stderr)
+        result = consistency(args.n, args.k, args.model, args.sleep, Path(args.dataset), args.icd10_mode,
+                             budget=lambda n: require_budget(cfg, n, f"consistency ({n} runs)"),
+                             base_url=args.base_url, api_key_env=args.api_key_env)
         print(json.dumps(result["summary"], indent=2))
         print(f"report written to {write_consistency(result, command)}")
+    elif args.cmd == "icd10":
+        cfg = config(args.mode, args.model, args.base_url, args.api_key_env)
+        result = icd10_eval(args.mode, args.model, args.sleep,
+                            budget=lambda n: require_budget(cfg, n, f"icd10 rag ({n} terms)"),
+                            base_url=args.base_url, api_key_env=args.api_key_env)
+        print(json.dumps({k: v for k, v in result.items() if k != "per_term"}, indent=2))
+        print(f"report written to {write_icd10(result, command)}")
     elif args.cmd == "grounding":
-        path, text = REPORTS / f"grounding_{stamp()}.json", json.dumps(grounding_report(), indent=2)
-        path.write_text(text + "\n", encoding="utf-8")
-        print(f"{text}\nreport written to {path}")
+        result = grounding_report()
+        print(json.dumps(result, indent=2))
+        print(f"report written to {write_grounding(result, command)}")
+    elif args.cmd == "errors":
+        result = error_analysis(Path(args.run), Path(args.dataset))
+        print(json.dumps(result["counts"], indent=2))
+        print(f"report written to {write_errors(result, command)}")
+    elif args.cmd == "build-maccrobat":
+        print(f"dataset written to {build_maccrobat()}")
+    elif args.cmd == "build-grounding":
+        print(f"dataset written to {build_grounding()}")
     else:
-        testcases(args.cases, args.sleep)
+        cfg = config(fallback=True)
+        testcases(args.cases, args.sleep,
+                  budget=lambda n: require_budget(cfg, n, f"testcases ({n} cases)"))
 
 
 if __name__ == "__main__":

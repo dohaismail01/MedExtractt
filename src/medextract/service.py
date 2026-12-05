@@ -27,7 +27,9 @@ def run(
     cfg: Optional[Settings] = None,
     include_icd10: bool = True,
     include_summary: bool = True,
+    fallback: bool = True,
 ) -> MedExtractResponse:
+    """fallback=False keeps every call on the primary provider (evaluation runs)."""
     cfg = cfg or default_settings
     t0 = time.perf_counter()
 
@@ -36,7 +38,7 @@ def run(
 
     # 2-3. extraction (+repair) and grounding: one LLM call, schema check, at most
     # 2 repair calls, then every fact is checked against the note (grounding engine)
-    client = get_client(cfg)
+    client = get_client(cfg, fallback=fallback)
     outcome = run_extract_validated(note, client, cfg)  # may raise ExtractionFailed
     result = outcome.grounding.result
 
@@ -51,6 +53,9 @@ def run(
 
     # 6. output: the rich response with run metadata
     meta = RunMeta(
+        answered_by=getattr(client, "answered_by", []),
+        fallback_calls=getattr(client, "fallback_calls", 0),
+        dropped_facts=outcome.grounding.dropped_terms,
         prompt_version=PROMPT_ID,  # kept for report compatibility
         model=cfg.model,
         repair_attempts=outcome.repair_attempts,

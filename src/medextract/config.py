@@ -7,9 +7,11 @@ Uses LLM: no
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
-from typing import List, Literal
+from typing import Any, Dict, List, Literal, Optional
 
+from dotenv import dotenv_values
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,10 +21,10 @@ DEFAULT_UI_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", env_file=".env", extra="ignore")
 
-    # --- LLM ---
-    # Extraction runs on a hosted, OpenAI-compatible chat API (e.g. Groq GPT-OSS).
-    # Configure model + base URL + key via env (see .env.example). There is no
-    # local or offline provider; tests inject a mocked client instead.
+    # --- LLM (primary provider) ---
+    # Extraction runs on a hosted, OpenAI-compatible chat API. Configure model + base
+    # URL + key via env (see .env.example). There is no local or offline provider;
+    # tests inject a mocked client instead.
     llm_provider: Literal["openai_compat"] = Field(
         default="openai_compat", alias="MEDEXTRACT_LLM_PROVIDER"
     )
@@ -34,12 +36,35 @@ class Settings(BaseSettings):
     # reasoning; without headroom the JSON `content` can come back empty on long
     # notes. Keep this generous.
     llm_max_tokens: int = Field(default=8192, alias="MEDEXTRACT_LLM_MAX_TOKENS")
-    # Transient-error resilience: retry on HTTP 429 (rate limit) and 5xx with
-    # backoff, honoring a Retry-After header when the provider sends one. Groq's
-    # free tier has a low tokens-per-minute cap, so a batch eval hits 429 often.
+    # Optional sampling settings, sent only when set (temperature is always 0).
+    llm_top_p: Optional[float] = Field(default=None, alias="MEDEXTRACT_LLM_TOP_P")
+    llm_seed: Optional[int] = Field(default=None, alias="MEDEXTRACT_LLM_SEED")
+    # Extra JSON fields merged into every request body to the primary provider, e.g.
+    # a provider's switch to turn a reasoning model's thinking off. Nemotron 3.5 Super
+    # spent its whole output budget thinking on long case reports (empty answer)
+    # until thinking was turned off. Nothing provider-specific is hard-coded.
+    llm_extra_body: Dict[str, Any] = Field(default_factory=dict, alias="MEDEXTRACT_LLM_EXTRA_BODY")
+    # Transient-error resilience: retry a per-minute HTTP 429 (rate limit) and 5xx
+    # with backoff, honoring a Retry-After header. A daily-limit 429 is not retried.
     llm_max_retries: int = Field(default=4, alias="MEDEXTRACT_LLM_MAX_RETRIES")
     llm_retry_base_delay: float = Field(default=2.0, alias="MEDEXTRACT_LLM_RETRY_BASE_DELAY")
     llm_retry_max_delay: float = Field(default=30.0, alias="MEDEXTRACT_LLM_RETRY_MAX_DELAY")
+
+    # --- LLM fallback provider (optional) ---
+    # Used only when the primary still fails after its retries with HTTP 429, 413 or
+    # 5xx; a daily-limit 429 makes the switch last for the rest of the run. The key is
+    # read from the environment variable NAMED by fallback_api_key_env. Set
+    # fallback_same_model when it serves the same model as the primary (results can
+    # then be pooled). Empty base URL = no fallback. Every run records who answered.
+    fallback_base_url: str = Field(default="", alias="MEDEXTRACT_FALLBACK_BASE_URL")
+    fallback_model: str = Field(default="", alias="MEDEXTRACT_FALLBACK_MODEL")
+    fallback_api_key_env: str = Field(default="", alias="MEDEXTRACT_FALLBACK_API_KEY_ENV")
+    fallback_same_model: bool = Field(default=False, alias="MEDEXTRACT_FALLBACK_SAME_MODEL")
+    fallback_extra_body: Dict[str, Any] = Field(default_factory=dict, alias="MEDEXTRACT_FALLBACK_EXTRA_BODY")
+
+    @property
+    def has_fallback(self) -> bool:
+        return bool(self.fallback_base_url and self.fallback_model)
 
     # --- Pipeline ---
     max_repair_attempts: int = Field(default=2, alias="MAX_REPAIR_ATTEMPTS")
@@ -87,6 +112,14 @@ class Settings(BaseSettings):
         origins = [o.strip() for o in raw.split(",") if o.strip()]
         # An empty value falls back to the local UI, never to "any origin".
         return origins or DEFAULT_UI_ORIGINS.split(",")
+
+
+def env_value(name: str) -> str:
+    """Value of the environment variable `name`, else of the same name in .env, else ""
+    (used for keys whose variable name is itself a setting)."""
+    if not name:
+        return ""
+    return os.environ.get(name) or (dotenv_values(".env").get(name) or "")
 
 
 @lru_cache
