@@ -17,6 +17,7 @@ eval/reports/*.json
 !eval/reports/grounding_*.json
 # the summaries JSON holds the generated sentences cited in the README example
 !eval/reports/summaries_*.json
+!eval/reports/recheck_*.json
 
 # developer-only local dev log
 HANDOFF.md

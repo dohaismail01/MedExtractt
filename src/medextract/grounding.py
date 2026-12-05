@@ -4,6 +4,10 @@ Purpose: parse the model's JSON into the schema, then keep only facts backed by 
          2. Location: the evidence span must be in the note (exact, then fuzzy).
          3. Coherence: the evidence must mention the fact's content words
             ("Patient reports cough." does not support "pneumonia").
+         Evidence "<cue> <item>" is also accepted when the note lists the item under
+         one cue ("denies chest pain, shortness of breath" -> "denies shortness of
+         breath"): the item must be verbatim and the cue earlier in the same
+         sentence with no scope break ("but", "reports", ...) in between.
          Word-based: it cannot prove medical truth and drops true synonyms ("afib").
 Input:   the note and the model's raw output
 Output:  GroundingReport (validated facts + counts of dropped facts)
@@ -129,16 +133,69 @@ def locate(note: str, span: str) -> Optional[Tuple[int, int]]:
     return (m.start(), m.end()) if m else None
 
 
+# Leading assertion cues the model tends to prepend to each item of a list
+# ("Patient denies chest pain, shortness of breath, and dizziness" ->
+# evidence "denies shortness of breath"). Longest first.
+_CUES = [
+    "negative for", "family history of", "history of", "denies any", "denies",
+    "denied", "no evidence of", "no", "without", "h/o", "status post", "s/p",
+    "possible", "probable", "likely", "suspected", "r/o", "rule out",
+    "mother has", "father has", "mother had", "father had",
+]
+_CUE_RE = re.compile(r"^\s*(" + "|".join(re.escape(c) for c in _CUES) + r")\b[\s:]*", re.I)
+_SENT_END = re.compile(r"[.!?;\n]")
+# Words that end a cue's scope inside a sentence ("denies chest pain but reports
+# dizziness"): if one sits between the cue and the item, the cue does not apply.
+_SCOPE_BREAK = re.compile(
+    r"\b(but|however|although|though|except|yet|whereas|while|reports?|reported|complains?|"
+    r"has|have|had|presents?|presented|endorses?|admits?|positive|now|currently|which|who)\b",
+    re.I)
+
+
+def locate_split_cue(note: str, span: str) -> Optional[Tuple[int, int]]:
+    """Evidence written as "<cue> <item>" where the note has "<cue> A, B and <item>".
+    Accepted only if <item> is verbatim in the note and <cue> occurs before it in
+    the SAME sentence. Returns offsets from the cue to the end of the item (a real
+    note substring), or None."""
+    m = _CUE_RE.match(span or "")
+    if not m:
+        return None
+    cue, rest = m.group(1), span[m.end():].strip()
+    if not rest:
+        return None
+    rest_pat = re.sub(r"\\?\s+", r"\\s+", re.escape(rest))
+    cue_pat = re.sub(r"\\?\s+", r"\\s+", re.escape(cue))
+    for item in re.finditer(rf"(?<![a-z0-9]){rest_pat}(?![a-z0-9])", note, re.I):
+        sent_start = max((e.end() for e in _SENT_END.finditer(note, 0, item.start())), default=0)
+        cues = list(re.finditer(rf"\b{cue_pat}\b", note[sent_start:item.start()], re.I))
+        if not cues:
+            continue
+        cue_start = sent_start + cues[-1].start()
+        between = note[sent_start + cues[-1].end():item.start()]
+        if _SCOPE_BREAK.search(between):
+            continue
+        return cue_start, item.end()
+    return None
+
+
 def _ground_span(note: str, note_norm: str, span: str, fuzzy_threshold: int):
     """Return (Evidence | None, is_fuzzy)."""
-    loc = locate(note, span)
+    loc = locate(note, span) or locate_split_cue(note, span)
     if loc:
         # store the verbatim note substring, not the LLM's
         # span, which may differ in case/whitespace after flexible matching.
         return Evidence(text=note[loc[0]:loc[1]], start=loc[0], end=loc[1]), False
-    # fuzzy fallback: accepted but no reliable offsets
-    if span and fuzz.partial_ratio(_norm(span), note_norm) >= fuzzy_threshold:
-        return Evidence(text=span, start=None, end=None), True
+    # fuzzy fallback: accepted but no reliable offsets. If the span starts with
+    # an assertion cue ("no", "denies", "history of"), the matched part of the
+    # note must contain that cue too: "no dizziness" must not match "and dizziness".
+    if span:
+        span_norm = _norm(span)
+        al = fuzz.partial_ratio_alignment(span_norm, note_norm)
+        if al is not None and al.score >= fuzzy_threshold:
+            cue = _CUE_RE.match(span_norm)
+            window = note_norm[al.dest_start:al.dest_end]
+            if cue is None or re.search(rf"\b{re.escape(cue.group(1).lower())}\b", window):
+                return Evidence(text=span, start=None, end=None), True
     return None, False
 
 

@@ -38,6 +38,11 @@ object — no prose, no explanation, no markdown fences.
   diagnosis -> diagnosis; a condition under "history of/PMH" -> medical_history
   (status "historical"). If genuinely unclear, prefer "symptoms" and keep the
   status conservative rather than guessing.
+- A disease the note denies ("denies diabetes") -> diagnosis, status "negated",
+  not a symptom. A relative's condition ("his mother has a history of diabetes",
+  "family history of ...") -> medical_history, status "family_history", with the
+  relative's sentence as evidence. Never skip it: later stages keep it out of the
+  patient's own diagnoses and codes.
 
 7. MISSING-VALUE BEHAVIOR
 - Missing single value -> null. Missing list -> []. Never omit a key. Never use

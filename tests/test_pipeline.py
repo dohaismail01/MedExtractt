@@ -410,6 +410,44 @@ def test_ground_drops_unsupported():
     assert rep.dropped_terms == ["symptom:seizure(evidence_not_found)"]
 
 
+TC04_NOTE = "Patient denies chest pain, shortness of breath, and dizziness."
+
+
+def test_ground_accepts_cue_written_before_each_list_item():
+    # TC04: the model wrote "denies X" for every item of one denied list
+    flat = LLMExtraction.model_validate({"symptoms": [
+        {"text": "chest pain", "status": "negated", "evidence": "denies chest pain"},
+        {"text": "shortness of breath", "status": "negated", "evidence": "denies shortness of breath"},
+        {"text": "dizziness", "status": "negated", "evidence": "denies dizziness"},
+    ]})
+    rep = ground(TC04_NOTE, flat)
+    assert rep.unsupported_dropped == 0 and rep.fuzzy_matches == 0
+    assert [f.text for f in rep.result.symptoms] == ["chest pain", "shortness of breath", "dizziness"]
+    ev = rep.result.symptoms[2].evidence
+    assert TC04_NOTE[ev.start:ev.end] == "denies chest pain, shortness of breath, and dizziness"
+
+
+@pytest.mark.parametrize("note,evidence", [
+    ("No fever. Reports cough and dizziness.", "no dizziness"),            # other sentence
+    ("Denies chest pain but reports dizziness.", "denies dizziness"),       # scope break
+    ("Denies chest pain; dizziness since morning.", "denies dizziness"),    # clause break
+    ("Patient denies chest pain.", "denies dizziness"),                     # item not in note
+])
+def test_ground_split_cue_needs_cue_in_scope(note, evidence):
+    flat = LLMExtraction.model_validate({"symptoms": [
+        {"text": "dizziness", "status": "negated", "evidence": evidence}]})
+    rep = ground(note, flat)
+    assert rep.result.symptoms == [] and rep.unsupported_dropped == 1
+
+
+def test_ground_split_cue_history_list():
+    note = "History of asthma, hypertension and diabetes."
+    flat = LLMExtraction.model_validate({"medical_history": [
+        {"text": "diabetes", "status": "historical", "evidence": "History of diabetes"}]})
+    rep = ground(note, flat)
+    assert rep.result.medical_history[0].evidence.text == note[:-1]
+
+
 def test_ground_fuzzy_match_counts():
     # near-miss evidence (typo) accepted via fuzzy, offsets None
     flat = LLMExtraction.model_validate({
@@ -1784,3 +1822,36 @@ def test_summary_medical_word_in_no_cited_fact_or_evidence_dropped():
     assert detail.clinician == []
     assert [d.reason for d in detail.dropped] == ["uncovered_terms", "uncovered_terms"]
 
+
+
+# ---- status words in clinician sentences (after the held-out summary run) ----
+
+def _sfacts():
+    from medextract.schemas import SummaryFact
+    return [SummaryFact(id=1, category="diagnosis", text="mesenchymal chondrosarcoma", status=Status.PRESENT),
+            SummaryFact(id=2, category="symptom", text="chest pain", status=Status.NEGATED),
+            SummaryFact(id=3, category="procedure", text="fluorescein angiography", status=Status.PRESENT)]
+
+
+@pytest.mark.parametrize("sentence,ids,ok", [
+    ("Mesenchymal chondrosarcoma is present.", [1], True),
+    ("Chest pain is negated.", [2], True),
+    ("Fluorescein angiography was performed.", [3], True),
+    ("Chest pain is present.", [2], False),               # negated fact stated as present
+    ("Mesenchymal chondrosarcoma is absent.", [1], False),  # present fact stated as absent
+])
+def test_clinician_status_words(sentence, ids, ok):
+    from medextract.reporting.summary import check_sentences
+    facts = _sfacts()
+    kept, dropped = check_sentences([{"sentence": sentence, "facts": ids}], "clinician_summary",
+                                    facts, {f.id: f.text for f in facts}, {})
+    assert bool(kept) is ok
+    if not ok:
+        assert dropped[0].reason == "negation_mismatch"
+
+
+def test_recheck_summaries_on_stored_report():
+    from pathlib import Path
+    from eval.evaluate import recheck_summaries
+    res = recheck_summaries(Path("eval/reports/summaries_20261205T153922Z.json"))
+    assert res["by_field"]["clinician_summary"] == {"dropped_then": 15, "kept_now": 10}

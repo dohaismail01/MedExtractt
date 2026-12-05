@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     # same meaning, retrieval runs again and the selection runs once more.
     # One round per term; the tool-call limits above still apply. on/off.
     icd10_rewrite: bool = Field(default=True, alias="MEDEXTRACT_ICD10_REWRITE")
+    # RAG generic-code probe: one extra NLM query "<term> unspecified"; the most
+    # generic matching hit is added as one extra candidate (the LLM still picks).
+    # Fixes retrieval misses such as pneumonia -> J18.9. on/off.
+    icd10_generic_probe: bool = Field(default=True, alias="MEDEXTRACT_ICD10_GENERIC_PROBE")
 
     # --- Reporting ---
     # "llm" (default): the LLM writes a clinician summary and a patient summary
