@@ -304,6 +304,12 @@ MACCROBAT labels map to gold fields as: `Sign_symptom` → symptoms, `Disease_di
 - **measurement** (procedures only): drop terms containing pressure, rate, temperature, saturation, level, value, count, function, status, situation or index, or a lab-test name (fixed list in `evaluate.py`) with no procedure word (removed 180);
 - **procedures_strict**: keep the cleaned procedure terms that contain a procedure word (scan, ct, mri, x-ray, ultrasound, echocardiography, ecg, ekg, biopsy, endoscopy, colonoscopy, angiography, catheterization, surgery, resection, transplant, dialysis, intubation, ventilation, excision, puncture, drainage, implantation); the procedures field is scored against this list.
 
+**MACCROBAT caveats.**
+- It tags mentions, not patient facts: a ruled-out disease is still tagged `Disease_disorder`, which lowers recall for a system that leaves denied findings out.
+- Spans are minimal: in "complained of pain in the …" only "pain" is the symptom (the body part is a separate label), so a short gold term matches any longer extracted term that contains it.
+- The cleaning rules above are keyword-based and can miss or over-drop terms.
+- Case reports are not clinic notes: they are longer and more formal than everyday notes, and list many tests and values that a clinic note would not.
+
 The grounding set's four cases per note: a gold diagnosis and a gold symptom, each cited to the real sentence that contains it (keep); a diagnosis from another note, none of whose words occur in this note, cited to a real sentence (reject); a gold fact cited to a real sentence that shares no word with it (reject).
 
 P/R/F1 compares extracted terms with gold terms (match = one contains the other). Each of the five fields is scored against its own gold list (procedures against `procedures_strict`); "all fields" pools the five.
@@ -459,22 +465,28 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 
 ## 10. Limitations
 
-- **Small test sets**: 30 expert-labelled case reports, 15 ICD-10 terms and 11 short test notes; results are not a general accuracy claim.
-- **MACCROBAT tags mentions, not patient facts**: a ruled-out disease is still tagged `Disease_disorder`, which lowers recall for a system that leaves denied findings out.
-- **MACCROBAT spans are minimal**: in "complained of pain in the …" only "pain" is the symptom (the body part is a separate label), so a short gold term matches any longer extracted term that contains it. The cleaning rules are keyword-based and can miss or over-drop terms.
-- **Case reports are not clinic notes**: they are longer and more formal than everyday notes, and list many tests and values that a clinic note would not.
-- **ICD-10 tested on 15 terms** whose gold codes were chosen by the author (checked on NLM, not by a professional coder).
-- **Urgency is not measured** for accuracy: there is no urgency gold; it is a word list that reflects how the note is written, not clinical severity.
-- **Not fully repeatable**: see [Consistency](#consistency).
-- **A single quality run is one sample**: each model ran the 30 notes once; because the output varies between runs, the per-field numbers and the model comparison could shift on a re-run.
-- **Grounding is word-based**: it cannot check medical truth, drops true synonyms ("afib"), and can drop a fact whose evidence the model quoted inexactly; the list-cue rule covers the TC04 case only (a cue copied in front of a list item).
-- **Extraction can still be wrong**: a mislabelled status (negation, uncertainty) passes grounding.
-- **RAG is capped by retrieval**: if the right code is not in the top 5 or NLM is unreachable, coding abstains. Query rewriting did not move any of the 15 gold terms. The generic-code probe puts the gold code of 4 of the 5 misses into the candidate list (checked on NLM), but the end-to-end ICD-10 run with it has not been repeated; osteoporosis (M81.0 *age-related*, not "unspecified") stays out of reach. Procedures are not coded.
-- **Patient summaries are not content-checked**: the Arabic summary and the English paraphrase are checked only by citation, numbers, negation cues (and, in English, uncited facts); a wrong or loose rendering of a cited fact passes. Family-history and uncertain wording are not checked.
-- **Clinician summaries are strict**: the 100% word-coverage rule dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed (10 of the 15 pass the offline re-check), but notes 11–20 shaped that change, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
-- **Readability formulas are rough**: Flesch reading ease uses a vowel-group syllable count and is made for English prose, not lists of medical terms; there is no Arabic readability measure.
-- **Summaries tested on 10 unseen notes** (after a 10-note development run that shaped the checks), with no human rating of faithfulness or clarity.
-- **Free APIs are for prototyping**: rate limits, variable latency, internet required; free tiers may log prompts and may change terms or models. Use only public or test data, never real patient notes.
+**By design**
+- Not a medical device: no diagnosis, treatment advice, triage or final coding; procedures are not coded.
+- Urgency is a word list that reflects how the note is written, not clinical severity; there is no urgency gold, so its accuracy is not measured.
+- Free APIs are for prototyping: rate limits, variable latency, internet required; free tiers may log prompts and may change terms or models. Use only public or test data, never real patient notes.
+
+**Evaluation size and data**
+- Small test sets: 30 expert-labelled case reports, 15 ICD-10 terms, 10 unseen notes for summaries (after a 10-note development run that shaped the checks) and 11 short test notes; results are not a general accuracy claim.
+- ICD-10 gold codes were chosen by the author (checked on NLM, not by a professional coder); summaries have no human rating of faithfulness or clarity.
+- MACCROBAT tags mentions (not patient facts) in long, formal case reports (not clinic notes), with minimal spans and keyword-based cleaning: see [Data](#data).
+- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompt `final-v2`) were checked offline; the live re-runs listed there are still to do.
+
+**Measured weak spots**
+- Not fully repeatable: the same note and settings can give different output ([Consistency](#consistency)).
+- A single quality run is one sample: each model ran the 30 notes once; because the output varies between runs, the per-field numbers and the model comparison could shift on a re-run.
+- Recall is lower than precision (0.431 vs 0.646 over all fields): most misses are facts stated in a long case report that the model did not list ([Error analysis](#error-analysis)).
+- RAG is capped by retrieval: if the right code is not in the top 5 or NLM is unreachable, coding abstains; query rewriting moved none of the 15 terms ([Quality](#quality)). The generic-code probe puts the gold code of 4 of the 5 misses into the candidate list (checked on NLM), but the end-to-end ICD-10 run with it has not been repeated; osteoporosis (M81.0, *age-related*, not "unspecified") stays out of reach.
+
+**Limits of the checks**
+- Grounding is word-based: it cannot check medical truth, drops true synonyms ("afib"), can drop a fact whose evidence the model quoted inexactly (the list-cue rule covers only the TC04 case, a cue copied in front of a list item), and lets a mislabelled status (negation, uncertainty) pass.
+- Patient summaries are checked only by citation, numbers, negation cues (and, in English, uncited facts): a wrong or loose rendering of a cited fact passes; family-history and uncertain wording are not checked.
+- The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed (10 of the 15 pass the offline re-check), but notes 11–20 shaped that change, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
+- Readability formulas are rough: Flesch reading ease uses a vowel-group syllable count and is made for English prose, not lists of medical terms; there is no Arabic readability measure.
 
 ## 11. Project structure
 
