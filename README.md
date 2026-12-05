@@ -97,6 +97,8 @@ medextract --note "Patient reports cough and fever. History of asthma." -o out.j
 pytest                                               # offline tests
 ```
 
+**Notebook.** [`notebooks/MedExtract_demo.ipynb`](notebooks/MedExtract_demo.ipynb) walks through the idea, architecture, one note end to end, each GenAI technique, the test cases and the evaluation charts. It imports the package, so results match the API; without an API key it shows the saved real outputs. Open it with `jupyter lab notebooks/MedExtract_demo.ipynb` after `pip install -e ".[dev]" matplotlib pandas jupyterlab`.
+
 ## 4. Architecture
 
 ```mermaid
@@ -481,6 +483,7 @@ MedExtract/
 ├── README.md, LICENSE, pyproject.toml, .env.example
 ├── docs/images/                 # UI screenshots (TC10)
 ├── docs/DISCUSSION_GUIDE.md     # what each student should be able to explain; demo plan
+├── notebooks/MedExtract_demo.ipynb  # the whole project step by step (imports the package; live or saved outputs)
 ├── src/medextract/
 │   ├── service.py               # run(note): the pipeline, top to bottom
 │   ├── config.py, schemas.py    # settings (primary + fallback provider); data models and to_brief
