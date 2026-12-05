@@ -1,7 +1,8 @@
 """api
 Purpose: the FastAPI app (uvicorn medextract.api:app).
-         POST /extract       -> flat JSON (the brief's schema)
-         POST /extract/rich  -> full result: status, evidence offsets, ICD-10 audit trail
+         POST /extract       -> flat JSON (the brief's schema + patient_summary {en, ar})
+         POST /extract/rich  -> full result: status, evidence offsets, ICD-10 audit
+                                trail, summary sentences with their fact citations
          GET  /health        -> status, model, disclaimer
          CORS allows only the local UI unless MEDEXTRACT_ALLOWED_ORIGINS says otherwise.
 Input:   a JSON request {note, include_icd10, include_summary}
@@ -45,6 +46,8 @@ def health() -> Dict[str, object]:
         "model": settings.model,
         "prompt_version": PROMPT_ID,  # kept for report compatibility
         "llm_provider": settings.llm_provider,
+        "summary_mode": settings.summary_mode,
+        "icd10_rewrite": settings.icd10_rewrite,
         "disclaimer": DISCLAIMER,
     }
 

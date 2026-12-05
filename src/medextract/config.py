@@ -71,6 +71,20 @@ class Settings(BaseSettings):
     # Minimum confidence to accept a code; below it the coder abstains. RAG mode
     # compares the LLM's confidence, deterministic mode the lexical match score.
     icd10_min_conf: float = Field(default=0.6, ge=0.0, le=1.0, alias="MEDEXTRACT_ICD10_MIN_CONF")
+    # RAG query rewriting: when the selection abstains or is below
+    # icd10_min_conf, the LLM proposes up to 3 ICD-10-CM search phrases with the
+    # same meaning, retrieval runs again and the selection runs once more.
+    # One round per term; the tool-call limits above still apply. on/off.
+    icd10_rewrite: bool = Field(default=True, alias="MEDEXTRACT_ICD10_REWRITE")
+
+    # --- Reporting ---
+    # "llm" (default): the LLM writes a clinician summary and a patient summary
+    # (English + Arabic) from the validated facts only; every sentence must cite
+    # facts and is checked against them. "template": the deterministic summary,
+    # also the fallback when the LLM fails or no sentence survives the checks.
+    summary_mode: Literal["llm", "template"] = Field(
+        default="llm", alias="MEDEXTRACT_SUMMARY_MODE"
+    )
 
     # --- Safety ---
     max_note_bytes: int = Field(default=50_000, alias="MEDEXTRACT_MAX_NOTE_BYTES")

@@ -52,7 +52,8 @@ def test_api_health():
 
 BRIEF_KEYS = {
     "chief_complaint", "symptoms", "diagnosis", "medical_history", "medications",
-    "procedures", "follow_up", "summary", "risk_indicators", "urgency", "icd10_codes",
+    "procedures", "follow_up", "summary", "patient_summary", "risk_indicators", "urgency",
+    "icd10_codes",
 }
 
 

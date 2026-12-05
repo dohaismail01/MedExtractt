@@ -82,10 +82,50 @@ class RunMeta(BaseModel):
     incoherent_dropped: int = 0  # subset of unsupported: evidence found but did not support the fact
     icd10_tool_calls: int = 0
     latency_ms: int = 0
+    summary_mode: Optional[str] = None  # "llm" or "template" (what produced the summary)
+
+
+# --- Generated summaries (reporting/summary.py) -----------------------------
+class SummaryFact(BaseModel):
+    """One validated fact as numbered for the summary LLM."""
+    id: int
+    category: str
+    text: str
+    status: Status
+
+
+class SummarySentence(BaseModel):
+    sentence: str
+    facts: List[int] = Field(default_factory=list)  # ids of SummaryFact cited
+
+
+class DroppedSentence(BaseModel):
+    field: str  # clinician_summary | patient_summary_en | patient_summary_ar
+    sentence: str
+    reason: str  # no_citation | unknown_fact | unsupported | status_mismatch
+
+
+class PatientSummary(BaseModel):
+    en: Optional[str] = None
+    ar: Optional[str] = None
+
+
+class SummaryDetail(BaseModel):
+    """Citations behind the generated summaries (POST /extract/rich)."""
+    mode: Literal["llm", "template"]
+    facts: List[SummaryFact] = Field(default_factory=list)
+    clinician: List[SummarySentence] = Field(default_factory=list)
+    patient_en: List[SummarySentence] = Field(default_factory=list)
+    patient_ar: List[SummarySentence] = Field(default_factory=list)
+    dropped: List[DroppedSentence] = Field(default_factory=list)
+    # why a part fell back, e.g. "llm_error: ..." or "patient_summary_ar: no sentence kept"
+    fallbacks: List[str] = Field(default_factory=list)
 
 
 class MedExtractResponse(ExtractionResult):
     summary: Optional[str] = None
+    patient_summary: Optional[PatientSummary] = None
+    summary_detail: Optional[SummaryDetail] = None
     risk_indicators: List[RiskIndicator] = Field(default_factory=list)
     urgency: Optional[Urgency] = None
     icd10_codes: List[ICD10Suggestion] = Field(default_factory=list)
@@ -151,7 +191,8 @@ class ExtractionFailed(Exception):
 #       "medications": [ {name,dose,frequency,duration} ],
 #       "procedures": [],                 # string[]
 #       "follow_up": null,                # string
-#       "summary": null,                  # string
+#       "summary": null,                  # string (clinician summary)
+#       "patient_summary": null,          # {"en": string, "ar": string}
 #       "risk_indicators": [],            # string[]
 #       "urgency": null,                  # "low" | "medium" | "high"
 #       "icd10_codes": [ ... ]            # bonus: diagnosis -> code (or null)
@@ -200,6 +241,10 @@ def to_brief(resp: MedExtractResponse) -> Dict[str, Any]:
         "procedures": _texts(resp.procedures),
         "follow_up": resp.follow_up,
         "summary": resp.summary,
+        "patient_summary": (
+            {"en": resp.patient_summary.en, "ar": resp.patient_summary.ar}
+            if resp.patient_summary else None
+        ),
         "risk_indicators": [r.term for r in resp.risk_indicators],
         "urgency": urgency,
         # Bonus (brief §10): map each extracted diagnosis/procedure to a code, or

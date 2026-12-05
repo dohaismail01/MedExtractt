@@ -2,6 +2,10 @@
 Purpose: suggest one ICD-10-CM code per validated diagnosis, or abstain.
          rag (default): retrieve the top-k NLM candidates, the LLM picks one by
            index (or none), the pick is re-validated. It cannot write a new code.
+           If the pick is none / below min_conf (or nothing was retrieved) and
+           MEDEXTRACT_ICD10_REWRITE is on, the LLM proposes up to 3 search
+           phrases with the same meaning, retrieval runs again on them, the
+           candidates are merged and the selection runs once more.
          deterministic: take the best lexical NLM match (no LLM); also the
            fallback when the selection call fails.
          Negated and family-history facts are never coded. Every step is
@@ -41,13 +45,28 @@ _QUALIFIERS = re.compile(
 _RAG_POOL = 20
 _SELECT_SYSTEM = "You output only valid JSON. No markdown, no commentary."
 _JSON_OBJ = re.compile(r"\{.*\}", re.S)
+# Query rewriting: at most this many phrases, each at most this long. A phrase
+# shaped like an ICD-10 code is discarded so the model cannot steer retrieval
+# to a code it made up.
+_REWRITE_MAX = 3
+_REWRITE_MAX_CHARS = 100
+_CODE_LIKE = re.compile(r"^[A-Z][0-9][0-9A-Z](\.?[0-9A-Z]{1,4})?$", re.I)
+
+
+def _load_prompt(name: str) -> str:
+    # drop the leading HTML version comment; it is for humans, not the model
+    lines = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8").splitlines()
+    return "\n".join(l for l in lines if not l.lstrip().startswith("<!--")).strip()
 
 
 @lru_cache
 def _select_prompt() -> str:
-    # drop the leading HTML version comment; it is for humans, not the model
-    lines = (Path(__file__).resolve().parent / "select_prompt.md").read_text(encoding="utf-8").splitlines()
-    return "\n".join(l for l in lines if not l.lstrip().startswith("<!--")).strip()
+    return _load_prompt("select_prompt.md")
+
+
+@lru_cache
+def _rewrite_prompt() -> str:
+    return _load_prompt("rewrite_prompt.md")
 
 
 def _short(text: object, n: int = 160) -> str:
@@ -150,54 +169,51 @@ class Icd10Coder:
             if head.lower() not in {x.lower() for x in queries} and can_call():
                 path.append("broaden:head_noun")
                 add(retrieve(head))
-        if not cands:
-            return self._abstain(term, path, code_system=code_system)
-
-        path.append("candidates:" + " | ".join(
-            f"{i}={c.code} {_short(c.description, 80)}" for i, c in enumerate(cands, 1)))
-
         # 2) Augment + generate: the LLM picks from the numbered list only.
-        listing = "\n".join(f"{i}. {c.code} - {c.description}" for i, c in enumerate(cands, 1))
-        prompt = (_select_prompt()
-                  .replace("{term}", term)
-                  .replace("{status}", status)
-                  .replace("{evidence}", _short(evidence or term, 400))
-                  .replace("{other_conditions}", ", ".join(context) if context else "none")
-                  .replace("{candidates}", listing))
-        try:
-            raw = self.client.complete(_SELECT_SYSTEM, prompt)  # type: ignore[union-attr]
-        except LLMError as e:
+        # 3) Validate the selection (see _select).
+        outcome = ("empty", None, None)
+        if cands:
+            self._log_candidates(path, cands)
+            outcome = self._select(term, cands, status, evidence, context, path)
+        if outcome[0] == "llm_error":
             # LLM unavailable -> keep the original deterministic path as fallback.
-            path.append(f"llm_error:{_short(e, 80)}")
             path.append("fallback:deterministic")
             det = self.resolve_deterministic(term, tools, code_type=code_type)
             det.resolution_path = path + det.resolution_path
             return det
 
-        # 3) Validate the selection.
-        pick = self._parse_selection(raw)
-        if pick is None:
-            path.append("llm_select:unparseable")
-            return self._abstain(term, path, code_system=code_system)
+        # 4) Query rewriting: one round when nothing was found, the model chose
+        # none, or its pick is below min_conf. The LLM only proposes search
+        # phrases; codes still come from retrieval and selection by index.
+        if outcome[0] in ("empty", "none", "low") and cfg.icd10_rewrite:
+            low_conf = outcome[2] if outcome[0] == "low" else None
+            phrases = self._rewrite(term, status, evidence, queries, path)
+            before = len(cands)
+            for q in phrases:
+                # keep one call in reserve to validate a pick
+                if not (term_calls + 1 < cfg.max_icd10_tool_calls_per_term
+                        and tools.calls + 1 < cfg.max_icd10_tool_calls_per_note):
+                    path.append("budget_exhausted")
+                    break
+                for c in retrieve(q):
+                    if c.code.upper() not in seen_codes and len(cands) < before + cfg.icd10_top_k:
+                        seen_codes.add(c.code.upper())
+                        cands.append(c)
+            path.append(f"rewrite:new_candidates:{len(cands) - before}")
+            if len(cands) > before:
+                self._log_candidates(path, cands)
+                outcome = self._select(term, cands, status, evidence, context, path)
+                if outcome[0] == "llm_error":
+                    return self._abstain(term, path, code_system=code_system)
+            elif low_conf is not None:
+                outcome = ("low", None, low_conf)
 
-        index, conf, reason, claimed_code = pick
-        conf_s = f"{conf:.2f}" if conf is not None else "none"
-        if index is None:
-            path.append(f"llm_select:none conf={conf_s} reason={_short(reason)}")
+        kind, chosen, conf = outcome
+        if kind in ("empty", "invalid"):
+            return self._abstain(term, path, code_system=code_system)
+        if kind == "none":
             return self._abstain(term, path, conf=0.0, code_system=code_system)
-        if not (1 <= index <= len(cands)):
-            path.append(f"llm_select:index_out_of_range:{index}")
-            return self._abstain(term, path, code_system=code_system)
-
-        chosen = cands[index - 1]
-        path.append(f"llm_select:{index}={chosen.code} conf={conf_s} reason={_short(reason)}")
-        if claimed_code is not None and claimed_code.upper() != chosen.code.upper():
-            # The model named a code that is not the candidate at its index:
-            # treat it as a hallucinated code and reject the pick.
-            path.append(f"reject:code_not_in_candidates:{_short(claimed_code, 20)}")
-            return self._abstain(term, path, code_system=code_system)
-        if conf is None or conf < cfg.icd10_min_conf:
-            path.append(f"reject:low_confidence<{cfg.icd10_min_conf}")
+        if kind == "low":
             return self._abstain(term, path, conf=conf or 0.0, code_system=code_system)
 
         if not can_call():
@@ -216,6 +232,98 @@ class Icd10Coder:
             code_system=code_system, confidence=conf, needs_review=needs_review,
             resolution_path=path,
         )
+
+    @staticmethod
+    def _log_candidates(path: List[str], cands: List[Candidate]) -> None:
+        path.append("candidates:" + " | ".join(
+            f"{i}={c.code} {_short(c.description, 80)}" for i, c in enumerate(cands, 1)))
+
+    def _select(self, term: str, cands: List[Candidate], status: str,
+                evidence: Optional[str], context: Optional[List[str]], path: List[str]):
+        """One selection call over the numbered candidates. Returns
+        ``(kind, candidate|None, confidence|None)`` where kind is ``pick``,
+        ``none`` (model chose none), ``low`` (pick below min_conf), ``invalid``
+        (unparseable / out of range / code not in the list) or ``llm_error``."""
+        cfg = self.cfg
+        listing = "\n".join(f"{i}. {c.code} - {c.description}" for i, c in enumerate(cands, 1))
+        prompt = (_select_prompt()
+                  .replace("{term}", term)
+                  .replace("{status}", status)
+                  .replace("{evidence}", _short(evidence or term, 400))
+                  .replace("{other_conditions}", ", ".join(context) if context else "none")
+                  .replace("{candidates}", listing))
+        try:
+            raw = self.client.complete(_SELECT_SYSTEM, prompt)  # type: ignore[union-attr]
+        except LLMError as e:
+            path.append(f"llm_error:{_short(e, 80)}")
+            return "llm_error", None, None
+
+        pick = self._parse_selection(raw)
+        if pick is None:
+            path.append("llm_select:unparseable")
+            return "invalid", None, None
+
+        index, conf, reason, claimed_code = pick
+        conf_s = f"{conf:.2f}" if conf is not None else "none"
+        if index is None:
+            path.append(f"llm_select:none conf={conf_s} reason={_short(reason)}")
+            return "none", None, None
+        if not (1 <= index <= len(cands)):
+            path.append(f"llm_select:index_out_of_range:{index}")
+            return "invalid", None, None
+
+        chosen = cands[index - 1]
+        path.append(f"llm_select:{index}={chosen.code} conf={conf_s} reason={_short(reason)}")
+        if claimed_code is not None and claimed_code.upper() != chosen.code.upper():
+            # The model named a code that is not the candidate at its index:
+            # treat it as a hallucinated code and reject the pick.
+            path.append(f"reject:code_not_in_candidates:{_short(claimed_code, 20)}")
+            return "invalid", None, None
+        if conf is None or conf < cfg.icd10_min_conf:
+            path.append(f"reject:low_confidence<{cfg.icd10_min_conf}")
+            return "low", None, conf
+        return "pick", chosen, conf
+
+    def _rewrite(self, term: str, status: str, evidence: Optional[str],
+                 tried: List[str], path: List[str]) -> List[str]:
+        """Ask the LLM once for up to 3 ICD-10-CM search phrases with the same
+        meaning as the term. Phrases that look like codes, repeat a query
+        already run, or are overlong are discarded."""
+        prompt = (_rewrite_prompt()
+                  .replace("{term}", term)
+                  .replace("{status}", status)
+                  .replace("{evidence}", _short(evidence or term, 400)))
+        try:
+            raw = self.client.complete(_SELECT_SYSTEM, prompt)  # type: ignore[union-attr]
+        except LLMError as e:
+            path.append(f"rewrite:llm_error:{_short(e, 80)}")
+            return []
+        m = _JSON_OBJ.search(raw or "")
+        try:
+            data = json.loads(m.group(0)) if m else None
+        except json.JSONDecodeError:
+            data = None
+        items = data.get("queries") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            path.append("rewrite:unparseable")
+            return []
+        seen = {q.lower() for q in tried}
+        out: List[str] = []
+        for q in items:
+            if not isinstance(q, str):
+                continue
+            q = " ".join(q.split())
+            if not q or len(q) > _REWRITE_MAX_CHARS or q.lower() in seen:
+                continue
+            if _CODE_LIKE.match(q):
+                path.append(f"rewrite:rejected_code_like:{_short(q, 20)}")
+                continue
+            seen.add(q.lower())
+            out.append(q)
+            if len(out) == _REWRITE_MAX:
+                break
+        path.append("rewrite:" + (" | ".join(out) if out else "none"))
+        return out
 
     @staticmethod
     def _parse_selection(raw: str):

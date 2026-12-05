@@ -5,7 +5,7 @@ Purpose: the pipeline. run(note) calls each engine in order:
          (risk matches its word list against validated evidence spans).
 Input:   a clinical note (str), optional Settings
 Output:  MedExtractResponse (rich result with run metadata)
-Uses LLM: yes, through extraction and icd10
+Uses LLM: yes, through extraction, icd10 and the generated summaries
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from .config import Settings, settings as default_settings
 from .extraction import PROMPT_ID, run_extract_validated
 from .icd10 import Icd10Coder
 from .llm import get_client
-from .reporting import assess, build_summary
+from .reporting import assess, generate_summaries
 from .safety import validate_note
 from .schemas import MedExtractResponse, RunMeta
 
@@ -45,8 +45,11 @@ def run(
     if include_icd10:
         icd10_codes, tool_calls = Icd10Coder(cfg=cfg, client=client).code_result(result)
 
-    # 5. reporting: deterministic summary and risk / urgency
-    summary = build_summary(result) if include_summary else None
+    # 5. reporting: summaries from validated facts only (LLM-generated with
+    # citations, or the template) and deterministic risk / urgency
+    summary = patient_summary = summary_detail = None
+    if include_summary:
+        summary, patient_summary, summary_detail = generate_summaries(result, client, cfg)
     risk_indicators, urgency = assess(result)
 
     # 6. output: the rich response with run metadata
@@ -58,10 +61,13 @@ def run(
         incoherent_dropped=outcome.grounding.incoherent_dropped,
         icd10_tool_calls=tool_calls,
         latency_ms=int((time.perf_counter() - t0) * 1000),
+        summary_mode=summary_detail.mode if summary_detail else None,
     )
     return MedExtractResponse(
         **result.model_dump(),
         summary=summary,
+        patient_summary=patient_summary,
+        summary_detail=summary_detail,
         risk_indicators=risk_indicators,
         urgency=urgency,
         icd10_codes=icd10_codes,

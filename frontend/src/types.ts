@@ -65,6 +65,41 @@ export interface RichIcd10 {
   resolution_path: string[];
 }
 
+// Generated summaries: every sentence cites the numbered validated facts it is
+// based on (see src/medextract/reporting/summary.py).
+export interface SummaryFact {
+  id: number;
+  category: string;
+  text: string;
+  status: FactStatus;
+}
+
+export interface SummarySentence {
+  sentence: string;
+  facts: number[];
+}
+
+export interface DroppedSentence {
+  field: string;
+  sentence: string;
+  reason: string;
+}
+
+export interface SummaryDetail {
+  mode: "llm" | "template";
+  facts: SummaryFact[];
+  clinician: SummarySentence[];
+  patient_en: SummarySentence[];
+  patient_ar: SummarySentence[];
+  dropped: DroppedSentence[];
+  fallbacks: string[];
+}
+
+export interface PatientSummary {
+  en: string | null;
+  ar: string | null;
+}
+
 export interface RichResponse {
   chief_complaint: RichFact | null;
   symptoms: RichFact[];
@@ -74,6 +109,8 @@ export interface RichResponse {
   procedures: RichFact[];
   follow_up: string | null;
   summary: string | null;
+  patient_summary: PatientSummary | null;
+  summary_detail: SummaryDetail | null;
   risk_indicators: RiskIndicator[];
   urgency: InternalUrgency | null;
   icd10_codes: RichIcd10[];
@@ -85,6 +122,7 @@ export interface RichResponse {
     incoherent_dropped: number;
     icd10_tool_calls: number;
     latency_ms: number;
+    summary_mode: "llm" | "template" | null;
   };
 }
 

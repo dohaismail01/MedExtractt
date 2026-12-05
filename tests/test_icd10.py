@@ -232,8 +232,10 @@ class _Source:
         self.results = results
         self.valid = {c.upper() for c in valid}
         self.validated = []
+        self.searches = []
 
     def search(self, query, code_type="CM", limit=5):
+        self.searches.append(query)
         return list(self.results.get(query.lower(), []))[:limit]
 
     def lookup(self, code):
@@ -245,7 +247,9 @@ class _Source:
 
 
 def _rag_cfg(**kw):
-    return get_settings().model_copy(update={"icd10_mode": "rag", **kw})
+    # Query rewriting is off here so these tests pin the selection step alone;
+    # the rewrite tests below turn it on.
+    return get_settings().model_copy(update={"icd10_mode": "rag", "icd10_rewrite": False, **kw})
 
 
 def _run(llm_output, results=None, valid=None, **cfg_kw):
@@ -480,3 +484,171 @@ def test_shared_combination_code_is_recorded():
     assert [c.code for c in codes] == ["E11.65", "E11.65"]
     assert not any(p.startswith("shared_code_with") for p in codes[0].resolution_path)
     assert codes[1].resolution_path[-1] == f"shared_code_with:{dm}"
+
+
+# ---------------------------------------------------------------- query rewriting
+HBP = "high blood pressure"
+HBP_CANDS = [Candidate("R03.0", "Elevated blood-pressure reading, without diagnosis of hypertension", 0.7)]
+HTN_CANDS = [Candidate("I10", "Essential (primary) hypertension", 0.95)]
+HBP_RESULTS = {HBP: HBP_CANDS, "essential hypertension": HTN_CANDS}
+HBP_VALID = {"R03.0", "I10"}
+
+
+def _rewrite_run(outputs, results=None, valid=None, **cfg_kw):
+    src = _Source(results if results is not None else HBP_RESULTS,
+                  valid if valid is not None else HBP_VALID)
+    client = _Capture(outputs)
+    cfg = _rag_cfg(icd10_rewrite=True, **cfg_kw)
+    c = Icd10Coder(source=src, cfg=cfg, client=client).resolve(
+        HBP, Icd10Tools(src), evidence="History of high blood pressure")
+    return c, client, src
+
+
+def test_rewrite_finds_the_code_after_none():
+    c, client, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "reading only"},
+        {"queries": ["essential hypertension"]},
+        {"index": 2, "confidence": 0.9, "reason": "same condition"},
+    ])
+    assert c.code == "I10" and c.needs_review is False
+    assert client.calls == 3
+    assert "rewrite:essential hypertension" in c.resolution_path
+    assert "rewrite:new_candidates:1" in c.resolution_path
+    # the second selection sees the merged, deduplicated list
+    assert "1. R03.0" in client.prompts[2] and "2. I10" in client.prompts[2]
+    assert src.validated == ["I10"]
+    assert c.resolution_path[-1] == "accept"
+
+
+def test_rewrite_after_low_confidence_pick():
+    c, client, _ = _rewrite_run([
+        {"index": 1, "confidence": 0.3, "reason": "unsure"},
+        {"queries": ["essential hypertension"]},
+        {"index": 2, "confidence": 0.85, "reason": "same condition"},
+    ])
+    assert c.code == "I10"
+    assert any(p.startswith("reject:low_confidence") for p in c.resolution_path)
+    assert client.calls == 3
+
+
+def test_rewrite_runs_when_nothing_was_retrieved():
+    results = {"essential hypertension": HTN_CANDS}
+    c, client, _ = _rewrite_run([
+        {"queries": ["essential hypertension"]},
+        {"index": 1, "confidence": 0.9, "reason": "x"},
+    ], results=results)
+    assert c.code == "I10" and client.calls == 2
+
+
+def test_rewrite_finds_nothing_abstains():
+    c, client, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "none fit"},
+        {"queries": ["blood pressure disorder", "raised arterial pressure"]},
+    ])
+    assert c.code is None and c.needs_review is True
+    assert "rewrite:new_candidates:0" in c.resolution_path
+    assert c.resolution_path[-1] == "abstain"
+    assert client.calls == 2  # no second selection without new candidates
+    assert src.validated == []
+
+
+def test_rewrite_low_confidence_kept_when_nothing_new():
+    c, _, _ = _rewrite_run([
+        {"index": 1, "confidence": 0.3, "reason": "unsure"},
+        {"queries": []},
+    ])
+    assert c.code is None and c.confidence == 0.3
+    assert "rewrite:none" in c.resolution_path
+
+
+def test_rewrite_cannot_produce_code_outside_candidates():
+    # The second selection names a code that was never retrieved: rejected.
+    c, _, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": ["essential hypertension"]},
+        {"index": 2, "code": "I11.9", "confidence": 0.95, "reason": "x"},
+    ])
+    assert c.code is None
+    assert any(p.startswith("reject:code_not_in_candidates") for p in c.resolution_path)
+    assert src.validated == []
+    # ... and an index past the merged list is rejected too
+    c, _, _ = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": ["essential hypertension"]},
+        {"index": 3, "confidence": 0.95, "reason": "x"},
+    ])
+    assert c.code is None and "llm_select:index_out_of_range:3" in c.resolution_path
+
+
+def test_rewrite_discards_code_like_phrases():
+    c, _, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": ["I10", "i10.9"]},
+    ])
+    assert c.code is None
+    assert all(q.upper() not in {"I10", "I10.9"} for q in src.searches)
+    assert any(p.startswith("rewrite:rejected_code_like") for p in c.resolution_path)
+
+
+def test_rewrite_at_most_three_phrases_and_one_round():
+    queries = ["a one", "b two", "c three", "d four"]
+    results = {HBP: HBP_CANDS, **{q: [] for q in queries}}
+    c, client, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": queries},
+    ], results=results, max_icd10_tool_calls_per_term=10)
+    assert src.searches == [HBP, "a one", "b two", "c three"]
+    rewrite_prompts = [p for p in client.prompts if "search phrases" in p]
+    assert len(rewrite_prompts) == 1
+
+
+def test_rewrite_respects_per_term_limit():
+    # per-term budget 3: 1 initial retrieval + 1 rewrite retrieval, leaving one
+    # call to validate the pick.
+    c, _, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": ["essential hypertension", "primary hypertension"]},
+        {"index": 2, "confidence": 0.9, "reason": "x"},
+    ], max_icd10_tool_calls_per_term=3)
+    assert src.searches == [HBP, "essential hypertension"]
+    assert "budget_exhausted" in c.resolution_path
+    assert c.code == "I10" and src.validated == ["I10"]
+
+
+def test_rewrite_respects_per_note_limit():
+    c, _, src = _rewrite_run([
+        {"index": None, "confidence": 0.0, "reason": "x"},
+        {"queries": ["essential hypertension"]},
+    ], max_icd10_tool_calls_per_note=2)
+    assert src.searches == [HBP]  # no rewrite retrieval: only the validation call is left
+    assert c.code is None and "budget_exhausted" in c.resolution_path
+
+
+def test_rewrite_llm_error_abstains():
+    class FailSecond(_Capture):
+        def complete(self, system, user):
+            if self.calls >= 1:
+                self.calls += 1
+                raise LLMError("down")
+            return super().complete(system, user)
+
+    src = _Source(HBP_RESULTS, HBP_VALID)
+    client = FailSecond([{"index": None, "confidence": 0.0, "reason": "x"}])
+    c = Icd10Coder(source=src, cfg=_rag_cfg(icd10_rewrite=True), client=client).resolve(
+        HBP, Icd10Tools(src))
+    assert c.code is None
+    assert any(p.startswith("rewrite:llm_error") for p in c.resolution_path)
+
+
+def test_rewrite_off_keeps_single_selection():
+    src = _Source(HBP_RESULTS, HBP_VALID)
+    client = _Capture([{"index": None, "confidence": 0.0, "reason": "x"},
+                       {"queries": ["essential hypertension"]}])
+    c = Icd10Coder(source=src, cfg=_rag_cfg(icd10_rewrite=False), client=client).resolve(
+        HBP, Icd10Tools(src))
+    assert c.code is None and client.calls == 1
+    assert not any(p.startswith("rewrite") for p in c.resolution_path)
+
+
+def test_rewrite_is_on_by_default():
+    assert get_settings().model_fields["icd10_rewrite"].default is True

@@ -15,6 +15,7 @@ import FactList from "./components/FactList";
 import MedicationTable from "./components/MedicationTable";
 import Icd10Panel from "./components/Icd10Panel";
 import UrgencyBadge from "./components/UrgencyBadge";
+import SummaryPanel from "./components/SummaryPanel";
 
 const SAMPLE = `Patient presents with severe chest pain radiating to the left arm, associated with shortness of breath. Denies fever. History of hypertension and type 2 diabetes. Started on aspirin 81 mg daily and metoprolol. ECG ordered. Follow up in 2 weeks.`;
 
@@ -184,14 +185,11 @@ export default function App() {
                 </div>
               </div>
 
-              {result.summary && (
-                <section className="rounded-lg border border-slate-200 bg-white p-4">
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Summary
-                  </h3>
-                  <p className="text-sm text-slate-700">{result.summary}</p>
-                </section>
-              )}
+              <SummaryPanel
+                summary={result.summary}
+                patient={result.patient_summary}
+                detail={result.summary_detail}
+              />
 
               {result.chief_complaint && (
                 <section className="rounded-lg border border-slate-200 bg-white p-4">

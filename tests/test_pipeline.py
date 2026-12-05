@@ -922,3 +922,189 @@ def test_consistency_metrics():
     assert agg["fully_identical_rate"] == 0.5
     assert agg["icd10_code_set_agreement"] == 0.5
     assert agg["urgency_agreement"] == 0.5
+
+
+# ---- generated summaries (reporting/summary.py) ----
+from medextract.reporting.summary import generate_summaries, number_facts, sentence_support
+
+
+def _sum_cfg(**kw):
+    return get_settings().model_copy(update={"summary_mode": "llm", **kw})
+
+
+def _sum_result():
+    def f(text, status=Status.PRESENT):
+        return ClinicalFact(text=text, status=status, evidence=Evidence(text=text))
+    from medextract.schemas import Medication
+    return ExtractionResult(
+        symptoms=[f("chest pain"), f("fever", Status.NEGATED)],               # 1, 2
+        medical_history=[f("hypertension", Status.FAMILY_HISTORY)],           # 3
+        medications=[Medication(name="aspirin", dose="81 mg", frequency="daily",
+                                evidence=Evidence(text="aspirin 81 mg daily"))],  # 4
+    )
+
+
+AR_OK = {"sentence": "تعاني من ألم في الصدر.", "facts": [1]}
+
+
+def _gen(output, result=None, **kw):
+    client = ScriptedClient([output])
+    return (*generate_summaries(result or _sum_result(), client, _sum_cfg(**kw)), client)
+
+
+def test_summary_facts_are_numbered_with_status():
+    facts, support = number_facts(_sum_result())
+    assert [(f.id, f.text, f.status.value) for f in facts] == [
+        (1, "chest pain", "present"), (2, "fever", "negated"),
+        (3, "hypertension", "family_history"), (4, "aspirin (81 mg, daily)", "present")]
+    assert support[4] == "aspirin (81 mg, daily)"
+
+
+def test_summary_prompt_gets_facts_not_the_note():
+    class Capture(ScriptedClient):
+        def complete(self, system, user):
+            self.user = user
+            return super().complete(system, user)
+    client = Capture([{"clinician_summary": []}])
+    generate_summaries(_sum_result(), client, _sum_cfg())
+    assert "1. [symptom] chest pain (status: present)" in client.user
+    assert "2. [symptom] fever (status: negated)" in client.user
+    assert "{facts}" not in client.user and "<!--" not in client.user
+
+
+def test_summary_kept_sentence_with_citations():
+    summary, patient, detail, client = _gen({
+        "clinician_summary": [{"sentence": "Patient reports chest pain.", "facts": [1]},
+                              {"sentence": "Takes aspirin 81 mg daily.", "facts": [4]}],
+        "patient_summary_en": [{"sentence": "You have chest pain.", "facts": [1]}],
+        "patient_summary_ar": [AR_OK],
+    })
+    assert client.calls == 1
+    assert summary == "Patient reports chest pain. Takes aspirin 81 mg daily."
+    assert patient.en == "You have chest pain." and patient.ar == AR_OK["sentence"]
+    assert detail.mode == "llm" and detail.dropped == []
+    assert [s.facts for s in detail.clinician] == [[1], [4]]
+
+
+def test_summary_nonexistent_or_missing_citation_dropped():
+    summary, _, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient reports chest pain.", "facts": [1]},
+                              {"sentence": "Patient has diabetes.", "facts": [99]},
+                              {"sentence": "Chest pain noted.", "facts": []},
+                              {"sentence": "Chest pain again.", "facts": ["x"]}],
+        "patient_summary_ar": [{"sentence": "لديك سكري.", "facts": [7]}],
+    })
+    assert summary == "Patient reports chest pain."
+    reasons = {(d.field, d.reason) for d in detail.dropped}
+    assert ("clinician_summary", "unknown_fact") in reasons
+    assert ("clinician_summary", "no_citation") in reasons
+    assert ("patient_summary_ar", "unknown_fact") in reasons
+
+
+def test_summary_unsupported_claim_dropped():
+    summary, _, detail, _ = _gen({
+        "clinician_summary": [
+            {"sentence": "Patient reports chest pain.", "facts": [1]},
+            {"sentence": "Chest pain from myocardial infarction requiring urgent catheterization.",
+             "facts": [1]},
+        ],
+    })
+    assert summary == "Patient reports chest pain."
+    assert [d.reason for d in detail.dropped] == ["unsupported"]
+    assert "infarction" not in summary.lower()
+
+
+def test_summary_negated_fact_stated_as_present_dropped():
+    _, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient has a fever.", "facts": [2]},
+                              {"sentence": "Patient denies fever.", "facts": [2]}],
+        "patient_summary_en": [{"sentence": "You have a fever.", "facts": [2]},
+                               {"sentence": "You do not have a fever.", "facts": [2]}],
+    })
+    assert [s.sentence for s in detail.clinician] == ["Patient denies fever."]
+    assert patient.en == "You do not have a fever."
+    assert [d.reason for d in detail.dropped] == ["status_mismatch", "status_mismatch"]
+
+
+def test_summary_status_wording_family_and_affirmative():
+    _, _, detail, _ = _gen({
+        "clinician_summary": [
+            {"sentence": "Patient has hypertension.", "facts": [3]},          # relative's
+            {"sentence": "Family history of hypertension.", "facts": [3]},
+            {"sentence": "No chest pain.", "facts": [1]},                     # present fact negated
+        ],
+    })
+    assert [s.sentence for s in detail.clinician] == ["Family history of hypertension."]
+    assert [d.reason for d in detail.dropped] == ["status_mismatch", "status_mismatch"]
+
+
+def test_summary_arabic_is_citation_checked_only():
+    # The Arabic sentence is not content-checked, only its citation.
+    _, patient, detail, _ = _gen({"patient_summary_ar": [AR_OK]})
+    assert patient.ar == AR_OK["sentence"] and patient.en is None
+    assert detail.patient_ar[0].facts == [1]
+
+
+def test_summary_llm_error_falls_back_to_template():
+    class Boom:
+        def complete(self, system, user):
+            raise LLMError("provider down")
+    r = _sum_result()
+    summary, patient, detail = generate_summaries(r, Boom(), _sum_cfg())
+    assert summary == build_summary(r) and patient is None
+    assert detail.mode == "template" and detail.fallbacks[0].startswith("llm_error")
+
+
+def test_summary_unparseable_or_all_dropped_falls_back_to_template():
+    r = _sum_result()
+    summary, patient, detail, _ = _gen("not json", result=r)
+    assert summary == build_summary(r) and patient is None and detail.mode == "template"
+    summary, patient, detail, _ = _gen(
+        {"clinician_summary": [{"sentence": "Patient has sepsis.", "facts": [1]}]}, result=r)
+    assert summary == build_summary(r) and patient is None and detail.mode == "template"
+    assert detail.dropped[0].reason == "unsupported"
+
+
+def test_summary_clinician_part_falls_back_alone():
+    r = _sum_result()
+    summary, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient has sepsis.", "facts": [1]}],
+        "patient_summary_en": [{"sentence": "You have chest pain.", "facts": [1]}],
+    }, result=r)
+    assert summary == build_summary(r) and patient.en == "You have chest pain."
+    assert detail.mode == "llm" and "clinician_summary: no sentence kept" in detail.fallbacks
+
+
+def test_summary_template_mode_makes_no_llm_call():
+    r = _sum_result()
+    client = ScriptedClient(["{}"])
+    summary, patient, detail = generate_summaries(r, client, _sum_cfg(summary_mode="template"))
+    assert client.calls == 0 and summary == build_summary(r) and patient is None
+    assert detail.mode == "template"
+
+
+def test_summary_no_facts_makes_no_llm_call():
+    client = ScriptedClient(["{}"])
+    summary, patient, _ = generate_summaries(ExtractionResult(), client, _sum_cfg())
+    assert client.calls == 0 and summary is None and patient is None
+
+
+def test_sentence_support_ignores_filler_only():
+    assert sentence_support("The patient reports chest pain.", "chest pain") == 1.0
+    assert sentence_support("The patient was seen.", "chest pain") == 0.0
+
+
+def test_service_generated_summary_end_to_end(scripted_run):
+    gen = {
+        "clinician_summary": [{"sentence": "Chest pain with myocardial infarction.", "facts": [1, 4]}],
+        "patient_summary_en": [{"sentence": "You have chest pain.", "facts": [1]}],
+        "patient_summary_ar": [AR_OK],
+    }
+    resp, client = scripted_run(NOTE, [NOTE_OUTPUT, gen], include_icd10=False,
+                                cfg=_sum_cfg())
+    assert resp.summary == "Chest pain with myocardial infarction."
+    assert resp.meta.summary_mode == "llm"
+    brief = to_brief(resp)
+    assert brief["summary"] == resp.summary
+    assert brief["patient_summary"] == {"en": "You have chest pain.", "ar": AR_OK["sentence"]}
+    assert resp.summary_detail.clinician[0].facts == [1, 4]

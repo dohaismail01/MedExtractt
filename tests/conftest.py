@@ -21,6 +21,10 @@ os.environ["MEDEXTRACT_LLM_BASE_URL"] = "http://test.invalid/v1"
 # runs in deterministic mode by default here. RAG selection is tested directly
 # with its own mocked client (tests/test_icd10.py).
 os.environ["MEDEXTRACT_ICD10_MODE"] = "deterministic"
+# Likewise the summary stage uses the template summary by default here; the
+# generated (LLM) summaries are tested with their own scripted output
+# (tests/test_pipeline.py, "generated summaries").
+os.environ["MEDEXTRACT_SUMMARY_MODE"] = "template"
 
 import pytest
 
