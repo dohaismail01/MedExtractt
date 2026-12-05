@@ -102,7 +102,9 @@ class SummarySentence(BaseModel):
 class DroppedSentence(BaseModel):
     field: str  # clinician_summary | patient_summary_en | patient_summary_ar
     sentence: str
-    reason: str  # no_citation | unknown_fact | unsupported | status_mismatch
+    # no_citation | bad_citation | uncovered_terms | uncited_fact | number_mismatch
+    # | negation_mismatch
+    reason: str
 
 
 class PatientSummary(BaseModel):

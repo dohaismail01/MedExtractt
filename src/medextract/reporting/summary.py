@@ -2,14 +2,21 @@
 Purpose: generated summaries. The LLM gets only the validated facts (numbered,
          with status), never the note, and writes a clinician summary and a
          patient summary in English and Arabic. Every sentence must cite facts.
-         Checks, per sentence:
-           1. citation: cites at least one fact, and only facts that exist;
-           2. support (English only): the existing coherence check of the
-              sentence against the text of its cited facts;
-           3. status (English only): a cited negated / family-history /
-              uncertain fact must be worded as absent / a relative's / possible,
-              and a sentence citing only affirmative facts may not negate them.
-         Arabic sentences get the citation check only.
+         Rules, per sentence (drop reason in brackets):
+           1. all: cites at least one fact [no_citation], and only facts that
+              exist [bad_citation];
+           2. clinician: after removing LINKING_WORDS, 100% of the remaining
+              words must appear in the text of the cited facts
+              (case-insensitive, simple plural/stem match) [uncovered_terms];
+           3. clinician + English patient: names no fact it does not cite
+              [uncited_fact];
+           4. all: every number appears in a cited fact (Arabic-Indic digits
+              normalised) [number_mismatch];
+           5. all: a cited negated fact needs a negation cue; a negation cue on
+              cited facts that are all present is dropped [negation_mismatch].
+         Patient summaries are not checked word by word (rule 2): a
+         plain-language paraphrase ("high blood pressure" for hypertension)
+         cannot be verified by word matching.
          A part with no sentence left falls back: the clinician summary to the
          template summary, a patient summary to None. If the LLM call fails or
          nothing is kept anywhere, the whole result is the template summary.
@@ -24,10 +31,9 @@ import json
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from ..config import Settings
-from ..grounding import coherence
 from ..llm import LLMClient, LLMError
 from ..schemas import (DroppedSentence, ExtractionResult, PatientSummary, Status, SummaryDetail,
                        SummaryFact, SummarySentence)
@@ -37,52 +43,34 @@ FIELDS = ("clinician_summary", "patient_summary_en", "patient_summary_ar")
 _SYSTEM = "You output only valid JSON. No markdown, no commentary."
 _JSON_OBJ = re.compile(r"\{.*\}", re.S)
 
-# Words a summary sentence uses around the facts that carry no clinical claim of
-# their own. They are removed before the coherence check so "The patient
-# reports chest pain" is judged on {chest, pain}. Status cue words are removed
-# too: the status check below handles them.
-_FILLER = {
-    "a", "an", "the", "and", "or", "but", "also", "as", "of", "in", "on", "at", "for",
-    "to", "by", "from", "with", "this", "that", "these", "those", "which", "who",
-    "it", "its", "is", "are", "was", "were", "be", "been", "being", "has", "have",
-    "had", "having", "do", "does", "did", "will", "would", "can", "there", "here",
-    "he", "she", "they", "him", "her", "his", "them", "their", "you", "your", "we",
-    "our", "patient", "patients", "person", "man", "woman", "male", "female",
-    "presents", "presented", "presenting", "present", "reports", "reported", "report",
-    "reporting", "complains", "complained", "complaint", "complaints", "chief", "main",
-    "noted", "notes", "note", "documented", "describes", "described", "mentions",
-    "says", "said", "told", "states", "stated", "shows", "showed", "found", "including",
-    "includes", "include", "such", "other", "currently", "current", "now", "today",
-    "symptom", "symptoms", "sign", "signs", "condition", "conditions", "problem",
-    "problems", "diagnosis", "diagnoses", "diagnosed", "medication", "medications",
-    "medicine", "medicines", "drug", "drugs", "taking", "takes", "take", "taken",
-    "started", "starting", "prescribed", "given", "receives", "receiving", "received",
-    "procedure", "procedures", "performed", "underwent", "undergo", "done", "had",
-    "plan", "planned", "follow", "followup", "up", "history", "past", "previous",
-    "previously", "prior", "before", "known", "experiences", "experiencing",
-    "experienced", "feel", "feels", "feeling", "felt", "visit", "doctor", "doctors",
-    "team", "care", "includes",
-    # status cues (checked separately)
-    "no", "not", "denies", "denied", "deny", "denying", "without", "absent",
-    "negative", "none", "never", "ruled", "out", "free", "don", "doesn", "didn",
-    "isn", "wasn", "family", "relative", "relatives", "mother", "father", "brother",
-    "sister", "sibling", "siblings", "parent", "parents", "grandmother", "grandfather",
-    "aunt", "uncle", "son", "daughter", "maternal", "paternal", "possible", "possibly",
-    "may", "might", "could", "suspected", "suspect", "likely", "probable", "probably",
-    "uncertain", "unclear", "questionable", "considered", "consider",
-}
+# Linking words (rule 2). A clinician sentence may use these around the facts;
+# they are removed before the coverage check, and every other word must come
+# from the cited facts. Negation words are listed here because rule 5 checks
+# them. Numbers are left to rule 4.
+LINKING_WORDS = frozenset({
+    # from the specification
+    "patient", "patients", "reports", "reported", "presents", "presented",
+    "complains", "denies", "denied", "history", "of", "currently", "takes",
+    "taking", "was", "were", "has", "had", "with", "and", "no", "not", "on", "for",
+    "the", "a", "an", "is", "are", "also", "treated", "started", "given",
+    # grammar and structure words
+    "in", "at", "to", "by", "from", "as", "or", "but", "be", "been", "have",
+    "he", "she", "they", "his", "her", "their", "this", "that", "which", "who",
+    "it", "its", "any", "does", "did", "do", "without", "negative", "report",
+    "presenting", "complaining", "chief", "complaint", "diagnosis", "diagnosed",
+    "noted", "documented", "past", "prior", "known", "plan", "will",
+})
 
-_NEGATION = re.compile(
-    r"\b(no|not|denies|denied|deny|denying|without|absent|negative|none|never|"
-    r"ruled out|free of)\b|n't\b", re.I)
-_FAMILY = re.compile(
-    r"\b(family|relatives?|mother|father|brother|sister|siblings?|parents?|"
-    r"grandmother|grandfather|grandparents?|aunt|uncle|son|daughter|maternal|"
-    r"paternal|cousin)\b", re.I)
-_UNCERTAIN = re.compile(
-    r"\b(possible|possibly|may|might|could|suspected|suspect|likely|probable|"
-    r"probably|uncertain|unclear|questionable|query|considered|consider|"
-    r"cannot be excluded|rule out)\b", re.I)
+# Negation cues (rule 5). English: the specified words plus the "n't"
+# contraction. Arabic: the specified words plus their feminine forms
+# (ليست, تنفي); a leading conjunction و / ف is ignored.
+_NEG_EN = re.compile(r"\b(no|not|denies|denied|without|negative)\b|n't\b", re.I)
+_NEG_AR = {"لا", "لم", "ليس", "ليست", "ينفي", "تنفي", "بدون"}
+_AR_WORD = re.compile(r"[\u0621-\u064A\u064B-\u0652]+")
+_AR_DIACRITICS = re.compile(r"[\u064B-\u0652]")
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_EN_WORD = re.compile(r"[a-z]+|\d+(?:\.\d+)?")
 
 
 @lru_cache
@@ -163,35 +151,92 @@ def _ids(raw_ids) -> Optional[List[int]]:
 
 
 # ---- checks ---------------------------------------------------------------
-def sentence_support(sentence: str, cited_text: str, token_fuzz: int = 85) -> float:
-    """Coherence of a sentence against the text of its cited facts, after
-    removing summary filler and status cue words."""
-    words = re.findall(r"[A-Za-z0-9]+", sentence)
-    content = " ".join(w for w in words if w.lower() not in _FILLER)
-    if not content.strip():
-        return 0.0  # nothing clinical in the sentence: nothing to support it
-    return coherence(content, cited_text, token_fuzz)
+def _stem(word: str) -> str:
+    """Simple plural / suffix stem: pains->pain, fevers->fever, radiating->radiat."""
+    for suffix, repl in (("ies", "y"), ("es", ""), ("s", ""), ("ing", ""), ("ed", "")):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)] + repl
+    return word
 
 
-def status_ok(sentence: str, cited: List[SummaryFact]) -> bool:
-    """A negated / family-history / uncertain fact must keep its status in the
-    wording; a sentence citing only affirmative facts may not negate them."""
-    statuses = {f.status for f in cited}
-    if Status.NEGATED in statuses and not _NEGATION.search(sentence):
-        return False
-    if Status.FAMILY_HISTORY in statuses and not _FAMILY.search(sentence):
-        return False
-    if Status.UNCERTAIN in statuses and not _UNCERTAIN.search(sentence):
-        return False
-    if Status.NEGATED not in statuses and _NEGATION.search(sentence):
-        return False
+def _stems(text: str) -> List[str]:
+    return [_stem(w) for w in _EN_WORD.findall(text.lower())]
+
+
+def numbers(text: str) -> List[str]:
+    """Numbers in a text, Arabic-Indic digits normalised to 0-9."""
+    return _NUMBER.findall(text.translate(_DIGITS))
+
+
+def uncovered_terms(sentence: str, cited_text: str) -> List[str]:
+    """Rule 2: words of a clinician sentence that are neither linking words,
+    numbers, nor found (by stem) in the text of its cited facts."""
+    covered: Set[str] = set(_stems(cited_text))
+    out: List[str] = []
+    for w in _EN_WORD.findall(sentence.lower()):
+        if w in LINKING_WORDS or w[0].isdigit():
+            continue
+        if _stem(w) not in covered:
+            out.append(w)
+    return out
+
+
+def _phrase(f: SummaryFact) -> str:
+    # medications are numbered as "name (dose, frequency)"; match on the name
+    return f.text.split(" (")[0] if f.category == "medication" else f.text
+
+
+def _contains(haystack: List[str], needle: List[str]) -> bool:
+    n = len(needle)
+    return n > 0 and any(haystack[i:i + n] == needle for i in range(len(haystack) - n + 1))
+
+
+def uncited_facts(sentence: str, cited: List[SummaryFact],
+                  facts: List[SummaryFact]) -> List[SummaryFact]:
+    """Rule 3: facts the sentence names without citing them. A fact whose text
+    is part of a cited fact's text (e.g. the chief complaint repeated as a
+    symptom) does not count."""
+    sent = _stems(sentence)
+    cited_ids = {f.id for f in cited}
+    cited_phr = [_stems(_phrase(f)) for f in cited]
+    out = []
+    for f in facts:
+        if f.id in cited_ids:
+            continue
+        ph = _stems(_phrase(f))
+        if any(_contains(c, ph) for c in cited_phr):
+            continue
+        if _contains(sent, ph):
+            out.append(f)
+    return out
+
+
+def has_negation(sentence: str, arabic: bool) -> bool:
+    if not arabic:
+        return bool(_NEG_EN.search(sentence))
+    for w in _AR_WORD.findall(sentence):
+        w = _AR_DIACRITICS.sub("", w)
+        if w in _NEG_AR or (len(w) > 2 and w[0] in "وف" and w[1:] in _NEG_AR):
+            return True
+    return False
+
+
+def negation_ok(sentence: str, cited: List[SummaryFact], arabic: bool) -> bool:
+    """Rule 5: a cited negated fact needs a cue; facts that are all present may
+    not carry one."""
+    neg = has_negation(sentence, arabic)
+    if any(f.status == Status.NEGATED for f in cited):
+        return neg
+    if all(f.status == Status.PRESENT for f in cited):
+        return not neg
     return True
 
 
 def check_sentences(items: list, field: str, facts: List[SummaryFact],
-                    support: Dict[int, str], cfg: Settings,
-                    english: bool) -> Tuple[List[SummarySentence], List[DroppedSentence]]:
+                    support: Dict[int, str]) -> Tuple[List[SummarySentence], List[DroppedSentence]]:
     by_id = {f.id: f for f in facts}
+    clinician = field == "clinician_summary"
+    arabic = field == "patient_summary_ar"
     kept: List[SummarySentence] = []
     dropped: List[DroppedSentence] = []
 
@@ -210,17 +255,23 @@ def check_sentences(items: list, field: str, facts: List[SummaryFact],
             drop("no_citation")
             continue
         if any(i not in by_id for i in ids):
-            drop("unknown_fact")
+            drop("bad_citation")
             continue
         cited = [by_id[i] for i in ids]
-        if english:
-            cited_text = " ".join(support[i] for i in ids)
-            if sentence_support(sentence, cited_text, cfg.coherence_token_fuzz) < cfg.coherence_min_coverage:
-                drop("unsupported")
-                continue
-            if not status_ok(sentence, cited):
-                drop("status_mismatch")
-                continue
+        cited_text = " ".join(support[i] for i in ids)
+        if clinician and uncovered_terms(sentence, cited_text):
+            drop("uncovered_terms")
+            continue
+        if not arabic and uncited_facts(sentence, cited, facts):
+            drop("uncited_fact")
+            continue
+        allowed = set(numbers(cited_text))
+        if any(n not in allowed for n in numbers(sentence)):
+            drop("number_mismatch")
+            continue
+        if not negation_ok(sentence, cited, arabic):
+            drop("negation_mismatch")
+            continue
         kept.append(SummarySentence(sentence=sentence, facts=ids))
     return kept, dropped
 
@@ -257,10 +308,10 @@ def generate_summaries(result: ExtractionResult, client: Optional[LLMClient],
         return _template(result, facts, ["unparseable"])
 
     detail = SummaryDetail(mode="llm", facts=facts)
-    for field, attr, english in (("clinician_summary", "clinician", True),
-                                 ("patient_summary_en", "patient_en", True),
-                                 ("patient_summary_ar", "patient_ar", False)):
-        kept, dropped = check_sentences(parsed[field], field, facts, support, cfg, english)
+    for field, attr in (("clinician_summary", "clinician"),
+                        ("patient_summary_en", "patient_en"),
+                        ("patient_summary_ar", "patient_ar")):
+        kept, dropped = check_sentences(parsed[field], field, facts, support)
         setattr(detail, attr, kept)
         detail.dropped.extend(dropped)
         if not kept:

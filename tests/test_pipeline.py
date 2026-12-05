@@ -925,7 +925,8 @@ def test_consistency_metrics():
 
 
 # ---- generated summaries (reporting/summary.py) ----
-from medextract.reporting.summary import generate_summaries, number_facts, sentence_support
+from medextract.reporting.summary import (LINKING_WORDS, generate_summaries, number_facts, numbers,
+                                          uncovered_terms)
 
 
 def _sum_cfg(**kw):
@@ -996,9 +997,9 @@ def test_summary_nonexistent_or_missing_citation_dropped():
     })
     assert summary == "Patient reports chest pain."
     reasons = {(d.field, d.reason) for d in detail.dropped}
-    assert ("clinician_summary", "unknown_fact") in reasons
+    assert ("clinician_summary", "bad_citation") in reasons
     assert ("clinician_summary", "no_citation") in reasons
-    assert ("patient_summary_ar", "unknown_fact") in reasons
+    assert ("patient_summary_ar", "bad_citation") in reasons
 
 
 def test_summary_unsupported_claim_dropped():
@@ -1010,7 +1011,7 @@ def test_summary_unsupported_claim_dropped():
         ],
     })
     assert summary == "Patient reports chest pain."
-    assert [d.reason for d in detail.dropped] == ["unsupported"]
+    assert [d.reason for d in detail.dropped] == ["uncovered_terms"]
     assert "infarction" not in summary.lower()
 
 
@@ -1023,19 +1024,7 @@ def test_summary_negated_fact_stated_as_present_dropped():
     })
     assert [s.sentence for s in detail.clinician] == ["Patient denies fever."]
     assert patient.en == "You do not have a fever."
-    assert [d.reason for d in detail.dropped] == ["status_mismatch", "status_mismatch"]
-
-
-def test_summary_status_wording_family_and_affirmative():
-    _, _, detail, _ = _gen({
-        "clinician_summary": [
-            {"sentence": "Patient has hypertension.", "facts": [3]},          # relative's
-            {"sentence": "Family history of hypertension.", "facts": [3]},
-            {"sentence": "No chest pain.", "facts": [1]},                     # present fact negated
-        ],
-    })
-    assert [s.sentence for s in detail.clinician] == ["Family history of hypertension."]
-    assert [d.reason for d in detail.dropped] == ["status_mismatch", "status_mismatch"]
+    assert [d.reason for d in detail.dropped] == ["negation_mismatch", "negation_mismatch"]
 
 
 def test_summary_arabic_is_citation_checked_only():
@@ -1062,7 +1051,7 @@ def test_summary_unparseable_or_all_dropped_falls_back_to_template():
     summary, patient, detail, _ = _gen(
         {"clinician_summary": [{"sentence": "Patient has sepsis.", "facts": [1]}]}, result=r)
     assert summary == build_summary(r) and patient is None and detail.mode == "template"
-    assert detail.dropped[0].reason == "unsupported"
+    assert detail.dropped[0].reason == "uncovered_terms"
 
 
 def test_summary_clinician_part_falls_back_alone():
@@ -1089,9 +1078,105 @@ def test_summary_no_facts_makes_no_llm_call():
     assert client.calls == 0 and summary is None and patient is None
 
 
-def test_sentence_support_ignores_filler_only():
-    assert sentence_support("The patient reports chest pain.", "chest pain") == 1.0
-    assert sentence_support("The patient was seen.", "chest pain") == 0.0
+def test_summary_linking_words_do_not_cause_drops():
+    _, _, detail, _ = _gen({"clinician_summary": [
+        {"sentence": "The patient reports chest pain.", "facts": [1]},
+        {"sentence": "Patient denies fever.", "facts": [2]},
+        {"sentence": "Currently taking aspirin 81 mg daily.", "facts": [4]},
+    ]})
+    assert len(detail.clinician) == 3 and detail.dropped == []
+    assert uncovered_terms("The patient reports chest pains.", "chest pain") == []
+    assert {"patient", "reports", "denies", "treated"} <= LINKING_WORDS
+
+
+def test_summary_invented_medical_word_dropped():
+    _, _, detail, _ = _gen({"clinician_summary": [
+        {"sentence": "Patient reports chest pain.", "facts": [1]},
+        {"sentence": "Patient reports chest pain and diaphoresis.", "facts": [1]},
+    ]})
+    assert [d.reason for d in detail.dropped] == ["uncovered_terms"]
+    assert uncovered_terms("Chest pain and diaphoresis.", "chest pain") == ["diaphoresis"]
+
+
+def test_summary_sentence_naming_uncited_fact_dropped():
+    _, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient reports chest pain.", "facts": [1]}],
+        "patient_summary_en": [
+            {"sentence": "You have chest pain and you take aspirin.", "facts": [1]},
+            {"sentence": "You have chest pain.", "facts": [1]},
+        ],
+    })
+    assert patient.en == "You have chest pain."
+    assert [(d.field, d.reason) for d in detail.dropped] == [("patient_summary_en", "uncited_fact")]
+
+
+def test_summary_repeated_fact_text_is_not_uncited():
+    # the chief complaint repeated as a symptom: citing one does not make the
+    # other an uncited fact
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(
+        chief_complaint=CF(text="chest pain", evidence=Evidence(text="chest pain")),
+        symptoms=[CF(text="chest pain", evidence=Evidence(text="chest pain"))])
+    summary, _, detail, _ = _gen(
+        {"clinician_summary": [{"sentence": "Chest pain.", "facts": [1]}]}, result=r)
+    assert summary == "Chest pain." and detail.dropped == []
+
+
+def test_summary_wrong_dose_dropped():
+    _, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Takes aspirin 325 mg daily.", "facts": [4]},
+                              {"sentence": "Takes aspirin 81 mg daily.", "facts": [4]}],
+        "patient_summary_en": [{"sentence": "You take 325 mg of aspirin each day.", "facts": [4]}],
+    })
+    assert [s.sentence for s in detail.clinician] == ["Takes aspirin 81 mg daily."]
+    assert [d.reason for d in detail.dropped] == ["number_mismatch", "number_mismatch"]
+    assert patient is None or patient.en is None
+
+
+def test_summary_no_fever_for_present_fact_dropped():
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(symptoms=[CF(text="fever", evidence=Evidence(text="fever"))])
+    _, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "No fever.", "facts": [1]},
+                              {"sentence": "Patient reports fever.", "facts": [1]}],
+        "patient_summary_en": [{"sentence": "You do not have a fever.", "facts": [1]}],
+        "patient_summary_ar": [{"sentence": "لا تعاني من الحمى.", "facts": [1]}],
+    }, result=r)
+    assert [s.sentence for s in detail.clinician] == ["Patient reports fever."]
+    assert patient is None
+    assert [d.reason for d in detail.dropped] == ["negation_mismatch"] * 3
+
+
+def test_summary_patient_paraphrase_kept():
+    from medextract.schemas import ClinicalFact as CF
+    r = ExtractionResult(medical_history=[
+        CF(text="hypertension", status=Status.HISTORICAL, evidence=Evidence(text="hypertension"))])
+    summary, patient, detail, _ = _gen({
+        "clinician_summary": [{"sentence": "Patient has high blood pressure.", "facts": [1]}],
+        "patient_summary_en": [{"sentence": "You have had high blood pressure.", "facts": [1]}],
+    }, result=r)
+    # the clinician sentence must use the fact's words; the patient one may paraphrase
+    assert patient.en == "You have had high blood pressure."
+    assert [(d.field, d.reason) for d in detail.dropped] == [("clinician_summary", "uncovered_terms")]
+
+
+def test_summary_arabic_wrong_digit_dropped():
+    _, patient, detail, _ = _gen({"patient_summary_ar": [
+        {"sentence": "تتناول الأسبرين ٣٢٥ ملغ يوميا.", "facts": [4]},
+        {"sentence": "تتناول الأسبرين ٨١ ملغ يوميا.", "facts": [4]},
+    ]})
+    assert patient.ar == "تتناول الأسبرين ٨١ ملغ يوميا."
+    assert [(d.field, d.reason) for d in detail.dropped] == [("patient_summary_ar", "number_mismatch")]
+    assert numbers("٨١ ملغ") == ["81"]
+
+
+def test_summary_arabic_negation_cue_for_negated_fact():
+    _, patient, detail, _ = _gen({"patient_summary_ar": [
+        {"sentence": "تعاني من الحمى.", "facts": [2]},
+        {"sentence": "وليس لديك حمى.", "facts": [2]},
+    ]})
+    assert patient.ar == "وليس لديك حمى."
+    assert [d.reason for d in detail.dropped] == ["negation_mismatch"]
 
 
 def test_service_generated_summary_end_to_end(scripted_run):
