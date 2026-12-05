@@ -1853,5 +1853,6 @@ def test_clinician_status_words(sentence, ids, ok):
 def test_recheck_summaries_on_stored_report():
     from pathlib import Path
     from eval.evaluate import recheck_summaries
-    res = recheck_summaries(Path("eval/reports/summaries_20261205T153922Z.json"))
+    root = Path(__file__).resolve().parents[1]
+    res = recheck_summaries(root / "eval/reports/summaries_20261205T153922Z.json")
     assert res["by_field"]["clinician_summary"] == {"dropped_then": 15, "kept_now": 10}
