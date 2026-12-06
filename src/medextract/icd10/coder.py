@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..config import Settings
-from ..llm import LLMClient, LLMError
+from ..llm import JSON_SYSTEM, LLMClient, LLMError
 from ..schemas import ClinicalFact, ExtractionResult, ICD10Suggestion, Status
 from .source import Candidate, Icd10Source, Icd10Tools, get_source
 
@@ -43,7 +43,7 @@ _QUALIFIERS = re.compile(
 # returns matches in its own order, so a small pool can miss the common code
 # (e.g. "hypertension" -> I10 is not in the first 7 hits).
 _RAG_POOL = 20
-_SELECT_SYSTEM = "You output only valid JSON. No markdown, no commentary."
+_SELECT_SYSTEM = JSON_SYSTEM
 _JSON_OBJ = re.compile(r"\{.*\}", re.S)
 # Query rewriting: at most this many phrases, each at most this long. A phrase
 # shaped like an ICD-10 code is discarded so the model cannot steer retrieval
