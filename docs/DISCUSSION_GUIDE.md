@@ -102,7 +102,7 @@ validated; not fully repeatable; free APIs, so public/test data only. Not a medi
    (README §8, "Live re-runs to do").
 4. Paste TC11: E11.65 (combination code), not E11.9.
 5. Show the Arabic patient summary tab.
-6. `pytest -q`: 246 offline tests.
+6. `pytest -q`: 250 offline tests.
 
 ## 5. Split the files, then swap
 

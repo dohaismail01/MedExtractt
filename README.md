@@ -43,7 +43,7 @@ The numbers above come from the reports, which ran before four fixes made later 
 | 1 | Clear idea and purpose | Structure clinical notes fast, without invented facts or codes | [Idea](#2-idea-and-purpose) |
 | 2 | Integrated generative AI model | NVIDIA `nemotron-3.5-super-vl-120b-a12b` (thinking off) for extraction, repair, ICD-10 selection and query rewriting, and the generated summaries; same-model fallback on OpenRouter; compared with `gpt-oss-120b` | [Model selection](#5-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [Quick start](#3-quick-start), [Architecture](#4-architecture) |
-| 4 | Techniques | Prompt engineering, RAG for ICD-10 with query rewriting, schema validation and repair, evidence grounding, generated summaries (EN/AR) checked against the facts they cite | [Techniques](#6-genai-techniques) |
+| 4 | Techniques | Prompt engineering, RAG for ICD-10 with query rewriting, schema validation and repair, evidence grounding, generated summaries (EN/AR) checked against the facts they cite, an untrusted-input guard against prompt injection | [Techniques](#6-genai-techniques) |
 | 5 | Test cases; quality, relevance, consistency | 12 test cases, 250 automated tests, an evaluation report for each measure on expert-labelled MACCROBAT case reports | [Test cases](#7-test-cases), [Evaluation](#8-evaluation) |
 | 6 | Model selection, architecture, implementation, limitations | One section each; sources in [Sources](#12-sources); exam prep in [`docs/DISCUSSION_GUIDE.md`](docs/DISCUSSION_GUIDE.md) | [Model selection](#5-model-selection), [Architecture](#4-architecture), [Implementation](#implementation), [Limitations](#10-limitations) |
 | 7 | Not a basic chatbot | A pipeline: output is validated, repaired and grounded in the note; codes come only from retrieved, re-checked candidates | [Architecture](#4-architecture) |
@@ -369,7 +369,7 @@ Rewriting fired twice and changed no outcome. For all five terms not coded corre
 
 Three runs, all integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes; each runs extraction, then the generated summaries:
 
-- **current pipeline, notes 11–20** (`summaries_20261206T190040Z.md`): summary prompt v3 (history wording, one status per sentence) and every fix in [Changes after the reported runs](#changes-after-the-reported-runs). These notes shaped the status-word fix, so this run measures the current pipeline, not held-out performance; a fresh held-out run on notes 21–30 is still to do. Extraction re-ran as well, so the facts differ from the earlier run (188 vs 177).
+- **current pipeline, notes 11–20** (`summaries_20261206T190040Z.md`): summary prompt v3 (history wording, one status per sentence) and every fix in [Changes after the reported runs](#changes-after-the-reported-runs) except the untrusted-input guard, which came after this run (extraction prompt `final-v2`). These notes shaped the status-word fix, so this run measures the current pipeline, not held-out performance; a fresh held-out run on notes 21–30 is still to do. Extraction re-ran as well, so the facts differ from the earlier run (188 vs 177).
 - **notes 11–20 at the time** (`summaries_20261205T153922Z.md`): prompt v2 and the checks as they were then; these notes had not been looked at while the checks were designed.
 - **development run, notes 1–10** (`summaries_20261205T145851Z.md`): the earlier checks, before the fixes.
 
@@ -457,7 +457,7 @@ Four fixes for the weaknesses above, made after the reports were generated. What
 | List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept. Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). |
 | Status words in clinician summaries ("present", "negated", "absent", "performed", "underwent"); "negated" and "absent" count as negation cues | `reporting/summary.py` | Offline re-check of the stored run on notes 11–20: **10 of 15** dropped clinician sentences now pass; the 5 still dropped add words that no fact states ("triggered by deep inspiration", "remained symptom-free for three years"). Patient drops unchanged (3, all correct). Lower bound: evidence spans are not stored. [`recheck_20261205T175005Z.md`](eval/reports/recheck_20261205T175005Z.md). A negated fact written as "present" still fails. |
 | Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. |
-| Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with all fixes above: [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
+| Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with the fixes above (before the untrusted-input guard): [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
 | Untrusted-input guard: one guarded system message, note in `<clinical_note>` tags, non-clinical text and instructions in the note ignored | `llm.py` (`JSON_SYSTEM`), `extraction/prompt.md` rule 11 (prompt id `final-v3`), summary, selection and rewrite prompts | 4 offline tests (`tests/test_prompt_guard.py`); no live report. |
 
 Live re-runs to do (API keys needed; each writes its own report):
@@ -467,7 +467,7 @@ python -m eval.evaluate testcases TC03 TC04 --sleep 2                           
 python -m eval.evaluate icd10 --mode rag --generic-probe on  --no-fallback --sleep 2  # compare with icd10_20261205T145457Z (10/2/3)
 python -m eval.evaluate icd10 --mode rag --generic-probe off --no-fallback --sleep 2
 python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --offset 20 --limit 10 --no-fallback --sleep 2  # fresh held-out notes 21–30
-python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd10-mode deterministic --sleep 2   # prompt final-v2 vs final
+python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd10-mode deterministic --sleep 2   # prompt final-v3 vs final
 ```
 
 ## 9. Future work
@@ -486,7 +486,7 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 - Small test sets: 30 expert-labelled case reports, 15 ICD-10 terms, 10 unseen notes for summaries (after a 10-note development run that shaped the checks) and 11 short test notes; results are not a general accuracy claim.
 - ICD-10 gold codes were chosen by the author (checked on NLM, not by a professional coder); summaries have no human rating of faithfulness or clarity.
 - MACCROBAT tags mentions (not patient facts) in long, formal case reports (not clinic notes), with minimal spans and keyword-based cleaning: see [Data](#data).
-- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompt `final-v2`) were checked offline; apart from the summaries re-run on notes 11–20, the live re-runs listed there are still to do.
+- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompts `final-v2` and `final-v3`, summary prompt v3) were checked offline; apart from the summaries re-run on notes 11–20, the live re-runs listed there are still to do.
 
 **Measured weak spots**
 - Not fully repeatable: the same note and settings can give different output ([Consistency](#consistency)).
@@ -522,7 +522,7 @@ MedExtract/
 │   ├── datasets/                # maccrobat_30.jsonl, icd10_gold.jsonl, grounding_maccrobat.jsonl
 │   └── reports/                 # the cited reports + README.md index (per-note records in runs/, not committed)
 ├── examples/test_cases.json     # TC01–TC11 inputs and outputs
-├── tests/                       # test_pipeline.py, test_icd10.py, test_api.py, conftest.py
+├── tests/                       # test_pipeline.py, test_icd10.py, test_api.py, test_prompt_guard.py, conftest.py
 └── frontend/                    # React UI
 ```
 
