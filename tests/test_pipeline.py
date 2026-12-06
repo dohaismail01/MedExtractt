@@ -427,7 +427,24 @@ def test_ground_accepts_cue_written_before_each_list_item():
     assert TC04_NOTE[ev.start:ev.end] == "denies chest pain, shortness of breath, and dizziness"
 
 
+@pytest.mark.parametrize("gap", ["...", "…", "... "])
+def test_ground_accepts_ellipsis_for_skipped_list_items(gap):
+    # TC04 live (2026-12-06): the model wrote "denies ... dizziness" for the later items
+    flat = LLMExtraction.model_validate({"symptoms": [
+        {"text": "chest pain", "status": "negated", "evidence": "denies chest pain"},
+        {"text": "shortness of breath", "status": "negated", "evidence": f"denies {gap} shortness of breath"},
+        {"text": "dizziness", "status": "negated", "evidence": f"denies {gap}dizziness"},
+    ]})
+    rep = ground(TC04_NOTE, flat)
+    assert rep.unsupported_dropped == 0 and rep.fuzzy_matches == 0
+    assert [(f.text, f.status.value) for f in rep.result.symptoms] == [
+        ("chest pain", "negated"), ("shortness of breath", "negated"), ("dizziness", "negated")]
+    assert rep.result.symptoms[2].evidence.text == "denies chest pain, shortness of breath, and dizziness"
+
+
 @pytest.mark.parametrize("note,evidence", [
+    ("Denies chest pain but reports dizziness.", "denies ... dizziness"),   # ellipsis does not skip a scope break
+    ("No fever. Reports cough and dizziness.", "no ... dizziness"),        # nor a sentence end
     ("No fever. Reports cough and dizziness.", "no dizziness"),            # other sentence
     ("Denies chest pain but reports dizziness.", "denies dizziness"),       # scope break
     ("Denies chest pain; dizziness since morning.", "denies dizziness"),    # clause break

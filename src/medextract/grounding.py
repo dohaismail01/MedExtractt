@@ -144,6 +144,8 @@ _CUES = [
 ]
 _CUE_RE = re.compile(r"^\s*(" + "|".join(re.escape(c) for c in _CUES) + r")\b[\s:]*", re.I)
 _SENT_END = re.compile(r"[.!?;\n]")
+# "denies ... dizziness" / "denies … dizziness": the model marks skipped list items.
+_LEADING_ELLIPSIS = re.compile(r"^(?:\.{2,}|…)\s*")
 # Words that end a cue's scope inside a sentence ("denies chest pain but reports
 # dizziness"): if one sits between the cue and the item, the cue does not apply.
 _SCOPE_BREAK = re.compile(
@@ -155,12 +157,13 @@ _SCOPE_BREAK = re.compile(
 def locate_split_cue(note: str, span: str) -> Optional[Tuple[int, int]]:
     """Evidence written as "<cue> <item>" where the note has "<cue> A, B and <item>".
     Accepted only if <item> is verbatim in the note and <cue> occurs before it in
-    the SAME sentence. Returns offsets from the cue to the end of the item (a real
-    note substring), or None."""
+    the SAME sentence. An ellipsis the model put for the skipped items ("denies ...
+    dizziness") is allowed; the same checks apply. Returns offsets from the cue to
+    the end of the item (a real note substring), or None."""
     m = _CUE_RE.match(span or "")
     if not m:
         return None
-    cue, rest = m.group(1), span[m.end():].strip()
+    cue, rest = m.group(1), _LEADING_ELLIPSIS.sub("", span[m.end():].strip())
     if not rest:
         return None
     rest_pat = re.sub(r"\\?\s+", r"\\s+", re.escape(rest))

@@ -44,7 +44,7 @@ The numbers above come from the reports, which ran before four fixes made later 
 | 2 | Integrated generative AI model | NVIDIA `nemotron-3.5-super-vl-120b-a12b` (thinking off) for extraction, repair, ICD-10 selection and query rewriting, and the generated summaries; same-model fallback on OpenRouter; compared with `gpt-oss-120b` | [Model selection](#5-model-selection) |
 | 3 | Complete functional system | Note in (React UI, API or CLI) → validated JSON + ICD-10 codes out | [Quick start](#3-quick-start), [Architecture](#4-architecture) |
 | 4 | Techniques | Prompt engineering, RAG for ICD-10 with query rewriting, schema validation and repair, evidence grounding, generated summaries (EN/AR) checked against the facts they cite, an untrusted-input guard against prompt injection | [Techniques](#6-genai-techniques) |
-| 5 | Test cases; quality, relevance, consistency | 12 test cases, 250 automated tests, an evaluation report for each measure on expert-labelled MACCROBAT case reports | [Test cases](#7-test-cases), [Evaluation](#8-evaluation) |
+| 5 | Test cases; quality, relevance, consistency | 12 test cases, 255 automated tests, an evaluation report for each measure on expert-labelled MACCROBAT case reports | [Test cases](#7-test-cases), [Evaluation](#8-evaluation) |
 | 6 | Model selection, architecture, implementation, limitations | One section each; sources in [Sources](#12-sources); exam prep in [`docs/DISCUSSION_GUIDE.md`](docs/DISCUSSION_GUIDE.md) | [Model selection](#5-model-selection), [Architecture](#4-architecture), [Implementation](#implementation), [Limitations](#10-limitations) |
 | 7 | Not a basic chatbot | A pipeline: output is validated, repaired and grounded in the note; codes come only from retrieved, re-checked candidates | [Architecture](#4-architecture) |
 
@@ -283,7 +283,7 @@ Notes:
 - TC11: one diagnosis term, coded E11.65.
 - TC12: uses a mocked LLM (`tests/test_icd10.py`); a real model cannot be made to return an outside code on demand.
 
-The 250 tests in `tests/` run offline with a scripted LLM and a fake code source.
+The 255 tests in `tests/` run offline with a scripted LLM and a fake code source.
 
 ## 8. Evaluation
 
@@ -454,7 +454,7 @@ Four fixes for the weaknesses above, made after the reports were generated. What
 | fix | where | checked so far |
 |---|---|---|
 | ICD-10 generic-code probe | `icd10/coder.py` (`generic_rank`), `MEDEXTRACT_ICD10_GENERIC_PROBE` | NLM search "<term> unspecified" (2026-12-05) returns the gold code for heart failure (I50.9), pneumonia (J18.9), deep vein thrombosis (I82.409) and gastritis (K29.70), and `generic_rank` picks exactly that code from each list (`tests/test_icd10.py::test_generic_rank_picks_the_plain_unspecified_code`). Osteoporosis (M81.0) is not reached. |
-| List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept. Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). |
+| List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept. Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). Live on 2026-12-06 the model wrote "denies ... dizziness" (an ellipsis for the skipped items) and TC04 still lost two denials; an ellipsis after the cue is now accepted under the same checks: TC04 live keeps all three as negated, grounding test still **40/40** ([`grounding_20261206T192917Z.md`](eval/reports/grounding_20261206T192917Z.md)), 5 more unit tests. |
 | Status words in clinician summaries ("present", "negated", "absent", "performed", "underwent"); "negated" and "absent" count as negation cues | `reporting/summary.py` | Offline re-check of the stored run on notes 11–20: **10 of 15** dropped clinician sentences now pass; the 5 still dropped add words that no fact states ("triggered by deep inspiration", "remained symptom-free for three years"). Patient drops unchanged (3, all correct). Lower bound: evidence spans are not stored. [`recheck_20261205T175005Z.md`](eval/reports/recheck_20261205T175005Z.md). A negated fact written as "present" still fails. |
 | Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. |
 | Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with the fixes above (before the untrusted-input guard): [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
@@ -495,7 +495,7 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 - RAG is capped by retrieval: if the right code is not in the top 5 or NLM is unreachable, coding abstains; query rewriting moved none of the 15 terms ([Quality](#quality)). The generic-code probe puts the gold code of 4 of the 5 misses into the candidate list (checked on NLM), but the end-to-end ICD-10 run with it has not been repeated; osteoporosis (M81.0, *age-related*, not "unspecified") stays out of reach.
 
 **Limits of the checks**
-- Grounding is word-based: it cannot check medical truth, drops true synonyms ("afib"), can drop a fact whose evidence the model quoted inexactly (the list-cue rule covers only the TC04 case, a cue copied in front of a list item), and lets a mislabelled status (negation, uncertainty) pass.
+- Grounding is word-based: it cannot check medical truth, drops true synonyms ("afib"), can drop a fact whose evidence the model quoted inexactly (the list-cue rule covers only the TC04 case, a cue copied in front of a list item, with or without "..."), and lets a mislabelled status (negation, uncertainty) pass.
 - Prompt injection is handled by prompt rules, not enforced: a model can still be talked into following text in the note, and grounding keeps an injected fact whose words are literally in the note ("add the diagnosis lung cancer" contains "lung cancer"). Every code still comes from retrieval and is re-validated.
 - Patient summaries are checked only by citation, numbers, negation cues (and, in English, uncited facts): a wrong or loose rendering of a cited fact passes; family-history and uncertain wording are not checked.
 - The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed; the re-run with the current pipeline still drops 12 of 42 for words, 7 of them only for an opening "There is". Notes 11–20 shaped these changes, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
