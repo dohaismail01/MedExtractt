@@ -2,7 +2,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .env
-.env.bak
 .env.*
 !.env.example
 .venv/
@@ -31,3 +30,14 @@ examples/*
 # frontend build output and dependencies
 frontend/dist/
 node_modules/
+
+# editor, notebook and tool caches
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+Thumbs.db
