@@ -1,0 +1,2701 @@
+{
+  "generated": "20261206T190040Z",
+  "command": "python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --offset 10 --limit 10 --no-fallback --sleep 2",
+  "dataset": "eval/datasets/maccrobat_30.jsonl",
+  "provider": "integrate.api.nvidia.com",
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "offset": 10,
+  "limit": 10,
+  "metrics": {
+    "notes": 10,
+    "ok": 10,
+    "errors": 0,
+    "llm_answered": 10,
+    "template_fallback": 0,
+    "fields": {
+      "clinician_summary": {
+        "kept": 29,
+        "dropped": 13,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 12,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 1
+        },
+        "notes_with_text": 10,
+        "facts": 188,
+        "facts_cited": 105,
+        "facts_covered": 0.559
+      },
+      "patient_summary_en": {
+        "kept": 52,
+        "dropped": 2,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 2
+        },
+        "notes_with_text": 10,
+        "facts": 188,
+        "facts_cited": 143,
+        "facts_covered": 0.761
+      },
+      "patient_summary_ar": {
+        "kept": 54,
+        "dropped": 0,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 0
+        },
+        "notes_with_text": 10,
+        "facts": 188,
+        "facts_cited": 155,
+        "facts_covered": 0.824
+      }
+    },
+    "readability": {
+      "patient_summary_en": {
+        "sentences": 52,
+        "words": 711,
+        "words_per_sentence": 13.7,
+        "flesch": 36.1
+      },
+      "clinician_summary": {
+        "sentences": 29,
+        "words": 444,
+        "words_per_sentence": 15.3,
+        "flesch": -5.7
+      }
+    }
+  },
+  "per_note": [
+    {
+      "id": "MAC056",
+      "note_chars": 1711,
+      "summary": "The patient presents with low-grade fever, vomiting, anuria, dysuria, breathlessness, loss of appetite, and bilateral hearing loss. Decreased urine output, jaundice, hepatosplenomegaly, and ascites are negated. Procedures performed include comprehensive eye examination, slit-lamp examination, and distant direct ophthalmoscopy.",
+      "patient_summary": {
+        "en": "You do not have decreased urine output, jaundice, an enlarged liver and spleen, or fluid in the abdomen. Someone in your family has had smoky urine. You have had a comprehensive eye examination, a slit-lamp examination, and a distant direct ophthalmoscopy.",
+        "ar": "لديك حمى خفيفة، وتقيؤ، وعدم إخراج البول، وألم عند التبول، وضيق في التنفس، وفقدان الشهية، وفقدان السمع في كلا الأذنين. ليس لديك نقص في إخراج البول، أو يرقان، أو تضخم في الكبد والطحال، أو سوائل في البطن. شخص في عائلته قد عانى من بول مدخن. لقد أجريت لك فحص عين شامل، وفحص بمصباح الشق، وفحص قاع العين عن بعد."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "low-grade fever for 3 weeks, vomiting for 1 week and anuria for 3 days",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "low-grade fever",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "vomiting",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "anuria",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "dysuria",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "breathlessness",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "loss of appetite",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "decreased urine output",
+            "status": "negated"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "jaundice",
+            "status": "negated"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "hepatosplenomegaly",
+            "status": "negated"
+          },
+          {
+            "id": 11,
+            "category": "symptom",
+            "text": "ascites",
+            "status": "negated"
+          },
+          {
+            "id": 12,
+            "category": "symptom",
+            "text": "bilateral hearing loss",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "smoky urine in younger brother",
+            "status": "family_history"
+          },
+          {
+            "id": 14,
+            "category": "procedure",
+            "text": "comprehensive eye examination",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "slit-lamp examination",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "distant direct ophthalmoscopy",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with low-grade fever, vomiting, anuria, dysuria, breathlessness, loss of appetite, and bilateral hearing loss.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12
+            ]
+          },
+          {
+            "sentence": "Decreased urine output, jaundice, hepatosplenomegaly, and ascites are negated.",
+            "facts": [
+              8,
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "Procedures performed include comprehensive eye examination, slit-lamp examination, and distant direct ophthalmoscopy.",
+            "facts": [
+              14,
+              15,
+              16
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You do not have decreased urine output, jaundice, an enlarged liver and spleen, or fluid in the abdomen.",
+            "facts": [
+              8,
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "Someone in your family has had smoky urine.",
+            "facts": [
+              13
+            ]
+          },
+          {
+            "sentence": "You have had a comprehensive eye examination, a slit-lamp examination, and a distant direct ophthalmoscopy.",
+            "facts": [
+              14,
+              15,
+              16
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك حمى خفيفة، وتقيؤ، وعدم إخراج البول، وألم عند التبول، وضيق في التنفس، وفقدان الشهية، وفقدان السمع في كلا الأذنين.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12
+            ]
+          },
+          {
+            "sentence": "ليس لديك نقص في إخراج البول، أو يرقان، أو تضخم في الكبد والطحال، أو سوائل في البطن.",
+            "facts": [
+              8,
+              9,
+              10,
+              11
+            ]
+          },
+          {
+            "sentence": "شخص في عائلته قد عانى من بول مدخن.",
+            "facts": [
+              13
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك فحص عين شامل، وفحص بمصباح الشق، وفحص قاع العين عن بعد.",
+            "facts": [
+              14,
+              15,
+              16
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a family history of smoky urine in the younger brother.",
+            "reason": "uncovered_terms",
+            "facts": [
+              13
+            ]
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You have a low-grade fever, vomiting, no urine output, pain when urinating, shortness of breath, loss of appetite, and hearing loss in both ears.",
+            "reason": "negation_mismatch",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              12
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC057",
+      "note_chars": 2442,
+      "summary": "The patient presents with a 4-month history of progressive swelling of the lower limbs and abdomen. She has HIV, HCV, constrictive pericarditis, moderate tricuspid regurgitation, interstitial thickening, pericardial thickening, and pericardial debris. Malignancy, renal disease, hepatic disease, pericardial effusion, pericardial calcification, and lung nodules are negated. She has undergone right and left heart catheterisation, echocardiogram, tissue Doppler, CT of the chest, and Cardiac MRI.",
+      "patient_summary": {
+        "en": "You have had swelling of your lower limbs and abdomen for 4 months. You do not have chest pain. You have HIV and HCV. You have constrictive pericarditis, moderate tricuspid regurgitation, interstitial thickening, pericardial thickening, and pericardial debris. You do not have malignancy, renal disease, hepatic disease, pericardial effusion, pericardial calcification, or lung nodules. You have had right and left heart catheterisation, an echocardiogram, tissue Doppler, a CT of the chest, and a Cardiac MRI.",
+        "ar": "لديك تورم في الأطراف السفلية والبطن منذ 4 أشهر. ليس لديك ألم في الصدر. لديك فيروس نقص المناعة البشرية وفيروس التهاب الكبد الوبائي سي. لديك التهاب التامور المقيد، وقصور ثلاثي الشرفات معتدل، وسماكة بينية، وسماكة التامور، وحطام التامور. ليس لديك سرطان، أو مرض كلوي، أو مرض كبدي، أو ارتشاح التامور، أو تكلس التامور، أو عقيدات رئوية. لقد أجريت قسطرة القلب اليمنى واليسرى، ومخطط صدى القلب، ودوبلر الأنسجة، وأشعة مقطعية على الصدر، وتصوير بالرنين المغناطيسي للقلب."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "4-month history of gradual but progressive swelling of her lower limbs and abdomen",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "swelling of lower limbs and abdomen",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "chest pain",
+            "status": "negated"
+          },
+          {
+            "id": 4,
+            "category": "diagnosis",
+            "text": "HIV",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "diagnosis",
+            "text": "HCV",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "constrictive pericarditis",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "moderate tricuspid regurgitation",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "interstitial thickening",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "pericardial thickening",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "pericardial debris",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "malignancy",
+            "status": "negated"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "renal disease",
+            "status": "negated"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "hepatic disease",
+            "status": "negated"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "pericardial effusion",
+            "status": "negated"
+          },
+          {
+            "id": 15,
+            "category": "diagnosis",
+            "text": "pericardial calcification",
+            "status": "negated"
+          },
+          {
+            "id": 16,
+            "category": "diagnosis",
+            "text": "lung nodules",
+            "status": "negated"
+          },
+          {
+            "id": 17,
+            "category": "medical_history",
+            "text": "HIV",
+            "status": "historical"
+          },
+          {
+            "id": 18,
+            "category": "medical_history",
+            "text": "antiretroviral therapy",
+            "status": "historical"
+          },
+          {
+            "id": 19,
+            "category": "medical_history",
+            "text": "illicit drug use",
+            "status": "historical"
+          },
+          {
+            "id": 20,
+            "category": "procedure",
+            "text": "right and left heart catheterisation",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "procedure",
+            "text": "echocardiogram",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "procedure",
+            "text": "tissue Doppler",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "procedure",
+            "text": "CT of the chest",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "procedure",
+            "text": "Cardiac MRI",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with a 4-month history of progressive swelling of the lower limbs and abdomen.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "She has HIV, HCV, constrictive pericarditis, moderate tricuspid regurgitation, interstitial thickening, pericardial thickening, and pericardial debris.",
+            "facts": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "sentence": "Malignancy, renal disease, hepatic disease, pericardial effusion, pericardial calcification, and lung nodules are negated.",
+            "facts": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "sentence": "She has undergone right and left heart catheterisation, echocardiogram, tissue Doppler, CT of the chest, and Cardiac MRI.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have had swelling of your lower limbs and abdomen for 4 months.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You do not have chest pain.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "You have HIV and HCV.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "You have constrictive pericarditis, moderate tricuspid regurgitation, interstitial thickening, pericardial thickening, and pericardial debris.",
+            "facts": [
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "sentence": "You do not have malignancy, renal disease, hepatic disease, pericardial effusion, pericardial calcification, or lung nodules.",
+            "facts": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "sentence": "You have had right and left heart catheterisation, an echocardiogram, tissue Doppler, a CT of the chest, and a Cardiac MRI.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك تورم في الأطراف السفلية والبطن منذ 4 أشهر.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "ليس لديك ألم في الصدر.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "لديك فيروس نقص المناعة البشرية وفيروس التهاب الكبد الوبائي سي.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "لديك التهاب التامور المقيد، وقصور ثلاثي الشرفات معتدل، وسماكة بينية، وسماكة التامور، وحطام التامور.",
+            "facts": [
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "sentence": "ليس لديك سرطان، أو مرض كلوي، أو مرض كبدي، أو ارتشاح التامور، أو تكلس التامور، أو عقيدات رئوية.",
+            "facts": [
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "sentence": "لقد أجريت قسطرة القلب اليمنى واليسرى، ومخطط صدى القلب، ودوبلر الأنسجة، وأشعة مقطعية على الصدر، وتصوير بالرنين المغناطيسي للقلب.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24
+            ]
+          }
+        ],
+        "dropped": [],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC059",
+      "note_chars": 2075,
+      "summary": "A fibroid uterus is uncertain. The patient is receiving palliative chemotherapy and has undergone pelvic ultrasound, hysteroscopy, biopsy, hysterectomy, and bilateral salpingo-oophorectomy.",
+      "patient_summary": {
+        "en": "You have bleeding after menopause. You have breast cancer in both breasts and a 12 cm pelvic mass. You have cancer of the uterus that has spread. You may have fibroids in the uterus. You have a history of breast cancer in both breasts, and the uterine tumour was a separate cancer rather than spread from the breast. You are receiving palliative chemotherapy and have had a pelvic ultrasound, hysteroscopy, biopsy, hysterectomy, and removal of both ovaries and fallopian tubes.",
+        "ar": "لديك نزيف بعد انقطاع الطمث. لديك سرطان الثدي في كلا الثديين وكتلة في الحوض measuring 12 سم. لديك سرطان الرحم الذي انتشر. قد يكون لديك أورام ليفية في الرحم. لديك تاريخ من سرطان الثدي في كلا الثديين، وكان ورم الرحم سرطانًا منفصلاً وليس انتشارًا من الثدي. أنت تتلقى العلاج الكيميائي التلطيفي وقد أجريت لك موجات صوتية على الحوض ومنظار رحم وخزعة واستئصال رحم واستئصال كلا المبيضين وقناتي فالوب."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "postmenopausal bleeding",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "postmenopausal bleeding",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "diagnosis",
+            "text": "invasive lobular breast carcinoma of the right breast",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "diagnosis",
+            "text": "invasive ductal carcinoma, no special type, of the left breast",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "diagnosis",
+            "text": "12 cm pelvic mass",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "fibroid uterus",
+            "status": "uncertain"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "undifferentiated sarcoma, unclassifiable with immunohistochemistry",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "primary uterine osteoblastic variant of osteosarcoma",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "metastatic osteosarcoma",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "medical_history",
+            "text": "screen detected invasive lobular breast carcinoma of the right breast",
+            "status": "historical"
+          },
+          {
+            "id": 11,
+            "category": "medical_history",
+            "text": "invasive ductal carcinoma, no special type, of the left breast",
+            "status": "historical"
+          },
+          {
+            "id": 12,
+            "category": "medical_history",
+            "text": "uterine tumour was a separate primary malignancy rather than metastasis from the breast",
+            "status": "historical"
+          },
+          {
+            "id": 13,
+            "category": "medication",
+            "text": "palliative chemotherapy",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "procedure",
+            "text": "pelvic ultrasound",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "hysteroscopy",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "biopsy",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "procedure",
+            "text": "hysterectomy",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "bilateral salpingo-oophorectomy",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "A fibroid uterus is uncertain.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "The patient is receiving palliative chemotherapy and has undergone pelvic ultrasound, hysteroscopy, biopsy, hysterectomy, and bilateral salpingo-oophorectomy.",
+            "facts": [
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have bleeding after menopause.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You have breast cancer in both breasts and a 12 cm pelvic mass.",
+            "facts": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "You have cancer of the uterus that has spread.",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "You may have fibroids in the uterus.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "You have a history of breast cancer in both breasts, and the uterine tumour was a separate cancer rather than spread from the breast.",
+            "facts": [
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "You are receiving palliative chemotherapy and have had a pelvic ultrasound, hysteroscopy, biopsy, hysterectomy, and removal of both ovaries and fallopian tubes.",
+            "facts": [
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نزيف بعد انقطاع الطمث.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك سرطان الثدي في كلا الثديين وكتلة في الحوض measuring 12 سم.",
+            "facts": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "لديك سرطان الرحم الذي انتشر.",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "قد يكون لديك أورام ليفية في الرحم.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من سرطان الثدي في كلا الثديين، وكان ورم الرحم سرطانًا منفصلاً وليس انتشارًا من الثدي.",
+            "facts": [
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "أنت تتلقى العلاج الكيميائي التلطيفي وقد أجريت لك موجات صوتية على الحوض ومنظار رحم وخزعة واستئصال رحم واستئصال كلا المبيضين وقناتي فالوب.",
+            "facts": [
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with postmenopausal bleeding and has invasive lobular breast carcinoma of the right breast, invasive ductal carcinoma of the left breast, a 12 cm pelvic mass, undifferentiated sarcoma, and primary uterine osteoblastic variant of osteosarcoma with metastatic disease.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a history of screen-detected invasive lobular breast carcinoma of the right breast and invasive ductal carcinoma of the left breast, and the uterine tumour was a separate primary malignancy rather than metastasis from the breast.",
+            "reason": "uncovered_terms",
+            "facts": [
+              10,
+              11,
+              12
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC062",
+      "note_chars": 1303,
+      "summary": "The patient presents with persistent, severe right-sided upper abdominal pain during deep inspiration, physical exercise, and on local pressure. Perihepatic adhesions are uncertain. Laparoscopy and adhesiolysis were performed.",
+      "patient_summary": {
+        "en": "You have persistent, severe pain in the upper right side of your abdomen when you breathe deeply, exercise, or press on the area. You may have perihepatic adhesions. You have a history of HELLP syndrome with a liver hematoma sized 20 cm × 5 cm. You had a laparoscopy and adhesiolysis.",
+        "ar": "لديك ألم مستمر وشديد في الجزء العلوي الأيمن من بطنك عند التنفس العميق، أو عند ممارسة التمارين الرياضية، أو عند الضغط على المنطقة. قد يكون لديك التصاقات حول الكبد. لديك تاريخ مرضي من متلازمة هيلب مع ورم دموي في الكبد بحجم 20 سم × 5 سم. لقد أجريت لك عملية تنظير البطن وإزالة التصاقات."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "persistent, severe right-sided upper abdominal pain during deep inspiration, physical exercise and on local pressure",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "persistent, severe right-sided upper abdominal pain during deep inspiration, physical exercise and on local pressure",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "diagnosis",
+            "text": "perihepatic adhesions",
+            "status": "uncertain"
+          },
+          {
+            "id": 4,
+            "category": "medical_history",
+            "text": "HELLP syndrome with a subcapsular liver hematoma sized 20 cm × 5 cm",
+            "status": "historical"
+          },
+          {
+            "id": 5,
+            "category": "medical_history",
+            "text": "signs suggestive of sexually transmitted diseases or pelvic inflammatory disease (PID)",
+            "status": "negated"
+          },
+          {
+            "id": 6,
+            "category": "medical_history",
+            "text": "intra-abdominal interventions",
+            "status": "negated"
+          },
+          {
+            "id": 7,
+            "category": "procedure",
+            "text": "laparoscopy",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "procedure",
+            "text": "adhesiolysis",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with persistent, severe right-sided upper abdominal pain during deep inspiration, physical exercise, and on local pressure.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "Perihepatic adhesions are uncertain.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "Laparoscopy and adhesiolysis were performed.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have persistent, severe pain in the upper right side of your abdomen when you breathe deeply, exercise, or press on the area.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You may have perihepatic adhesions.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "You have a history of HELLP syndrome with a liver hematoma sized 20 cm × 5 cm.",
+            "facts": [
+              4
+            ]
+          },
+          {
+            "sentence": "You had a laparoscopy and adhesiolysis.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ألم مستمر وشديد في الجزء العلوي الأيمن من بطنك عند التنفس العميق، أو عند ممارسة التمارين الرياضية، أو عند الضغط على المنطقة.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "قد يكون لديك التصاقات حول الكبد.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ مرضي من متلازمة هيلب مع ورم دموي في الكبد بحجم 20 سم × 5 سم.",
+            "facts": [
+              4
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك عملية تنظير البطن وإزالة التصاقات.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a history of HELLP syndrome with a subcapsular liver hematoma sized 20 cm × 5 cm.",
+            "reason": "uncovered_terms",
+            "facts": [
+              4
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC070",
+      "note_chars": 2001,
+      "summary": "Phytophotodermatitis is present. The patient is taking chlorphenamine.",
+      "patient_summary": {
+        "en": "You have a rash on your arms and neck. The rash is itchy and painful. You feel under the weather. You have phytophotodermatitis. You are taking chlorphenamine.",
+        "ar": "لديك طفح جلدي على ذراعيك ورقبتك. الطفح الجلدي حارق ومؤلم. تشعر بتعب عام. لديك التهاب الجلد الناتج عن النبات والضوء. أنت تتناول كلورفينيرامين."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "rash on his arms and neck",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "rash",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "itchy rash",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "painful rash",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "feeling under the weather",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "pruritic rash",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "phytophotodermatitis",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "medical_history",
+            "text": "no previous dermatological or other medical history of note",
+            "status": "historical"
+          },
+          {
+            "id": 9,
+            "category": "medication",
+            "text": "chlorphenamine",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Phytophotodermatitis is present.",
+            "facts": [
+              7
+            ]
+          },
+          {
+            "sentence": "The patient is taking chlorphenamine.",
+            "facts": [
+              9
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have a rash on your arms and neck.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "The rash is itchy and painful.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "You feel under the weather.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "You have phytophotodermatitis.",
+            "facts": [
+              7
+            ]
+          },
+          {
+            "sentence": "You are taking chlorphenamine.",
+            "facts": [
+              9
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك طفح جلدي على ذراعيك ورقبتك.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "الطفح الجلدي حارق ومؤلم.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "تشعر بتعب عام.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "لديك التهاب الجلد الناتج عن النبات والضوء.",
+            "facts": [
+              7
+            ]
+          },
+          {
+            "sentence": "أنت تتناول كلورفينيرامين.",
+            "facts": [
+              9
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with a rash on the arms and neck that is itchy, painful, and pruritic, along with feeling under the weather.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There is no previous dermatological or other medical history of note.",
+            "reason": "uncovered_terms",
+            "facts": [
+              8
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC107",
+      "note_chars": 2986,
+      "summary": "Current diagnoses include acute decompensated heart failure and pheochromocytoma. The patient has a history of type IIb VHL, multiple retinal angiomas, pancreatic cysts, and spinal and cerebellar hemangioblastomas. Current medications are β-blockers, phenoxybenzamine, and propranolol.",
+      "patient_summary": {
+        "en": "You have progressive shortness of breath and palpitations. You have a heart murmur, lung crackles, a fast heartbeat, and sudden shortness of breath. You have acute decompensated heart failure and pheochromocytoma. You have a history of type IIb VHL, multiple retinal angiomas, pancreatic cysts, and spinal and cerebellar hemangioblastomas. Someone in your family has had VHL. You are taking β-blockers, phenoxybenzamine, and propranolol. You had surgery to remove both masses using a laparoscopic approach. You had an echocardiogram, a cardiac MRI, an abdominal MRI, 24-hour urine tests for catecholamines and metanephrines, other 24-hour urine tests, and a repeated echocardiogram.",
+        "ar": "لديك ضيق تنفس متزايد وخفقان. لديك نفخة قلبية، ورطوبات رئوية، وتسارع في ضربات القلب، وضيق تنفس مفاجئ. لديك قصور قلبي حاد غير متوازن ورم كروم Affinity. لديك تاريخ من مرض فون هيبل لينداو من النوع الثاني ب، وأورام وعائية شبكية متعددة، وكيسات بنكرياسية، وأورام وعائية في الحبل الشوكي والمخيخ. لأحد أفراد عائلتك تاريخ من مرض فون هيبل لينداو. أنت تتناول حاصرات بيتا، وفينوكسيبنزامين، وبروبرانولول. أجريت لك عملية جراحية لإزالة كتلتين باستخدام نهج منظار البطن. أجريت لك تخطيط صدى القلب، وتصوير الرنين المغناطيسي للقلب، وتصوير الرنين المغناطيسي للبطن، واختبارات البول لمدة 24 ساعة للكاتيكولامينات والميتانفرينات، واختبارات بول أخرى لمدة 24 ساعة، وتخطيط صدى القلب المتكرر."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "progressive dyspnea and palpitations",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "progressive dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "palpitations",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "systolic murmur at the mitral focus with irradiation to the axilla",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "pulmonary rales",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "sinus tachycardia",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "paroxysmal dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "acute decompensated heart failure",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "pheochromocytoma",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "medical_history",
+            "text": "type IIb VHL",
+            "status": "historical"
+          },
+          {
+            "id": 11,
+            "category": "medical_history",
+            "text": "multiple retinal angiomas",
+            "status": "historical"
+          },
+          {
+            "id": 12,
+            "category": "medical_history",
+            "text": "pancreatic cysts",
+            "status": "historical"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "spinal and cerebellar hemangioblastomas",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "medical_history",
+            "text": "family history of VHL",
+            "status": "family_history"
+          },
+          {
+            "id": 15,
+            "category": "medication",
+            "text": "β-blockers",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "medication",
+            "text": "phenoxybenzamine",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "medication",
+            "text": "propranolol",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "Surgical resection of both masses",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "procedure",
+            "text": "laparoscopic approach",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "procedure",
+            "text": "Transthoracic echocardiography",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "procedure",
+            "text": "Cardiac MRI",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "procedure",
+            "text": "abdominal MRI",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "procedure",
+            "text": "24-hour urinary catecholamine and metanephrine tests",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "procedure",
+            "text": "24-hour urine laboratory tests",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "procedure",
+            "text": "echocardiography was repeated",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Current diagnoses include acute decompensated heart failure and pheochromocytoma.",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "The patient has a history of type IIb VHL, multiple retinal angiomas, pancreatic cysts, and spinal and cerebellar hemangioblastomas.",
+            "facts": [
+              10,
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "Current medications are β-blockers, phenoxybenzamine, and propranolol.",
+            "facts": [
+              15,
+              16,
+              17
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have progressive shortness of breath and palpitations.",
+            "facts": [
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "You have a heart murmur, lung crackles, a fast heartbeat, and sudden shortness of breath.",
+            "facts": [
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "You have acute decompensated heart failure and pheochromocytoma.",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "You have a history of type IIb VHL, multiple retinal angiomas, pancreatic cysts, and spinal and cerebellar hemangioblastomas.",
+            "facts": [
+              10,
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "Someone in your family has had VHL.",
+            "facts": [
+              14
+            ]
+          },
+          {
+            "sentence": "You are taking β-blockers, phenoxybenzamine, and propranolol.",
+            "facts": [
+              15,
+              16,
+              17
+            ]
+          },
+          {
+            "sentence": "You had surgery to remove both masses using a laparoscopic approach.",
+            "facts": [
+              18,
+              19
+            ]
+          },
+          {
+            "sentence": "You had an echocardiogram, a cardiac MRI, an abdominal MRI, 24-hour urine tests for catecholamines and metanephrines, other 24-hour urine tests, and a repeated echocardiogram.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق تنفس متزايد وخفقان.",
+            "facts": [
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "لديك نفخة قلبية، ورطوبات رئوية، وتسارع في ضربات القلب، وضيق تنفس مفاجئ.",
+            "facts": [
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "لديك قصور قلبي حاد غير متوازن ورم كروم Affinity.",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من مرض فون هيبل لينداو من النوع الثاني ب، وأورام وعائية شبكية متعددة، وكيسات بنكرياسية، وأورام وعائية في الحبل الشوكي والمخيخ.",
+            "facts": [
+              10,
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "لأحد أفراد عائلتك تاريخ من مرض فون هيبل لينداو.",
+            "facts": [
+              14
+            ]
+          },
+          {
+            "sentence": "أنت تتناول حاصرات بيتا، وفينوكسيبنزامين، وبروبرانولول.",
+            "facts": [
+              15,
+              16,
+              17
+            ]
+          },
+          {
+            "sentence": "أجريت لك عملية جراحية لإزالة كتلتين باستخدام نهج منظار البطن.",
+            "facts": [
+              18,
+              19
+            ]
+          },
+          {
+            "sentence": "أجريت لك تخطيط صدى القلب، وتصوير الرنين المغناطيسي للقلب، وتصوير الرنين المغناطيسي للبطن، واختبارات البول لمدة 24 ساعة للكاتيكولامينات والميتانفرينات، واختبارات بول أخرى لمدة 24 ساعة، وتخطيط صدى القلب المتكرر.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with progressive dyspnea, palpitations, a systolic murmur at the mitral focus radiating to the axilla, pulmonary rales, sinus tachycardia, and paroxysmal dyspnea.",
+            "reason": "uncovered_terms",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a family history of VHL.",
+            "reason": "uncovered_terms",
+            "facts": [
+              14
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Procedures performed include surgical resection of both masses via a laparoscopic approach, transthoracic echocardiography, cardiac MRI, abdominal MRI, 24-hour urinary catecholamine and metanephrine tests, 24-hour urine laboratory tests, and repeated echocardiography.",
+            "reason": "uncovered_terms",
+            "facts": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC108",
+      "note_chars": 1839,
+      "summary": "The patient presents with intermittent episodes of small volume epistaxis and has mesenchymal chondrosarcoma. Procedures performed include nasoendoscopic examination, CT of the paranasal sinuses, 18-FDG PET-CT study, trans-oral incisional biopsy of the left palatal mass, and left subtotal maxillectomy via lateral rhinotomy and translabial approach.",
+      "patient_summary": {
+        "en": "You have intermittent episodes of small volume nosebleeds. You have mesenchymal chondrosarcoma. You have a history of past medical history, past surgical history, and family history. You have had a nasoendoscopic examination, a CT of the paranasal sinuses, an 18-FDG PET-CT study, a trans-oral incisional biopsy of the left palatal mass, and a left subtotal maxillectomy via lateral rhinotomy and translabial approach.",
+        "ar": "لديك نوبات متقطعة من نزيف أنفي بكميات صغيرة. لديك ورم غضروفي مesenchymal. لديك تاريخ من التاريخ الطبي الماضي، والتاريخ الجراحي الماضي، والتاريخ العائلي. لقد أجريت لك منظار أنفي، وتصوير مقطعي للجيوب الأنفية، وفحص PET-CT بـ 18-FDG، وخزعة جراحية عبر الفم لكتلة الحنك اليسرى، واستئصال فكي جزئي أقصى اليسار عبر نهج الشق الجانبي الأنفي والشفوي."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "intermittent episodes of small volume epistaxis",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "intermittent episodes of small volume epistaxis",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "diagnosis",
+            "text": "mesenchymal chondrosarcoma",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "diagnosis",
+            "text": "mesenchymal chondrosarcoma",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "medical_history",
+            "text": "past medical history",
+            "status": "historical"
+          },
+          {
+            "id": 6,
+            "category": "medical_history",
+            "text": "past surgical history",
+            "status": "historical"
+          },
+          {
+            "id": 7,
+            "category": "medical_history",
+            "text": "family history",
+            "status": "historical"
+          },
+          {
+            "id": 8,
+            "category": "procedure",
+            "text": "nasoendoscopic examination",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "procedure",
+            "text": "Computed Tomography (CT) of the paranasal sinuses",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "procedure",
+            "text": "18-FDG PET-CT study",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "procedure",
+            "text": "trans-oral incisional biopsy of the left palatal mass",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "procedure",
+            "text": "left subtotal maxillectomy via lateral rhinotomy and translabial approach",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with intermittent episodes of small volume epistaxis and has mesenchymal chondrosarcoma.",
+            "facts": [
+              1,
+              3
+            ]
+          },
+          {
+            "sentence": "Procedures performed include nasoendoscopic examination, CT of the paranasal sinuses, 18-FDG PET-CT study, trans-oral incisional biopsy of the left palatal mass, and left subtotal maxillectomy via lateral rhinotomy and translabial approach.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have intermittent episodes of small volume nosebleeds.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You have mesenchymal chondrosarcoma.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "You have a history of past medical history, past surgical history, and family history.",
+            "facts": [
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "You have had a nasoendoscopic examination, a CT of the paranasal sinuses, an 18-FDG PET-CT study, a trans-oral incisional biopsy of the left palatal mass, and a left subtotal maxillectomy via lateral rhinotomy and translabial approach.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نوبات متقطعة من نزيف أنفي بكميات صغيرة.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك ورم غضروفي مesenchymal.",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من التاريخ الطبي الماضي، والتاريخ الجراحي الماضي، والتاريخ العائلي.",
+            "facts": [
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "لقد أجريت لك منظار أنفي، وتصوير مقطعي للجيوب الأنفية، وفحص PET-CT بـ 18-FDG، وخزعة جراحية عبر الفم لكتلة الحنك اليسرى، واستئصال فكي جزئي أقصى اليسار عبر نهج الشق الجانبي الأنفي والشفوي.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a history of past medical history, past surgical history, and family history.",
+            "reason": "uncovered_terms",
+            "facts": [
+              5,
+              6,
+              7
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC114",
+      "note_chars": 1834,
+      "summary": "The patient presents with blurred vision in both eyes and blurred vision. Diagnoses include achondroplasia and maculopathy, with a history of achondroplasia. There is no family history of hereditary ocular or systemic disease. Procedures performed include fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.",
+      "patient_summary": {
+        "en": "You have blurred vision in both eyes. You have achondroplasia and maculopathy. You have a history of achondroplasia. No one in your family has had hereditary ocular or systemic disease. You had fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.",
+        "ar": "لديك تشوش في الرؤية في كلا العينين. لديك تقزم الغضروف واعتلال البقعة. لديك تاريخ من تقزم الغضروف. لا أحد في عائلتك أصيب بمرض وراثي عيني أو جهازي. أجريت لك تصوير قاع العين بالفلوريسين وتصوير coherence tomography لرأس العصب البصري."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "blurred vision in both eyes",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "blurred vision",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "diagnosis",
+            "text": "achondroplasia",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "diagnosis",
+            "text": "maculopathy",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "medical_history",
+            "text": "achondroplasia",
+            "status": "historical"
+          },
+          {
+            "id": 6,
+            "category": "medical_history",
+            "text": "hereditary ocular or systemic disease",
+            "status": "negated"
+          },
+          {
+            "id": 7,
+            "category": "procedure",
+            "text": "fluorescein angiography of the posterior segment",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "procedure",
+            "text": "optical coherence tomography of the optic nerve head",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with blurred vision in both eyes and blurred vision.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "Diagnoses include achondroplasia and maculopathy, with a history of achondroplasia.",
+            "facts": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "There is no family history of hereditary ocular or systemic disease.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "Procedures performed include fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have blurred vision in both eyes.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You have achondroplasia and maculopathy.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "You have a history of achondroplasia.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "No one in your family has had hereditary ocular or systemic disease.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "You had fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك تشوش في الرؤية في كلا العينين.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك تقزم الغضروف واعتلال البقعة.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من تقزم الغضروف.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "لا أحد في عائلتك أصيب بمرض وراثي عيني أو جهازي.",
+            "facts": [
+              6
+            ]
+          },
+          {
+            "sentence": "أجريت لك تصوير قاع العين بالفلوريسين وتصوير coherence tomography لرأس العصب البصري.",
+            "facts": [
+              7,
+              8
+            ]
+          }
+        ],
+        "dropped": [],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC129",
+      "note_chars": 3490,
+      "summary": "The patient presents for perioperative cardiac evaluation of an abdominal aortic aneurysm with chest pain, dyspnoea, cardiogenic shock, ST elevation in leads V1-V3, hematoma at the femoral puncture site, local bleeding, and cardiopulmonary arrest. Diagnoses include abdominal aortic aneurysm, aortic rupture induced by external cardiac massage, and hematoma compressing the main pulmonary artery trunk and the right ventricle; epicardial hematoma is uncertain. Procedures performed were percutaneous cardiopulmonary support device insertion and emergent surgery for removal of the hematoma.",
+      "patient_summary": {
+        "en": "You are being checked for an abdominal aortic aneurysm before surgery. You have chest pain, shortness of breath, cardiogenic shock, ST changes in leads V1-V3, a hematoma at the femoral puncture site, local bleeding, and cardiopulmonary arrest. You have an abdominal aortic aneurysm, aortic rupture caused by external cardiac massage, and a hematoma pressing on the main pulmonary artery trunk and the right ventricle; an epicardial hematoma is possible. You have a history of coronary artery bypass grafting, severe stenosis of the left main coronary artery, and grafts from the right internal thoracic artery to the left anterior descending artery and saphenous vein graft to the left circumflex artery. You currently have 90% stenosis of the left main coronary artery and total blockage of both grafts. You had a percutaneous cardiopulmonary support device inserted and emergency surgery to remove the hematoma.",
+        "ar": "أنت تُفحص من أجل تمدد الأوعية الدموية الأبهري البطني قبل الجراحة. لديك ألم في الصدر، وضيق في التنفس، وصدمة قلبية، وتغيرات في تخطيط القلب في الرصاصات V1-V3، وكدمة في موقع الثقب الفخذي، ونزيف موضعي، وتوقف قلبي رئوي. لديك تمدد الأوعية الدموية الأبهري البطني، وتمزق الأبهر الناجم عن التدليك القلبي الخارجي، وكدمة تضغط على الجذع الرئيسي للشريان الرئوي والبطين الأيمن؛ وكدمة فوق التامور محتملة. لديك تاريخ من جراحة مجازة الشريان التاجي، وتضيق شديد في الشريان التاجي الأيسر الرئيسي، وطعوم من الشريان الصدري الداخلي الأيمن إلى الشريان النازل الأمامي الأيسر وطعم وريدي صافٍ إلى الشريان الدائري الأيسر. لديك حاليًا تضيق بنسبة 90% في الشريان التاجي الأيسر الرئيسي وسد كامل في كلا الطعوم. أُدخل لك جهاز دعم قلبي رئوي محيطي، وأجريت لك جراحة طارئة لإزالة الكدمة."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "perioperative cardiac evaluation of abdominal aortic aneurysm",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "chest pain",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "dyspnoea",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "cardiogenic shock",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "ST elevation in leads V1-V3",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "hematoma at the femoral puncture site",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "local bleeding",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "cardiopulmonary arrest",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "abdominal aortic aneurysm",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "aortic rupture induced by external cardiac massage",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "epicardial hematoma",
+            "status": "uncertain"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "hematoma compressing the main pulmonary artery trunk and the right ventricle",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "coronary artery bypass grafting (CABG)",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "medical_history",
+            "text": "severe stenosis of the left main coronary artery (LMCA)",
+            "status": "historical"
+          },
+          {
+            "id": 15,
+            "category": "medical_history",
+            "text": "right internal thoracic artery (RITA) to the left anterior descending artery (LAD) and saphenous vein graft (SVG) to the left circumflex artery (LCX)",
+            "status": "historical"
+          },
+          {
+            "id": 16,
+            "category": "medical_history",
+            "text": "90 % stenosis of the LMCA",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "medical_history",
+            "text": "total occlusion of both grafts",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "procedure",
+            "text": "percutaneous cardiopulmonary support device insertion",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "procedure",
+            "text": "emergent surgery for the removal of the hematoma",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents for perioperative cardiac evaluation of an abdominal aortic aneurysm with chest pain, dyspnoea, cardiogenic shock, ST elevation in leads V1-V3, hematoma at the femoral puncture site, local bleeding, and cardiopulmonary arrest.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "Diagnoses include abdominal aortic aneurysm, aortic rupture induced by external cardiac massage, and hematoma compressing the main pulmonary artery trunk and the right ventricle; epicardial hematoma is uncertain.",
+            "facts": [
+              9,
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "Procedures performed were percutaneous cardiopulmonary support device insertion and emergent surgery for removal of the hematoma.",
+            "facts": [
+              18,
+              19
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You are being checked for an abdominal aortic aneurysm before surgery.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You have chest pain, shortness of breath, cardiogenic shock, ST changes in leads V1-V3, a hematoma at the femoral puncture site, local bleeding, and cardiopulmonary arrest.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "You have an abdominal aortic aneurysm, aortic rupture caused by external cardiac massage, and a hematoma pressing on the main pulmonary artery trunk and the right ventricle; an epicardial hematoma is possible.",
+            "facts": [
+              9,
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "You have a history of coronary artery bypass grafting, severe stenosis of the left main coronary artery, and grafts from the right internal thoracic artery to the left anterior descending artery and saphenous vein graft to the left circumflex artery.",
+            "facts": [
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "sentence": "You currently have 90% stenosis of the left main coronary artery and total blockage of both grafts.",
+            "facts": [
+              16,
+              17
+            ]
+          },
+          {
+            "sentence": "You had a percutaneous cardiopulmonary support device inserted and emergency surgery to remove the hematoma.",
+            "facts": [
+              18,
+              19
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "أنت تُفحص من أجل تمدد الأوعية الدموية الأبهري البطني قبل الجراحة.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك ألم في الصدر، وضيق في التنفس، وصدمة قلبية، وتغيرات في تخطيط القلب في الرصاصات V1-V3، وكدمة في موقع الثقب الفخذي، ونزيف موضعي، وتوقف قلبي رئوي.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "لديك تمدد الأوعية الدموية الأبهري البطني، وتمزق الأبهر الناجم عن التدليك القلبي الخارجي، وكدمة تضغط على الجذع الرئيسي للشريان الرئوي والبطين الأيمن؛ وكدمة فوق التامور محتملة.",
+            "facts": [
+              9,
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من جراحة مجازة الشريان التاجي، وتضيق شديد في الشريان التاجي الأيسر الرئيسي، وطعوم من الشريان الصدري الداخلي الأيمن إلى الشريان النازل الأمامي الأيسر وطعم وريدي صافٍ إلى الشريان الدائري الأيسر.",
+            "facts": [
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "sentence": "لديك حاليًا تضيق بنسبة 90% في الشريان التاجي الأيسر الرئيسي وسد كامل في كلا الطعوم.",
+            "facts": [
+              16,
+              17
+            ]
+          },
+          {
+            "sentence": "أُدخل لك جهاز دعم قلبي رئوي محيطي، وأجريت لك جراحة طارئة لإزالة الكدمة.",
+            "facts": [
+              18,
+              19
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "History includes coronary artery bypass grafting, severe stenosis of the left main coronary artery, and grafts from the right internal thoracic artery to the left anterior descending artery and saphenous vein graft to the left circumflex artery; current findings show 90% stenosis of the LMCA and total occlusion of both grafts.",
+            "reason": "uncovered_terms",
+            "facts": [
+              13,
+              14,
+              15,
+              16,
+              17
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC139",
+      "note_chars": 5268,
+      "summary": "Diagnoses include atrophic gastritis, Wernicke encephalopathy, vitamin B1 deficiency, and intestinal pseudo-obstruction. The patient has a history of hypertension and is taking Amlodipine (5 mg/day), olmesartan (30 mg/day), olmesartan, and vitamin B1 (10 days). Procedures performed include upper and lower gastrointestinal endoscopy, rapid urease test, histopathological evaluation, electrocardiogram, chest X-ray, cranial fluid-attenuated inversion recovery-magnetic resonance imaging, duodenal biopsy, plain abdominal radiography, and abdominal computed tomography.",
+      "patient_summary": {
+        "en": "You have decreased appetite, nausea, abdominal distension, loose soft stools, weight loss, and swelling in both legs. You have atrophic gastritis, Wernicke encephalopathy, vitamin B1 deficiency, and intestinal pseudo-obstruction. You have a history of hypertension and take Amlodipine (5 mg/day), olmesartan (30 mg/day), olmesartan, and vitamin B1 (10 days). You do not have a heart murmur, third heart sound, jugular venous distension, pulmonary congestion, pleural effusion, heart failure symptoms, or dehydration symptoms. You do not have new medications, nonsteroidal anti-inflammatory drugs, a smoking history, or an alcohol consumption history.",
+        "ar": "لديك نقص في الشهية، وغثيان، وانتفاخ في البطن، وبراز رخو، وفقدان وزن، وتورم في كلتا الساقين. لديك أيضًا مشاكل في حركة العين، وتقليل الإحساس بالحرارة والبرودة، وضعف في التوازن، وانعدام رد فعل الكاحل، واختلاق. لديك التهاب المعدة الضموري، ومتلازمة ويرنيك، ونقص فيتامين ب1، وانسداد معوي وظيفي. لديك تاريخ من ارتفاع ضغط الدم وتناول أمولوديبين (5 ملغ/يوم)، وأولميسارتان (30 ملغ/يوم)، وأولميسارتان، وفيتامين ب1 (10 أيام). ليس لديك نفخة قلبية، أو صوت قلب ثالث، أو انتفاخ في الوريد الوداجي، أو احتقان رئوي، أو استس胸، أو أعراض قصور القلب، أو أعراض الجفاف. ليس لديك أدوية جديدة، أو مضادات التهاب غير ستيرويدية، أو تاريخ تدخين، أو تاريخ استهلاك كحول."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "decreased appetite, nausea, and abdominal distension",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "decreased appetite",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "nausea",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "abdominal distension",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "loose, soft stools",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "weight loss",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "bilateral pitting edema",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "unilateral gaze-evoked nystagmus",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "reduced thermal nociception",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "poor tandem gait",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "symptom",
+            "text": "absent Achilles reflex",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "symptom",
+            "text": "confabulation",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "symptom",
+            "text": "recurrent decreased appetite",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "symptom",
+            "text": "recurrent nausea",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "symptom",
+            "text": "diarrhea",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "symptom",
+            "text": "soft stools",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "symptom",
+            "text": "weight loss",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "symptom",
+            "text": "hyperchloremia",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "symptom",
+            "text": "tendency towards hypotension",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "symptom",
+            "text": "no heart murmur",
+            "status": "negated"
+          },
+          {
+            "id": 21,
+            "category": "symptom",
+            "text": "third heart sound",
+            "status": "negated"
+          },
+          {
+            "id": 22,
+            "category": "symptom",
+            "text": "jugular venous distension",
+            "status": "negated"
+          },
+          {
+            "id": 23,
+            "category": "symptom",
+            "text": "pulmonary congestion",
+            "status": "negated"
+          },
+          {
+            "id": 24,
+            "category": "symptom",
+            "text": "pleural effusion",
+            "status": "negated"
+          },
+          {
+            "id": 25,
+            "category": "symptom",
+            "text": "symptoms of heart failure",
+            "status": "negated"
+          },
+          {
+            "id": 26,
+            "category": "symptom",
+            "text": "symptoms of dehydration",
+            "status": "negated"
+          },
+          {
+            "id": 27,
+            "category": "symptom",
+            "text": "new medications",
+            "status": "negated"
+          },
+          {
+            "id": 28,
+            "category": "symptom",
+            "text": "nonsteroidal anti-inflammatory drugs",
+            "status": "negated"
+          },
+          {
+            "id": 29,
+            "category": "symptom",
+            "text": "smoking history",
+            "status": "negated"
+          },
+          {
+            "id": 30,
+            "category": "symptom",
+            "text": "alcohol consumption history",
+            "status": "negated"
+          },
+          {
+            "id": 31,
+            "category": "diagnosis",
+            "text": "atrophic gastritis",
+            "status": "present"
+          },
+          {
+            "id": 32,
+            "category": "diagnosis",
+            "text": "Wernicke encephalopathy",
+            "status": "present"
+          },
+          {
+            "id": 33,
+            "category": "diagnosis",
+            "text": "vitamin B1 deficiency",
+            "status": "present"
+          },
+          {
+            "id": 34,
+            "category": "diagnosis",
+            "text": "intestinal pseudo-obstruction",
+            "status": "present"
+          },
+          {
+            "id": 35,
+            "category": "medical_history",
+            "text": "hypertension",
+            "status": "historical"
+          },
+          {
+            "id": 36,
+            "category": "medication",
+            "text": "Amlodipine (5 mg/day)",
+            "status": "present"
+          },
+          {
+            "id": 37,
+            "category": "medication",
+            "text": "olmesartan (30 mg/day)",
+            "status": "present"
+          },
+          {
+            "id": 38,
+            "category": "medication",
+            "text": "olmesartan",
+            "status": "present"
+          },
+          {
+            "id": 39,
+            "category": "medication",
+            "text": "vitamin B1 (10 days)",
+            "status": "present"
+          },
+          {
+            "id": 40,
+            "category": "procedure",
+            "text": "upper gastrointestinal endoscopy",
+            "status": "present"
+          },
+          {
+            "id": 41,
+            "category": "procedure",
+            "text": "lower gastrointestinal endoscopy",
+            "status": "present"
+          },
+          {
+            "id": 42,
+            "category": "procedure",
+            "text": "rapid urease test",
+            "status": "present"
+          },
+          {
+            "id": 43,
+            "category": "procedure",
+            "text": "histopathological evaluation",
+            "status": "present"
+          },
+          {
+            "id": 44,
+            "category": "procedure",
+            "text": "electrocardiogram",
+            "status": "present"
+          },
+          {
+            "id": 45,
+            "category": "procedure",
+            "text": "chest X-ray",
+            "status": "present"
+          },
+          {
+            "id": 46,
+            "category": "procedure",
+            "text": "cranial fluid-attenuated inversion recovery-magnetic resonance imaging",
+            "status": "present"
+          },
+          {
+            "id": 47,
+            "category": "procedure",
+            "text": "duodenal biopsy",
+            "status": "present"
+          },
+          {
+            "id": 48,
+            "category": "procedure",
+            "text": "plain abdominal radiography",
+            "status": "present"
+          },
+          {
+            "id": 49,
+            "category": "procedure",
+            "text": "abdominal computed tomography",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Diagnoses include atrophic gastritis, Wernicke encephalopathy, vitamin B1 deficiency, and intestinal pseudo-obstruction.",
+            "facts": [
+              31,
+              32,
+              33,
+              34
+            ]
+          },
+          {
+            "sentence": "The patient has a history of hypertension and is taking Amlodipine (5 mg/day), olmesartan (30 mg/day), olmesartan, and vitamin B1 (10 days).",
+            "facts": [
+              35,
+              36,
+              37,
+              38,
+              39
+            ]
+          },
+          {
+            "sentence": "Procedures performed include upper and lower gastrointestinal endoscopy, rapid urease test, histopathological evaluation, electrocardiogram, chest X-ray, cranial fluid-attenuated inversion recovery-magnetic resonance imaging, duodenal biopsy, plain abdominal radiography, and abdominal computed tomography.",
+            "facts": [
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have decreased appetite, nausea, abdominal distension, loose soft stools, weight loss, and swelling in both legs.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "You have atrophic gastritis, Wernicke encephalopathy, vitamin B1 deficiency, and intestinal pseudo-obstruction.",
+            "facts": [
+              31,
+              32,
+              33,
+              34
+            ]
+          },
+          {
+            "sentence": "You have a history of hypertension and take Amlodipine (5 mg/day), olmesartan (30 mg/day), olmesartan, and vitamin B1 (10 days).",
+            "facts": [
+              35,
+              36,
+              37,
+              38,
+              39
+            ]
+          },
+          {
+            "sentence": "You do not have a heart murmur, third heart sound, jugular venous distension, pulmonary congestion, pleural effusion, heart failure symptoms, or dehydration symptoms.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26
+            ]
+          },
+          {
+            "sentence": "You do not have new medications, nonsteroidal anti-inflammatory drugs, a smoking history, or an alcohol consumption history.",
+            "facts": [
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نقص في الشهية، وغثيان، وانتفاخ في البطن، وبراز رخو، وفقدان وزن، وتورم في كلتا الساقين.",
+            "facts": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا مشاكل في حركة العين، وتقليل الإحساس بالحرارة والبرودة، وضعف في التوازن، وانعدام رد فعل الكاحل، واختلاق.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          },
+          {
+            "sentence": "لديك التهاب المعدة الضموري، ومتلازمة ويرنيك، ونقص فيتامين ب1، وانسداد معوي وظيفي.",
+            "facts": [
+              31,
+              32,
+              33,
+              34
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من ارتفاع ضغط الدم وتناول أمولوديبين (5 ملغ/يوم)، وأولميسارتان (30 ملغ/يوم)، وأولميسارتان، وفيتامين ب1 (10 أيام).",
+            "facts": [
+              35,
+              36,
+              37,
+              38,
+              39
+            ]
+          },
+          {
+            "sentence": "ليس لديك نفخة قلبية، أو صوت قلب ثالث، أو انتفاخ في الوريد الوداجي، أو احتقان رئوي، أو استس胸، أو أعراض قصور القلب، أو أعراض الجفاف.",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26
+            ]
+          },
+          {
+            "sentence": "ليس لديك أدوية جديدة، أو مضادات التهاب غير ستيرويدية، أو تاريخ تدخين، أو تاريخ استهلاك كحول.",
+            "facts": [
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with decreased appetite, nausea, abdominal distension, loose soft stools, weight loss, bilateral pitting edema, unilateral gaze-evoked nystagmus, reduced thermal nociception, poor tandem gait, absent Achilles reflex, confabulation, hyperchloremia, and a tendency towards hypotension.",
+            "reason": "negation_mismatch",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              18,
+              19
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There is no heart murmur, third heart sound, jugular venous distension, pulmonary congestion, pleural effusion, symptoms of heart failure, symptoms of dehydration, new medications, nonsteroidal anti-inflammatory drugs, smoking history, or alcohol consumption history.",
+            "reason": "uncovered_terms",
+            "facts": [
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "You also have eye movement problems, reduced feeling to heat and cold, poor balance, absent ankle reflexes, and confabulation.",
+            "reason": "negation_mismatch",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    }
+  ]
+}

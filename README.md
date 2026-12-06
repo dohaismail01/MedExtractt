@@ -16,7 +16,7 @@ Each number is copied from the linked report; [`eval/reports/README.md`](eval/re
 | ICD-10 on 15 gold terms: correct codes | RAG **10/15** vs string matching 3/15; 0 invalid codes in both | [`icd10_20261205T140101Z.md`](eval/reports/icd10_20261205T140101Z.md), [`icd10_20261205T142026Z.md`](eval/reports/icd10_20261205T142026Z.md) |
 | grounding test (no LLM) | **40/40**: 20/20 unsupported facts rejected, 20/20 supported kept | [`grounding_20261205T135836Z.md`](eval/reports/grounding_20261205T135836Z.md) |
 | consistency, 10 notes × 5 runs | fully identical output **0.100** (1 of 10 notes) | [`consistency_20261205T141445Z.md`](eval/reports/consistency_20261205T141445Z.md) |
-| generated summaries, notes 11–20 (unseen): sentences kept | clinician 23 of 38, patient EN 45 of 47, patient AR 46 of 47 | [`summaries_20261205T153922Z.md`](eval/reports/summaries_20261205T153922Z.md) |
+| generated summaries, notes 11–20, current pipeline: sentences kept | clinician 29 of 42, patient EN 52 of 54, patient AR 54 of 54 | [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md) |
 | test cases TC01–TC12 | **10 PASS, 2 PARTIAL** (TC03, TC04) | [`examples/test_cases.json`](examples/test_cases.json), [Test cases](#7-test-cases) |
 
 The numbers above come from the reports, which ran before four fixes made later on 2026-12-05 (ICD-10 generic-code probe, list-cue grounding, status words in clinician summaries, and a family-history prompt rule). The fixes, and the parts measured again offline, are in [Changes after the reported runs](#changes-after-the-reported-runs).
@@ -365,37 +365,45 @@ Rewriting fired twice and changed no outcome. For all five terms not coded corre
 
 ### Generated summaries
 
-Result: notes 11–20 of `maccrobat_30.jsonl` (MAC056–MAC139), not looked at while the checks were designed; extraction then generated summaries, integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes. Next to it, the development run on notes 1–10 with the earlier checks.
+Three runs, all integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes; each runs extraction, then the generated summaries:
 
-| summary | notes 11–20, final checks (`summaries_20261205T153922Z.md`) | development run: notes 1–10, before the fixes (`summaries_20261205T145851Z.md`) |
-|---|---|---|
-| clinician: kept / dropped (reason) | 23 / 15 (15 `uncovered_terms`) | 7 / 36 (36 `uncovered_terms`) |
-| patient EN: kept / dropped (reason) | 45 / 2 (2 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
-| patient AR: kept / dropped (reason) | 46 / 1 (1 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
-| notes with text: clinician / EN / AR | 9 / 10 / 10 of 10 | 6 / 9 / 9 of 10 |
-| whole summary fell back to the template | 0 notes | 1 note |
-| facts cited: clinician / EN / AR | 111 / 138 / 142 of 177 (62.7% / 78.0% / 80.2%) | 22 / 144 / 144 of 178 (12.4% / 80.9% / 80.9%) |
-| readability, patient EN: words per sentence / Flesch reading ease | 15.2 / 49.4 | 15.1 / 41.4 |
+- **current pipeline, notes 11–20** (`summaries_20261206T190040Z.md`): summary prompt v3 (history wording, one status per sentence) and every fix in [Changes after the reported runs](#changes-after-the-reported-runs). These notes shaped the status-word fix, so this run measures the current pipeline, not held-out performance; a fresh held-out run on notes 21–30 is still to do. Extraction re-ran as well, so the facts differ from the earlier run (188 vs 177).
+- **notes 11–20 at the time** (`summaries_20261205T153922Z.md`): prompt v2 and the checks as they were then; these notes had not been looked at while the checks were designed.
+- **development run, notes 1–10** (`summaries_20261205T145851Z.md`): the earlier checks, before the fixes.
 
-After the development run, three rules changed because they caused false drops: category and status labels ("current diagnoses include", "historical") became linking words, a trailing list of cited fact numbers ("(1, 2, 3)") is ignored, and a clinician word may also come from the cited fact's evidence span. The numbers here are from before the status-word change in [Changes after the reported runs](#changes-after-the-reported-runs), which was made after looking at this run. There, the 15 clinician drops are status words written out ("present" in 6 sentences, "negated" in 2; neither is a linking word, and "negated" is not a negation cue), "performed" (4) and verbs such as "triggered" and "underwent"; the patient drops are "no pain" or "no urine output" said about facts cited as present.
+| summary | current pipeline, notes 11–20 | notes 11–20 at the time | development, notes 1–10 |
+|---|---|---|---|
+| clinician: kept / dropped (reason) | 29 / 13 (12 `uncovered_terms`, 1 `negation_mismatch`) | 23 / 15 (15 `uncovered_terms`) | 7 / 36 (36 `uncovered_terms`) |
+| patient EN: kept / dropped (reason) | 52 / 2 (2 `negation_mismatch`) | 45 / 2 (2 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| patient AR: kept / dropped (reason) | 54 / 0 | 46 / 1 (1 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| notes with text: clinician / EN / AR | 10 / 10 / 10 of 10 | 9 / 10 / 10 of 10 | 6 / 9 / 9 of 10 |
+| whole summary fell back to the template | 0 notes | 0 notes | 1 note |
+| facts cited: clinician / EN / AR | 105 / 143 / 155 of 188 (55.9% / 76.1% / 82.4%) | 111 / 138 / 142 of 177 (62.7% / 78.0% / 80.2%) | 22 / 144 / 144 of 178 (12.4% / 80.9% / 80.9%) |
+| readability, patient EN: words per sentence / Flesch reading ease | 13.7 / 36.1 | 15.2 / 49.4 | 15.1 / 41.4 |
 
-Readability is reported for the English patient summary only. A Flesch score of 49.4 sits at the border between "difficult" (30–50) and "fairly difficult" (50–60), because patient sentences keep the medical names of the facts; no score is given for clinician sentences (see [Limitations](#10-limitations)).
+After the development run, three rules changed because they caused false drops: category and status labels ("current diagnoses include", "historical") became linking words, a trailing list of cited fact numbers ("(1, 2, 3)") is ignored, and a clinician word may also come from the cited fact's evidence span. In the run at the time, the 15 clinician drops were status words written out ("present" in 6 sentences, "negated" in 2), "performed" (4) and verbs such as "triggered" and "underwent"; the patient drops were "no pain" or "no urine output" said about facts cited as present.
 
-**Example** (MAC114, from `summaries_20261205T153922Z.json`). Note, first sentences: *"A 24-year-old Azeri male presented with a chief complaint of blurred vision in both eyes. He was diagnosed with achondroplasia in early childhood."* Validated facts given to the summary LLM (7): [1] chief complaint: blurred vision in both eyes · [2] blurred vision · [3] achondroplasia (diagnosis) · [4] maculopathy · [5] achondroplasia (historical) · [6] fluorescein angiography of the posterior segment · [7] optical coherence tomography of the optic nerve head.
+In the current run, the history wording changed as intended: in the `.json` reports, no kept clinician or English patient sentence that cites a historical fact says "had" or "in the past" (run at the time: 4 of 8, e.g. MAC129 *"You had severe narrowing of a main heart artery in the past"*), and no sentence mixes family history with the patient's own conditions. 7 of the 12 `uncovered_terms` drops begin "There is", mostly "There is a history of …" or "There is a family history of …": "there" is not a linking word, and the v3 wording invites that opening. The other 5 add words no cited fact states ("along", "radiating", "via", "disease", "findings show"). The 2 `negation_mismatch` drops in MAC139 (1 clinician, 1 patient EN) are false drops from the status-word fix: "absent" now counts as a negation cue, but the cited fact "absent Achilles reflex" is a present finding. The other patient drop (MAC056) says "no urine output" about a fact cited as present.
 
-- Clinician summary (kept): *The patient presents with blurred vision in both eyes.* [1] *Current diagnoses include achondroplasia and maculopathy.* [3, 4]. Dropped (`uncovered_terms`, "performed"): *Fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head were performed.* [6, 7]
-- Patient summary, English: *You have blurred vision in both eyes.* [1] *You have achondroplasia and maculopathy.* [3, 4] *You had fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.* [6, 7]
+Readability is reported for the English patient summary only. Flesch reading ease fell to 36.1 ("difficult", 30–50), from 49.4; the sentences are shorter (13.7 words), so the drop comes from longer words, as the patient sentences keep the medical names of the facts. No score is given for clinician sentences (see [Limitations](#10-limitations)).
+
+**Example** (MAC114, current pipeline, from `summaries_20261206T190040Z.json`). Note, first sentences: *"A 24-year-old Azeri male presented with a chief complaint of blurred vision in both eyes. He was diagnosed with achondroplasia in early childhood."* Validated facts given to the summary LLM (8): [1] chief complaint: blurred vision in both eyes · [2] blurred vision · [3] achondroplasia (diagnosis) · [4] maculopathy · [5] achondroplasia (historical) · [6] hereditary ocular or systemic disease (medical history, negated) · [7] fluorescein angiography of the posterior segment · [8] optical coherence tomography of the optic nerve head. No sentence was dropped.
+
+- Clinician summary: *The patient presents with blurred vision in both eyes and blurred vision.* [1, 2] *Diagnoses include achondroplasia and maculopathy, with a history of achondroplasia.* [3, 4, 5] *There is no family history of hereditary ocular or systemic disease.* [6] *Procedures performed include fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.* [7, 8]
+- Patient summary, English: *You have blurred vision in both eyes.* [1] *You have achondroplasia and maculopathy.* [3, 4] *You have a history of achondroplasia.* [5] *No one in your family has had hereditary ocular or systemic disease.* [6] *You had fluorescein angiography of the posterior segment and optical coherence tomography of the optic nerve head.* [7, 8]
 - Patient summary, Arabic:
 
 <div dir="rtl" lang="ar">
 
-لديك تشوش في الرؤية في كلتا العينين. [1]
+لديك تشوش في الرؤية في كلا العينين. [1]
 لديك تقزم الغضروف واعتلال البقعة. [3, 4]
-أجريت لك تصوير قاع العين بالفلوريسين وتصوير coherence tomography لرأس العصب البصري. [6, 7]
+لديك تاريخ من تقزم الغضروف. [5]
+لا أحد في عائلتك أصيب بمرض وراثي عيني أو جهازي. [6]
+أجريت لك تصوير قاع العين بالفلوريسين وتصوير coherence tomography لرأس العصب البصري. [7, 8]
 
 </div>
 
-Both patient summaries pass although the English one keeps the technical names and the Arabic one leaves "coherence tomography" in English: patient sentences are not checked word by word.
+The example also shows what the checks let through: the first clinician sentence repeats "blurred vision", the English patient summary keeps the technical names, and the Arabic one leaves "coherence tomography" in English. Patient sentences are not checked word by word, and a repetition breaks no rule.
 
 ### Relevance
 
@@ -447,6 +455,7 @@ Four fixes for the weaknesses above, made after the reports were generated. What
 | List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept. Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). |
 | Status words in clinician summaries ("present", "negated", "absent", "performed", "underwent"); "negated" and "absent" count as negation cues | `reporting/summary.py` | Offline re-check of the stored run on notes 11–20: **10 of 15** dropped clinician sentences now pass; the 5 still dropped add words that no fact states ("triggered by deep inspiration", "remained symptom-free for three years"). Patient drops unchanged (3, all correct). Lower bound: evidence spans are not stored. [`recheck_20261205T175005Z.md`](eval/reports/recheck_20261205T175005Z.md). A negated fact written as "present" still fails. |
 | Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. |
+| Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with all fixes above: [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
 
 Live re-runs to do (API keys needed; each writes its own report):
 
@@ -474,7 +483,7 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 - Small test sets: 30 expert-labelled case reports, 15 ICD-10 terms, 10 unseen notes for summaries (after a 10-note development run that shaped the checks) and 11 short test notes; results are not a general accuracy claim.
 - ICD-10 gold codes were chosen by the author (checked on NLM, not by a professional coder); summaries have no human rating of faithfulness or clarity.
 - MACCROBAT tags mentions (not patient facts) in long, formal case reports (not clinic notes), with minimal spans and keyword-based cleaning: see [Data](#data).
-- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompt `final-v2`) were checked offline; the live re-runs listed there are still to do.
+- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompt `final-v2`) were checked offline; apart from the summaries re-run on notes 11–20, the live re-runs listed there are still to do.
 
 **Measured weak spots**
 - Not fully repeatable: the same note and settings can give different output ([Consistency](#consistency)).
@@ -485,7 +494,7 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 **Limits of the checks**
 - Grounding is word-based: it cannot check medical truth, drops true synonyms ("afib"), can drop a fact whose evidence the model quoted inexactly (the list-cue rule covers only the TC04 case, a cue copied in front of a list item), and lets a mislabelled status (negation, uncertainty) pass.
 - Patient summaries are checked only by citation, numbers, negation cues (and, in English, uncited facts): a wrong or loose rendering of a cited fact passes; family-history and uncertain wording are not checked.
-- The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed (10 of the 15 pass the offline re-check), but notes 11–20 shaped that change, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
+- The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed; the re-run with the current pipeline still drops 12 of 42 for words, 7 of them only for an opening "There is". Notes 11–20 shaped these changes, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
 - Readability formulas are rough: Flesch reading ease uses a vowel-group syllable count and is made for English prose, not lists of medical terms; there is no Arabic readability measure.
 
 ## 11. Project structure
