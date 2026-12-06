@@ -39,13 +39,13 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from ..config import Settings
-from ..llm import LLMClient, LLMError
+from ..llm import JSON_SYSTEM, LLMClient, LLMError
 from ..schemas import (DroppedSentence, ExtractionResult, PatientSummary, Status, SummaryDetail,
                        SummaryFact, SummarySentence)
 from .report import build_summary
 
 FIELDS = ("clinician_summary", "patient_summary_en", "patient_summary_ar")
-_SYSTEM = "You output only valid JSON. No markdown, no commentary."
+_SYSTEM = JSON_SYSTEM
 _JSON_OBJ = re.compile(r"\{.*\}", re.S)
 
 # Linking words (rule 2). A clinician sentence may use these around the facts;

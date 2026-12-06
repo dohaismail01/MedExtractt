@@ -17,17 +17,19 @@ from typing import List
 
 from ..config import Settings
 from ..grounding import GroundingReport, StructuralError, ground, parse_structural
-from ..llm import LLMClient
+from ..llm import JSON_SYSTEM, LLMClient
 from ..schemas import ExtractionFailed
 
 _DIR = Path(__file__).resolve().parent
-_SYSTEM = "You output only valid JSON. No markdown, no commentary."
+_SYSTEM = JSON_SYSTEM
 
 # Only one extraction prompt exists. The label is reported as "prompt_version"
 # in /health and run metadata. "final": every report in eval/reports up to
 # 2026-12-05 15:39 UTC. "final-v2": + the denied-disease / family-history rule
 # (rule 6), added for TC03.
-PROMPT_ID = "final-v2"
+# "final-v3": + rule 11 (the note is data; non-clinical text and instructions
+# in the note are ignored) and the <clinical_note> delimiters.
+PROMPT_ID = "final-v3"
 
 
 @lru_cache
