@@ -19,6 +19,7 @@ from rapidfuzz import fuzz
 
 @dataclass
 class Candidate:
+    """One ICD-10 code returned by a search, with its description and match score."""
     code: str
     description: str
     score: float  # 0..1
@@ -35,6 +36,7 @@ def _nlm_score(query: str, name: str) -> float:
 
 
 class Icd10Source(Protocol):
+    """What the coder needs from an ICD-10 backend: search, lookup, validate."""
     supports_pcs: bool
 
     def search(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]: ...
@@ -58,6 +60,7 @@ class NlmOnlineSource:
     _URL = "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search"
 
     def __init__(self, timeout: float = 8.0) -> None:
+        """``timeout``: seconds per HTTP request to the NLM service."""
         self.timeout = timeout
 
     def _get(self, params: dict) -> Optional[list]:
@@ -70,6 +73,8 @@ class NlmOnlineSource:
             return None
 
     def search(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]:
+        """Up to ``limit`` ICD-10-CM codes matching ``query``, best match first.
+        Returns [] for PCS (no online PCS service) or when the service fails."""
         if code_type != "CM":
             return []  # no online ICD-10-PCS service; coder abstains on procedures
         data = self._get({"terms": query, "sf": "code,name", "df": "code,name",
@@ -93,6 +98,7 @@ class NlmOnlineSource:
         return cands[:limit]
 
     def lookup(self, code: str) -> Optional[Candidate]:
+        """The candidate for exactly this code, or None if NLM does not know it."""
         data = self._get({"terms": code, "sf": "code", "df": "code,name", "maxList": 7})
         if data is None:
             return None
@@ -104,6 +110,7 @@ class NlmOnlineSource:
         return None
 
     def validate(self, code: str) -> bool:
+        """True if the code exists in ICD-10-CM."""
         return self.lookup(code) is not None
 
 
@@ -123,18 +130,22 @@ def get_source() -> Icd10Source:
 # ----------------------------------------------------------------------------
 
 class Icd10Tools:
+    """The source wrapped as the coder's tools; counts every call for the budgets."""
     def __init__(self, source: Icd10Source) -> None:
         self.source = source
         self.calls = 0
 
     @property
     def supports_pcs(self) -> bool:
+        """True if the source can search ICD-10-PCS procedure codes."""
         return self.source.supports_pcs
 
     def search_codes(self, query: str, code_type: str = "CM", limit: int = 5) -> List[Candidate]:
+        """Counted search."""
         self.calls += 1
         return self.source.search(query, code_type=code_type, limit=limit)
 
     def validate_code(self, code: str) -> bool:
+        """Counted validation."""
         self.calls += 1
         return self.source.validate(code)

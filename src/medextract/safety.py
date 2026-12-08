@@ -16,6 +16,7 @@ class NoteValidationError(ValueError):
 
 
 def validate_note(note: str, max_bytes: int) -> str:
+    """Reject an empty note or one over ``max_bytes`` (UTF-8); return it as a string."""
     if note is None or not str(note).strip():
         raise NoteValidationError("note is empty")
     n = str(note)

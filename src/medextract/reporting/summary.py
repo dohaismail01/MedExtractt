@@ -93,6 +93,7 @@ _TRAILING_CITE = re.compile(r"\s*[(\[]\s*(\d+(?:\s*[,،;]\s*\d+)*)\s*[)\]]\s*([.
 
 @lru_cache
 def _prompt() -> str:
+    """The summary prompt without its HTML comment lines."""
     lines = (Path(__file__).resolve().parent / "summary_prompt.md").read_text(
         encoding="utf-8").splitlines()
     return "\n".join(l for l in lines if not l.lstrip().startswith("<!--")).strip()
@@ -110,6 +111,7 @@ def number_facts(result: ExtractionResult) -> Tuple[List[SummaryFact], Dict[int,
     evidence: Dict[int, str] = {}
 
     def add(category: str, text: str, status: Status, ev: str = "") -> None:
+        """Give the next fact number to one fact and record its support and evidence."""
         i = len(facts) + 1
         facts.append(SummaryFact(id=i, category=category, text=text, status=status))
         support[i] = text
@@ -136,12 +138,15 @@ def number_facts(result: ExtractionResult) -> Tuple[List[SummaryFact], Dict[int,
 
 
 def _render_facts(facts: List[SummaryFact]) -> str:
+    """The numbered fact list as it is shown to the LLM."""
     return "\n".join(f"{f.id}. [{f.category}] {f.text} (status: {f.status.value})"
                      for f in facts)
 
 
 # ---- parsing --------------------------------------------------------------
 def _parse(raw: str) -> Optional[Dict[str, list]]:
+    """The three summary lists from the LLM reply, or None if it has no usable JSON.
+    A missing or non-list field becomes []."""
     m = _JSON_OBJ.search(raw or "")
     if not m:
         return None
@@ -184,6 +189,7 @@ def _stem(word: str) -> str:
 
 
 def _stems(text: str) -> List[str]:
+    """Stems of the English words of a text, in order."""
     return [_stem(w) for w in _EN_WORD.findall(text.lower())]
 
 
@@ -218,11 +224,13 @@ def uncovered_terms(sentence: str, cited_text: str) -> List[str]:
 
 
 def _phrase(f: SummaryFact) -> str:
+    """The words a sentence must contain to name this fact."""
     # medications are numbered as "name (dose, frequency)"; match on the name
     return f.text.split(" (")[0] if f.category == "medication" else f.text
 
 
 def _contains(haystack: List[str], needle: List[str]) -> bool:
+    """True if ``needle`` occurs as a contiguous run in ``haystack``."""
     n = len(needle)
     return n > 0 and any(haystack[i:i + n] == needle for i in range(len(haystack) - n + 1))
 
@@ -248,6 +256,8 @@ def uncited_facts(sentence: str, cited: List[SummaryFact],
 
 
 def has_negation(sentence: str, arabic: bool) -> bool:
+    """True if the sentence has a negation cue (English regex, or an Arabic
+    negation word, also with a prefixed wa-/fa-, diacritics removed)."""
     if not arabic:
         return bool(_NEG_EN.search(sentence))
     for w in _AR_WORD.findall(sentence):
@@ -271,6 +281,13 @@ def negation_ok(sentence: str, cited: List[SummaryFact], arabic: bool) -> bool:
 def check_sentences(items: list, field: str, facts: List[SummaryFact], support: Dict[int, str],
                     evidence: Optional[Dict[int, str]] = None
                     ) -> Tuple[List[SummarySentence], List[DroppedSentence]]:
+    """Check each sentence the LLM wrote for one summary field against the facts.
+
+    A sentence is kept only if it cites existing facts and passes the rules:
+    clinician words come from the cited facts or their evidence (uncovered_terms),
+    it names no uncited fact (uncited_fact, not checked in Arabic), every number
+    is in the cited facts (number_mismatch) and negation matches status
+    (negation_mismatch). Returns (kept, dropped with the reason)."""
     evidence = evidence or {}
     by_id = {f.id: f for f in facts}
     clinician = field == "clinician_summary"
@@ -287,6 +304,7 @@ def check_sentences(items: list, field: str, facts: List[SummaryFact], support: 
         ids = _ids(item.get("facts"))
 
         def drop(reason: str) -> None:
+            """Record the current sentence as dropped for ``reason``."""
             dropped.append(DroppedSentence(field=field, sentence=sentence, reason=reason,
                                            facts=ids or []))
 
@@ -318,18 +336,26 @@ def check_sentences(items: list, field: str, facts: List[SummaryFact], support: 
 
 
 def _join(sentences: List[SummarySentence]) -> Optional[str]:
+    """The kept sentences as one paragraph, or None if there are none."""
     return " ".join(s.sentence for s in sentences) if sentences else None
 
 
 # ---- entry point --------------------------------------------------------
 def _template(result: ExtractionResult, facts: List[SummaryFact],
               fallbacks: List[str]) -> Tuple[Optional[str], Optional[PatientSummary], SummaryDetail]:
+    """The deterministic summary (no patient summary), with the reasons it was used."""
     return build_summary(result), None, SummaryDetail(mode="template", facts=facts,
                                                       fallbacks=fallbacks)
 
 
 def generate_summaries(result: ExtractionResult, client: Optional[LLMClient],
                        cfg: Settings) -> Tuple[Optional[str], Optional[PatientSummary], SummaryDetail]:
+    """Clinician summary, patient summary (EN + AR) and the audit detail.
+
+    The LLM sees only the numbered validated facts, never the note. Every
+    sentence is checked (check_sentences); the template is used when the mode is
+    "template", there are no facts or no client, the call fails, the reply is
+    unparseable, or no sentence survives."""
     facts, support, evidence = number_facts(result)
     if cfg.summary_mode == "template":
         return _template(result, facts, [])

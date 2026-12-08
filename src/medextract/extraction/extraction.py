@@ -40,15 +40,18 @@ def load_prompt(name: str) -> str:
 
 @dataclass
 class ExtractOutcome:
+    """Result of one validated extraction: the grounded facts and how many repairs it took."""
     grounding: GroundingReport
     repair_attempts: int
 
 
 def run_extract(note: str, client: LLMClient) -> str:
+    """First LLM call: the extraction prompt with the note filled in; returns the raw reply."""
     return client.complete(_SYSTEM, load_prompt("prompt.md").replace("{note}", note))
 
 
 def _run_repair(client: LLMClient, previous: str, errors: List[str]) -> str:
+    """Ask the LLM to fix its previous reply, given the schema errors it produced."""
     prompt = (
         load_prompt("repair_prompt.md")
         .replace("{errors}", "\n".join(f"- {e}" for e in errors))

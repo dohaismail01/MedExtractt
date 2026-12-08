@@ -29,7 +29,11 @@ def run(
     include_summary: bool = True,
     fallback: bool = True,
 ) -> MedExtractResponse:
-    """fallback=False keeps every call on the primary provider (evaluation runs)."""
+    """Run the whole pipeline on one note and return the rich response.
+
+    Steps: safety -> extraction + repair -> grounding -> ICD-10 -> summaries ->
+    risk/urgency. fallback=False keeps every call on the primary provider
+    (evaluation runs)."""
     cfg = cfg or default_settings
     t0 = time.perf_counter()
 

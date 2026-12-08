@@ -98,8 +98,8 @@ validated; not fully repeatable; free APIs, so public/test data only. Not a medi
 1. `uvicorn medextract.api:app` and `npm --prefix frontend run dev`.
 2. Paste TC10: show evidence highlights, statuses, urgency, ICD-10 audit trail (candidates → pick → reason).
 3. Paste TC04 ("Patient denies chest pain, shortness of breath, and dizziness."): with the list-cue
-   fix all three should come back negated and nothing coded. Run it once before the exam to confirm
-   (README §8, "Live re-runs to do").
+   fix all three come back negated and nothing coded (live re-run 2026-12-08: PASS, saved in
+   `examples/test_cases.json`).
 4. Paste TC11: E11.65 (combination code), not E11.9.
 5. Show the Arabic patient summary tab.
 6. `pytest -q`: 255 offline tests.

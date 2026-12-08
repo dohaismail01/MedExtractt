@@ -17,7 +17,7 @@ Each number is copied from the linked report; [`eval/reports/README.md`](eval/re
 | grounding test (no LLM) | **40/40**: 20/20 unsupported facts rejected, 20/20 supported kept | [`grounding_20261205T135836Z.md`](eval/reports/grounding_20261205T135836Z.md) |
 | consistency, 10 notes × 5 runs | fully identical output **0.100** (1 of 10 notes) | [`consistency_20261205T141445Z.md`](eval/reports/consistency_20261205T141445Z.md) |
 | generated summaries, notes 11–20, current pipeline: sentences kept | clinician 29 of 42, patient EN 52 of 54, patient AR 54 of 54 | [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md) |
-| test cases TC01–TC12 | **10 PASS, 2 PARTIAL** (TC03, TC04) | [`examples/test_cases.json`](examples/test_cases.json), [Test cases](#7-test-cases) |
+| test cases TC01–TC12 | **12 PASS** (TC03, TC04 after their fixes) | [`examples/test_cases.json`](examples/test_cases.json), [Test cases](#7-test-cases) |
 
 The numbers above come from the reports, which ran before four fixes made later on 2026-12-05 (ICD-10 generic-code probe, list-cue grounding, status words in clinician summaries, and a family-history prompt rule). The fixes, and the parts measured again offline, are in [Changes after the reported runs](#changes-after-the-reported-runs).
 
@@ -258,14 +258,14 @@ The LLM is never shown the evidence spans. Patient summaries skip the word-cover
 
 ## 7. Test cases
 
-Inputs and outputs for TC01–TC11 are in [`examples/test_cases.json`](examples/test_cases.json) (rich output plus the flat `/extract` output under `"flat"`). All eleven were answered by `integrate.api.nvidia.com` · `nvidia/nemotron-3.5-super-vl-120b-a12b` (no fallback call; each output's `meta.answered_by` records it), ICD-10 `rag`. Regenerate with `python -m eval.evaluate testcases TC01 TC11 --sleep 2`.
+Inputs and outputs for TC01–TC11 are in [`examples/test_cases.json`](examples/test_cases.json) (rich output plus the flat `/extract` output under `"flat"`). All eleven were answered by `integrate.api.nvidia.com` · `nvidia/nemotron-3.5-super-vl-120b-a12b` (no fallback call; each output's `meta.answered_by` records it), ICD-10 `rag`. TC03 and TC04 were re-run on 2026-12-08 after their fixes (prompt `final-v3`, `meta.prompt_version`); the others are from the first run (prompt `final`). Regenerate with `python -m eval.evaluate testcases TC01 TC11 --sleep 2`.
 
 | TC | Input (short) | Expected | Verdict |
 |---|---|---|---|
 | TC01 | cough and fever for 3 days; history of asthma; taking salbutamol | cough, fever present; asthma history; salbutamol; asthma → J45.909 | PASS |
 | TC02 | cough and fever; no diagnosis documented | no invented diagnosis | PASS |
-| TC03 | denies diabetes; mother has diabetes | negated + family_history; not coded | PARTIAL |
-| TC04 | denies chest pain, shortness of breath, dizziness | all three negated | PARTIAL |
+| TC03 | denies diabetes; mother has diabetes | negated + family_history; not coded | PASS |
+| TC04 | denies chest pain, shortness of breath, dizziness | all three negated | PASS |
 | TC05 | amoxicillin 500 mg twice daily for 7 days | name / dose / frequency / duration split | PASS |
 | TC06 | presents with headache | headache only; rest null/empty | PASS |
 | TC07 | has cough and fever | repair if the structure is invalid | PASS |
@@ -276,10 +276,10 @@ Inputs and outputs for TC01–TC11 are in [`examples/test_cases.json`](examples/
 | TC12 | mocked LLM returns E11.649, not among the candidates | not emitted; abstain | PASS |
 
 Notes:
-- TC03: the denial is kept as `negated` and nothing is coded, but the mother's diabetes is missing (no `family_history` fact), and the denied diabetes is filed under symptoms. The first output failed the schema and was repaired once. *Fix:* a prompt rule for denied diseases and relatives' conditions (prompt `final-v2`); not yet re-run live, so the verdict stays PARTIAL until `python -m eval.evaluate testcases TC03 TC04 --sleep 2` is run.
-- TC04: chest pain is kept as `negated`; shortness of breath and dizziness were removed by grounding (`evidence_not_found`), so they are missing rather than wrong. None is listed as present. One repair. *Fix:* list-cue grounding (see [Validation, repair and grounding](#validation-repair-and-grounding)); `tests/test_pipeline.py::test_ground_accepts_cue_written_before_each_list_item` replays the case offline and keeps all three as `negated`. The live verdict is updated after the re-run above.
+- TC03: PASS after the fix. The denied diabetes is a `negated` diagnosis, the mother's diabetes a `family_history` fact, nothing is coded, no repair. In the first run (prompt `final`) the mother's diabetes was missing, the denied diabetes was filed under symptoms and one repair ran: PARTIAL then. *Fix:* a prompt rule for denied diseases and relatives' conditions (prompt `final-v2`).
+- TC04: PASS after the fix. All three denials are kept as `negated`, each with its real evidence ("denies chest pain, shortness of breath, and dizziness" for the last), no repair. In the first run grounding removed shortness of breath and dizziness (`evidence_not_found`): PARTIAL then. *Fix:* list-cue grounding (see [Validation, repair and grounding](#validation-repair-and-grounding)), extended to evidence written as "denies ... dizziness"; `tests/test_pipeline.py` replays both forms offline.
 - TC02: the model did not try to invent a diagnosis; rejection is also forced in `tests/test_pipeline.py`.
-- TC07: valid on the first try, so no repair here. Repair ran live in TC03, TC04 and TC05, and on 2 of 30 MACCROBAT notes (repair rate 0.067, `eval_20261205T130733Z.md`); it is forced in `tests/test_pipeline.py::test_repair_then_success`.
+- TC07: valid on the first try, so no repair here. Repair ran live in TC05 (and in the first runs of TC03 and TC04), and on 2 of 30 MACCROBAT notes (repair rate 0.067, `eval_20261205T130733Z.md`); it is forced in `tests/test_pipeline.py::test_repair_then_success`.
 - TC11: one diagnosis term, coded E11.65.
 - TC12: uses a mocked LLM (`tests/test_icd10.py`); a real model cannot be made to return an outside code on demand.
 
@@ -454,16 +454,15 @@ Four fixes for the weaknesses above, made after the reports were generated. What
 | fix | where | checked so far |
 |---|---|---|
 | ICD-10 generic-code probe | `icd10/coder.py` (`generic_rank`), `MEDEXTRACT_ICD10_GENERIC_PROBE` | NLM search "<term> unspecified" (2026-12-05) returns the gold code for heart failure (I50.9), pneumonia (J18.9), deep vein thrombosis (I82.409) and gastritis (K29.70), and `generic_rank` picks exactly that code from each list (`tests/test_icd10.py::test_generic_rank_picks_the_plain_unspecified_code`). Osteoporosis (M81.0) is not reached. |
-| List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept. Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). Live on 2026-12-06 the model wrote "denies ... dizziness" (an ellipsis for the skipped items) and TC04 still lost two denials; an ellipsis after the cue is now accepted under the same checks: TC04 live keeps all three as negated, grounding test still **40/40** ([`grounding_20261206T192917Z.md`](eval/reports/grounding_20261206T192917Z.md)), 5 more unit tests. |
+| List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept; live re-run on 2026-12-08: PASS ([Test cases](#7-test-cases)). Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). Live on 2026-12-06 the model wrote "denies ... dizziness" (an ellipsis for the skipped items) and TC04 still lost two denials; an ellipsis after the cue is now accepted under the same checks: TC04 live keeps all three as negated, grounding test still **40/40** ([`grounding_20261206T192917Z.md`](eval/reports/grounding_20261206T192917Z.md)), 5 more unit tests. |
 | Status words in clinician summaries ("present", "negated", "absent", "performed", "underwent"); "negated" and "absent" count as negation cues | `reporting/summary.py` | Offline re-check of the stored run on notes 11–20: **10 of 15** dropped clinician sentences now pass; the 5 still dropped add words that no fact states ("triggered by deep inspiration", "remained symptom-free for three years"). Patient drops unchanged (3, all correct). Lower bound: evidence spans are not stored. [`recheck_20261205T175005Z.md`](eval/reports/recheck_20261205T175005Z.md). A negated fact written as "present" still fails. |
-| Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. |
+| Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. Live re-run of TC03 on 2026-12-08: PASS ([Test cases](#7-test-cases)). |
 | Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with the fixes above (before the untrusted-input guard): [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
 | Untrusted-input guard: one guarded system message, note in `<clinical_note>` tags, non-clinical text and instructions in the note ignored | `llm.py` (`JSON_SYSTEM`), `extraction/prompt.md` rule 11 (prompt id `final-v3`), summary, selection and rewrite prompts | 4 offline tests (`tests/test_prompt_guard.py`); no live report. |
 
 Live re-runs to do (API keys needed; each writes its own report):
 
 ```bash
-python -m eval.evaluate testcases TC03 TC04 --sleep 2                                # prompt + grounding fix on the two PARTIAL cases
 python -m eval.evaluate icd10 --mode rag --generic-probe on  --no-fallback --sleep 2  # compare with icd10_20261205T145457Z (10/2/3)
 python -m eval.evaluate icd10 --mode rag --generic-probe off --no-fallback --sleep 2
 python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --offset 20 --limit 10 --no-fallback --sleep 2  # fresh held-out notes 21–30
@@ -486,7 +485,7 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 - Small test sets: 30 expert-labelled case reports, 15 ICD-10 terms, 10 unseen notes for summaries (after a 10-note development run that shaped the checks) and 11 short test notes; results are not a general accuracy claim.
 - ICD-10 gold codes were chosen by the author (checked on NLM, not by a professional coder); summaries have no human rating of faithfulness or clarity.
 - MACCROBAT tags mentions (not patient facts) in long, formal case reports (not clinic notes), with minimal spans and keyword-based cleaning: see [Data](#data).
-- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompts `final-v2` and `final-v3`, summary prompt v3) were checked offline; apart from the summaries re-run on notes 11–20, the live re-runs listed there are still to do.
+- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompts `final-v2` and `final-v3`, summary prompt v3) were checked offline; apart from the summaries re-run on notes 11–20 and the TC03/TC04 re-run, the live re-runs listed there are still to do.
 
 **Measured weak spots**
 - Not fully repeatable: the same note and settings can give different output ([Consistency](#consistency)).

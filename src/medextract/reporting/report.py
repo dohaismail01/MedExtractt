@@ -18,6 +18,8 @@ from ..schemas import Evidence, ExtractionResult, RiskIndicator, Status, Urgency
 
 # ---- summary ----
 def build_summary(result: ExtractionResult) -> Optional[str]:
+    """Deterministic clinician summary built from the validated facts by status
+    (present, denied, history, family history); None if there is nothing to say."""
     parts: List[str] = []
 
     if result.chief_complaint:
@@ -30,6 +32,7 @@ def build_summary(result: ExtractionResult) -> Optional[str]:
     # Status decides the wording: a denied or a relative's condition must never
     # read as something the patient has.
     def by_status(facts, statuses):
+        """Texts of the facts whose status is in ``statuses``."""
         return [f.text for f in facts if f.status in statuses]
 
     denied = by_status(list(result.symptoms) + list(result.diagnosis)
@@ -75,10 +78,13 @@ _LEXICON_PATH = Path(__file__).resolve().parent / "risk_lexicon.json"
 
 @lru_cache
 def _lexicon() -> Dict[str, List[str]]:
+    """The risk-term lists (high_acuity, moderate) from the JSON lexicon."""
     return json.loads(_LEXICON_PATH.read_text(encoding="utf-8"))
 
 # Rule table: urgency as a function of matched-category counts. Auditable.
 def _urgency_rule(high: int, moderate: int, has_content: bool) -> Optional[Urgency]:
+    """Any high-acuity term -> urgent; any moderate term -> elevated; else routine
+    (or None when the note gave no facts)."""
     if high >= 1:
         return "urgent"
     if moderate >= 1:
@@ -87,6 +93,7 @@ def _urgency_rule(high: int, moderate: int, has_content: bool) -> Optional[Urgen
 
 
 def _present_spans(result: ExtractionResult) -> List[Evidence]:
+    """Evidence spans of present facts only; denied or past findings never raise urgency."""
     spans: List[Evidence] = []
     if result.chief_complaint and result.chief_complaint.status == Status.PRESENT:
         spans.append(result.chief_complaint.evidence)
@@ -96,6 +103,8 @@ def _present_spans(result: ExtractionResult) -> List[Evidence]:
 
 
 def assess(result: ExtractionResult) -> Tuple[List[RiskIndicator], Optional[Urgency]]:
+    """Risk indicators (each lexicon term found once, with its note offsets) and
+    the urgency level derived from them."""
     lex = _lexicon()
     spans = _present_spans(result)
     indicators: List[RiskIndicator] = []

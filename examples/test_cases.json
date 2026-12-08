@@ -213,7 +213,8 @@
     "input": "Patient denies diabetes. His mother has a history of diabetes.",
     "output": {
       "chief_complaint": null,
-      "symptoms": [
+      "symptoms": [],
+      "diagnosis": [
         {
           "text": "diabetes",
           "status": "negated",
@@ -224,23 +225,98 @@
           }
         }
       ],
-      "diagnosis": [],
-      "medical_history": [],
+      "medical_history": [
+        {
+          "text": "diabetes",
+          "status": "family_history",
+          "evidence": {
+            "text": "His mother has a history of diabetes.",
+            "start": 25,
+            "end": 62
+          }
+        }
+      ],
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": "Explicitly denied: diabetes.",
+      "summary": "Diabetes is negated for the patient. Family history of diabetes.",
+      "patient_summary": {
+        "en": "You do not have diabetes. Someone in your family has had diabetes.",
+        "ar": "ليس لديك مرض السكري. أحد أفراد عائلتك أصيب بمرض السكري."
+      },
+      "summary_detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "diagnosis",
+            "text": "diabetes",
+            "status": "negated"
+          },
+          {
+            "id": 2,
+            "category": "medical_history",
+            "text": "diabetes",
+            "status": "family_history"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Diabetes is negated for the patient.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "Family history of diabetes.",
+            "facts": [
+              2
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You do not have diabetes.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "Someone in your family has had diabetes.",
+            "facts": [
+              2
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "ليس لديك مرض السكري.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "أحد أفراد عائلتك أصيب بمرض السكري.",
+            "facts": [
+              2
+            ]
+          }
+        ],
+        "dropped": [],
+        "fallbacks": []
+      },
       "risk_indicators": [],
       "urgency": "routine",
       "icd10_codes": [],
       "meta": {
-        "prompt_version": "final",
+        "prompt_version": "final-v3",
         "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "repair_attempts": 1,
-        "unsupported_dropped": 1,
+        "repair_attempts": 0,
+        "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 2697,
+        "latency_ms": 3377,
+        "summary_mode": "llm",
         "answered_by": [
           {
             "provider": "integrate.api.nvidia.com",
@@ -249,9 +325,7 @@
           }
         ],
         "fallback_calls": 0,
-        "dropped_facts": [
-          "chief_complaint:(evidence_not_found)"
-        ]
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": null,
@@ -261,7 +335,11 @@
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": "Explicitly denied: diabetes.",
+        "summary": "Diabetes is negated for the patient. Family history of diabetes.",
+        "patient_summary": {
+          "en": "You do not have diabetes. Someone in your family has had diabetes.",
+          "ar": "ليس لديك مرض السكري. أحد أفراد عائلتك أصيب بمرض السكري."
+        },
         "risk_indicators": [],
         "urgency": "low",
         "icd10_codes": []
@@ -281,6 +359,24 @@
             "start": 8,
             "end": 25
           }
+        },
+        {
+          "text": "shortness of breath",
+          "status": "negated",
+          "evidence": {
+            "text": "denies chest pain, shortness of breath",
+            "start": 8,
+            "end": 46
+          }
+        },
+        {
+          "text": "dizziness",
+          "status": "negated",
+          "evidence": {
+            "text": "denies chest pain, shortness of breath, and dizziness",
+            "start": 8,
+            "end": 61
+          }
         }
       ],
       "diagnosis": [],
@@ -288,18 +384,108 @@
       "medications": [],
       "procedures": [],
       "follow_up": null,
-      "summary": "Explicitly denied: chest pain.",
+      "summary": "The patient denies chest pain. The patient denies shortness of breath. The patient denies dizziness.",
+      "patient_summary": {
+        "en": "You do not have chest pain. You do not have shortness of breath. You do not have dizziness.",
+        "ar": "ليس لديك ألم في الصدر. ليس لديك ضيق في التنفس. ليس لديك دوار."
+      },
+      "summary_detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "symptom",
+            "text": "chest pain",
+            "status": "negated"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "shortness of breath",
+            "status": "negated"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "dizziness",
+            "status": "negated"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient denies chest pain.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "The patient denies shortness of breath.",
+            "facts": [
+              2
+            ]
+          },
+          {
+            "sentence": "The patient denies dizziness.",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You do not have chest pain.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You do not have shortness of breath.",
+            "facts": [
+              2
+            ]
+          },
+          {
+            "sentence": "You do not have dizziness.",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "ليس لديك ألم في الصدر.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "ليس لديك ضيق في التنفس.",
+            "facts": [
+              2
+            ]
+          },
+          {
+            "sentence": "ليس لديك دوار.",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "dropped": [],
+        "fallbacks": []
+      },
       "risk_indicators": [],
       "urgency": "routine",
       "icd10_codes": [],
       "meta": {
-        "prompt_version": "final",
+        "prompt_version": "final-v3",
         "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "repair_attempts": 1,
-        "unsupported_dropped": 3,
+        "repair_attempts": 0,
+        "unsupported_dropped": 0,
         "incoherent_dropped": 0,
         "icd10_tool_calls": 0,
-        "latency_ms": 3069,
+        "latency_ms": 3743,
+        "summary_mode": "llm",
         "answered_by": [
           {
             "provider": "integrate.api.nvidia.com",
@@ -308,11 +494,7 @@
           }
         ],
         "fallback_calls": 0,
-        "dropped_facts": [
-          "chief_complaint:(evidence_not_found)",
-          "symptom:shortness of breath(evidence_not_found)",
-          "symptom:dizziness(evidence_not_found)"
-        ]
+        "dropped_facts": []
       },
       "flat": {
         "chief_complaint": null,
@@ -322,7 +504,11 @@
         "medications": [],
         "procedures": [],
         "follow_up": null,
-        "summary": "Explicitly denied: chest pain.",
+        "summary": "The patient denies chest pain. The patient denies shortness of breath. The patient denies dizziness.",
+        "patient_summary": {
+          "en": "You do not have chest pain. You do not have shortness of breath. You do not have dizziness.",
+          "ar": "ليس لديك ألم في الصدر. ليس لديك ضيق في التنفس. ليس لديك دوار."
+        },
         "risk_indicators": [],
         "urgency": "low",
         "icd10_codes": []

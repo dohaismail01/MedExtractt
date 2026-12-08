@@ -1,3 +1,5 @@
+// Table of the validated medications: name, dose, frequency, duration.
+
 import type { Medication } from "../types";
 
 export default function MedicationTable({ meds }: { meds: Medication[] }) {

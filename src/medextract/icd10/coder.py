@@ -65,10 +65,12 @@ _WITHOUT_CLAUSE = re.compile(r"\bwithout\b[^,;]*", re.I)
 
 
 def _words(text: str) -> List[str]:
+    """Lower-case alphanumeric words of a text."""
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
 def _covers(term_word: str, desc_words: List[str]) -> bool:
+    """True if a code description contains the term word (or a word with its first 4 letters)."""
     return any(w == term_word or (len(term_word) >= 4 and w.startswith(term_word[:4]))
                for w in desc_words)
 
@@ -92,6 +94,7 @@ def generic_rank(term: str, description: str) -> Optional[Tuple[int, int, int]]:
 
 
 def _load_prompt(name: str) -> str:
+    """Read a prompt file next to this module, without its HTML comment lines."""
     # drop the leading HTML version comment; it is for humans, not the model
     lines = (Path(__file__).resolve().parent / name).read_text(encoding="utf-8").splitlines()
     return "\n".join(l for l in lines if not l.lstrip().startswith("<!--")).strip()
@@ -99,22 +102,32 @@ def _load_prompt(name: str) -> str:
 
 @lru_cache
 def _select_prompt() -> str:
+    """The prompt the LLM uses to pick one candidate code (read once)."""
     return _load_prompt("select_prompt.md")
 
 
 @lru_cache
 def _rewrite_prompt() -> str:
+    """The prompt the LLM uses to propose new search phrases (read once)."""
     return _load_prompt("rewrite_prompt.md")
 
 
 def _short(text: object, n: int = 160) -> str:
+    """One-line text cut to n characters, for the audit trail."""
     out = " ".join(str(text).split())
     return out if len(out) <= n else out[: n - 3] + "..."
 
 
 class Icd10Coder:
+    """Suggests one ICD-10 code per codeable fact, or abstains.
+
+    RAG mode: NLM retrieval -> LLM picks a candidate -> the code is re-validated.
+    Deterministic mode: string match on the NLM results, no LLM.
+    Every suggestion keeps its resolution_path (the audit trail)."""
     def __init__(self, source: Optional[Icd10Source] = None, cfg: Optional[Settings] = None,
                  client: Optional[LLMClient] = None):
+        """``source`` defaults to the NLM API, ``cfg`` to the shared settings;
+        without a ``client`` the coder runs in deterministic mode."""
         from ..config import settings as default
         self.cfg = cfg or default
         self.source = source or get_source()
@@ -124,12 +137,14 @@ class Icd10Coder:
 
     @property
     def mode(self) -> str:
+        """Return "rag" when configured and an LLM client exists, else "deterministic"."""
         if self.cfg.icd10_mode == "rag" and self.client is not None:
             return "rag"
         return "deterministic"
 
     def _abstain(self, term: str, path: List[str], conf: float = 0.0,
                  code_system: Optional[str] = None) -> ICD10Suggestion:
+        """No code: record the abstention in the path and flag the term for review."""
         path.append("abstain")
         return ICD10Suggestion(source_term=term, code=None, confidence=conf,
                                needs_review=True, code_system=code_system,
@@ -138,6 +153,7 @@ class Icd10Coder:
     def resolve(self, term: str, tools: Icd10Tools, code_type: str = "CM",
                 evidence: Optional[str] = None, status: str = "present",
                 context: Optional[List[str]] = None) -> ICD10Suggestion:
+        """Code one term with the active mode (see ``mode``)."""
         if self.mode == "rag":
             return self.resolve_rag(term, tools, code_type=code_type,
                                     evidence=evidence, status=status, context=context)
@@ -162,10 +178,12 @@ class Icd10Coder:
         term_calls = 0
 
         def can_call() -> bool:
+            """True while both the per-term and the per-note tool-call budgets allow a call."""
             return (term_calls < cfg.max_icd10_tool_calls_per_term
                     and tools.calls < cfg.max_icd10_tool_calls_per_note)
 
         def retrieve(q: str) -> List[Candidate]:
+            """One NLM search for ``q``, counted against the budgets."""
             nonlocal term_calls
             if not can_call():
                 path.append("budget_exhausted")
@@ -185,6 +203,7 @@ class Icd10Coder:
         seen_codes = set()
 
         def add(found: List[Candidate]) -> None:
+            """Add new candidates (no duplicate codes) up to top_k."""
             for c in found:
                 if c.code.upper() not in seen_codes and len(cands) < cfg.icd10_top_k:
                     seen_codes.add(c.code.upper())
@@ -292,6 +311,7 @@ class Icd10Coder:
 
     @staticmethod
     def _log_candidates(path: List[str], cands: List[Candidate]) -> None:
+        """Record the numbered candidate list in the audit trail."""
         path.append("candidates:" + " | ".join(
             f"{i}={c.code} {_short(c.description, 80)}" for i, c in enumerate(cands, 1)))
 
@@ -420,6 +440,8 @@ class Icd10Coder:
     # -------------------------------------------------------- deterministic
     def resolve_deterministic(self, term: str, tools: Icd10Tools,
                               code_type: str = "CM") -> ICD10Suggestion:
+        """The original string-match coder: search NLM, accept the best lexical match
+        above icd10_min_conf, else abstain. No LLM."""
         cfg = self.cfg
         path: List[str] = []
         code_system = "ICD-10-CM" if code_type == "CM" else "ICD-10-PCS"
@@ -431,10 +453,12 @@ class Icd10Coder:
         term_calls = 0
 
         def can_call() -> bool:
+            """True while both the per-term and the per-note tool-call budgets allow a call."""
             return (term_calls < cfg.max_icd10_tool_calls_per_term
                     and tools.calls < cfg.max_icd10_tool_calls_per_note)
 
         def search(q: str) -> Optional[Candidate]:
+            """Best-matching NLM hit for ``q``, counted against the budgets."""
             nonlocal term_calls
             if not can_call():
                 path.append("budget_exhausted")
@@ -489,11 +513,15 @@ class Icd10Coder:
         )
 
     def code_result(self, result: ExtractionResult) -> Tuple[List[ICD10Suggestion], int]:
+        """Code each diagnosis and history item (CM) and procedure (PCS) once, skipping negated and
+        family-history facts.
+        Returns the suggestions and the number of tool calls used."""
         tools = Icd10Tools(self.source)
         out: List[ICD10Suggestion] = []
         seen = set()
 
         def handle(facts: List[ClinicalFact], code_type: str) -> None:
+            """Code each codeable fact in ``facts`` that was not coded already."""
             for f in facts:
                 # Never code negated / family-history facts, regardless of type:
                 # doing so would misrepresent the patient's record.

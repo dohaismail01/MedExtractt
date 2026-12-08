@@ -19,6 +19,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_UI_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
 class Settings(BaseSettings):
+    """All runtime settings. Each field names its environment variable (alias);
+    a value in the real environment wins over the same name in .env."""
+
     model_config = SettingsConfigDict(env_prefix="", env_file=".env", extra="ignore")
 
     # --- LLM (primary provider) ---
@@ -64,6 +67,7 @@ class Settings(BaseSettings):
 
     @property
     def has_fallback(self) -> bool:
+        """True when a fallback provider is configured (base URL and model both set)."""
         return bool(self.fallback_base_url and self.fallback_model)
 
     # --- Pipeline ---
@@ -124,6 +128,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> List[str]:
+        """allowed_origins as a list for the CORS middleware ("*" stays a wildcard)."""
         raw = self.allowed_origins.strip()
         if raw == "*":
             return ["*"]
@@ -142,6 +147,7 @@ def env_value(name: str) -> str:
 
 @lru_cache
 def get_settings() -> Settings:
+    """Read the settings once per process; later calls return the cached instance."""
     return Settings()
 
 

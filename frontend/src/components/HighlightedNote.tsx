@@ -1,3 +1,6 @@
+// The submitted note with the evidence of each validated fact highlighted
+// (risk terms in a separate colour).
+
 import { useMemo } from "react";
 import type { RichResponse, Evidence } from "../types";
 

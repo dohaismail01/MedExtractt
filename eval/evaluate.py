@@ -68,6 +68,7 @@ def load(path: Path) -> List[dict]:
 
 
 def host(url: str) -> str:
+    """Host part of a base URL (what reports record as the provider)."""
     return urlparse(url or "").netloc or (url or "")
 
 
@@ -103,6 +104,7 @@ class RateLimitStop(SystemExit):
 
 
 def stop_on_rate_limit(e: Exception, where: str) -> None:
+    """Stop the whole run on HTTP 429 instead of recording a failed note."""
     if isinstance(e, LLMError) and e.status == 429:
         kind = "daily limit" if getattr(e, "daily_limit", False) else "rate limit"
         raise RateLimitStop(f"HTTP 429 ({kind}) at {where}: stopped.")
@@ -149,20 +151,24 @@ def rel(path: Path) -> str:
 
 
 def stamp() -> str:
+    """UTC timestamp used in report file names."""
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def rate(num: int, den: int) -> float | None:
+    """num/den rounded to 3 places, or None when den is 0."""
     return round(num / den, 3) if den else None
 
 
 def provider_line(cfg) -> str:
+    """"host · model" line for report headers."""
     return f"{host(cfg.llm_base_url)} · {cfg.model}"
 
 
 # ---- quality ----
 
 def prf(tp: int, fp: int, fn: int) -> Dict[str, float]:
+    """Precision, recall and F1 from counts (0.0 when undefined)."""
     p = tp / (tp + fp) if (tp + fp) else 0.0
     r = tp / (tp + fn) if (tp + fn) else 0.0
     f1 = 2 * p * r / (p + r) if (p + r) else 0.0
@@ -170,6 +176,7 @@ def prf(tp: int, fp: int, fn: int) -> Dict[str, float]:
 
 
 def _matches(term: str, others: set) -> bool:
+    """Lenient match: the term contains, or is contained in, one of ``others``."""
     return any(term in o or o in term for o in others)
 
 
@@ -181,6 +188,7 @@ STRICT = "procedures_strict"  # when a note's gold has it, procedures are scored
 
 
 def field_label(field: str, gold: Dict[str, Any]) -> str:
+    """Name a field is scored under (procedures_strict when the note's gold has it)."""
     return STRICT if field == "procedures" and STRICT in gold else field
 
 
@@ -217,6 +225,8 @@ def code_exists(checker: NlmOnlineSource, code: str, tries: int = 3) -> bool | N
 
 
 def _record(row: Dict[str, Any], cfg, resp) -> Dict[str, Any]:
+    """One run record for the JSONL file: note, provider, model, flat output, codes,
+    predicted terms and the grounding counts."""
     pred = {s.text.lower() for s in resp.symptoms if s.status == Status.PRESENT}
     pred |= {d.text.lower() for d in resp.diagnosis} | {m.name.lower() for m in resp.medications}
     return {"id": row.get("id"), "note": row["note"], "provider": host(cfg.llm_base_url), "model": cfg.model,
@@ -234,12 +244,15 @@ class NoteRunner:
     note on the fallback (sticky)."""
 
     def __init__(self, cfg, fallback_cfg=None):
+        """``fallback_cfg`` is None when no fallback provider is used."""
         self.cfg, self.fallback_cfg, self.sticky = cfg, fallback_cfg, False
 
     def _try(self, row, cfg):
+        """Run one note on one provider (no fallback inside the run)."""
         return _record(row, cfg, run(row["note"], cfg=cfg, fallback=False))
 
     def __call__(self, row: Dict[str, Any]) -> Dict[str, Any]:
+        """Run one note; on a switchable failure re-run it on the fallback."""
         rid = row.get("id")
         first = self.fallback_cfg if self.sticky and self.fallback_cfg else self.cfg
         try:
@@ -329,6 +342,7 @@ def score(rows: List[dict], records: Dict[Any, dict], cfg, checker=None) -> Dict
 
 
 def load_records(path: Path) -> Dict[Any, dict]:
+    """Run records from a JSONL file, keyed by note id."""
     return {r["id"]: r for r in (json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()
                                  if l.strip())}
 
@@ -396,12 +410,15 @@ def quality(dataset: Path, icd10_mode: str | None, model: str | None, sleep: flo
 
 
 def _field_table(by_field: Dict[str, Dict[str, Any]]) -> List[str]:
+    """Markdown table rows of per-field P/R/F1 and counts."""
     md = ["| field | precision | recall | F1 | tp | fp | fn |", "|---|---|---|---|---|---|---|"]
     return md + [f"| {f} | {m['precision']} | {m['recall']} | {m['f1']} | {m['tp']} | {m['fp']} | {m['fn']} |"
                  for f, m in by_field.items()]
 
 
 def write_quality(report: Dict, outputs: List[dict], command: str, ts: str | None = None) -> Path:
+    """Save the quality report (JSON + Markdown) and the per-note outputs
+    (runs/eval_<timestamp>.jsonl) under eval/reports; returns the .md path."""
     ts = ts or stamp()
     (REPORTS / "runs").mkdir(parents=True, exist_ok=True)
     (REPORTS / "runs" / f"eval_{ts}.jsonl").write_text(
@@ -434,10 +451,12 @@ def write_quality(report: Dict, outputs: List[dict], command: str, ts: str | Non
 # ---- consistency ----
 
 def _norm(v: Any) -> str:
+    """Lower-case, whitespace-collapsed string, for comparing outputs."""
     return " ".join(str(v).lower().split())
 
 
 def _items(output: Dict[str, Any], field: str) -> frozenset:
+    """The normalised items of one list field (medications as name|dose|frequency|duration)."""
     vals = output.get(field) or []
     if field == "medications":
         return frozenset("|".join(_norm(m.get(k) or "") for k in ("name", "dose", "frequency", "duration"))
@@ -446,10 +465,12 @@ def _items(output: Dict[str, Any], field: str) -> frozenset:
 
 
 def jaccard(a: frozenset, b: frozenset) -> float:
+    """Jaccard similarity; two empty sets count as identical (1.0)."""
     return 1.0 if not a and not b else len(a & b) / len(a | b)
 
 
 def _pairwise(values: List[Any], sim) -> float:
+    """Mean similarity over all pairs of values (1.0 for fewer than two)."""
     pairs = list(combinations(values, 2))
     return sum(sim(a, b) for a, b in pairs) / len(pairs) if pairs else 1.0
 
@@ -469,11 +490,13 @@ def note_consistency(outputs: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def aggregate(per_note: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Consistency summary over the notes that ran at least twice."""
     scored = [n for n in per_note if n.get("runs", 0) >= 2]
     if not scored:
         return {"notes_scored": 0}
 
     def mean(xs):
+        """Mean rounded to 3 places."""
         return round(sum(xs) / len(xs), 3)
 
     return {
@@ -522,6 +545,7 @@ def consistency(n: int, k: int, model: str | None, sleep: float, dataset: Path =
 
 
 def write_consistency(result: Dict[str, Any], command: str) -> Path:
+    """Save the consistency report as eval/reports/consistency_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     result = {"generated": ts, "command": command, **result}
     (REPORTS / f"consistency_{ts}.json").write_text(
@@ -610,6 +634,7 @@ def icd10_eval(mode: str, model: str | None, sleep: float = 0.0, dataset: Path =
 
 
 def write_icd10(result: Dict[str, Any], command: str) -> Path:
+    """Save the ICD-10 report as eval/reports/icd10_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     result = {"generated": ts, "command": command, **result}
     (REPORTS / f"icd10_{ts}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False),
@@ -763,6 +788,7 @@ def recheck_summaries(report: Path) -> Dict[str, Any]:
 
 
 def write_recheck(result: Dict[str, Any], command: str) -> Path:
+    """Save the summary re-check report as eval/reports/recheck_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     md = ["# Summary re-check report (offline, no LLM)", "", f"- generated: {ts}",
           f"- command: `{command}`", f"- source report: {result['source_report']}",
@@ -781,6 +807,7 @@ def write_recheck(result: Dict[str, Any], command: str) -> Path:
     return path
 
 def write_summaries(result: Dict[str, Any], command: str) -> Path:
+    """Save the summaries report as eval/reports/summaries_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     result = {"generated": ts, "command": command, **result}
     (REPORTS / f"summaries_{ts}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False),
@@ -838,14 +865,17 @@ _STOP = {"with", "from", "that", "this", "were", "which", "after", "into", "thei
 
 
 def sentences(note: str) -> List[str]:
+    """Split a note into sentences (non-empty, stripped)."""
     return [s.strip() for s in _SENT.split(note) if s.strip()]
 
 
 def content_words(text: str) -> set:
+    """Lower-case words of 3+ characters that are not stop words."""
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 3 and w not in _STOP}
 
 
 def _contains(text: str, term: str) -> bool:
+    """True if ``term`` occurs in ``text`` as whole words (case-insensitive)."""
     return re.search(r"(?<![a-z0-9])" + re.escape(term.lower()) + r"(?![a-z0-9])", text.lower()) is not None
 
 
@@ -860,6 +890,7 @@ def build_grounding_set(rows: List[dict], n_notes: int = 10, seed: int = 42) -> 
     rng = random.Random(seed)
 
     def located(row, key):
+        """Gold terms of ``key`` (5+ characters) with the first note sentence containing each."""
         out = []
         for t in row["gold"].get(key, []):
             if len(t) >= 5 and len(content_words(t)) >= 1:
@@ -885,6 +916,7 @@ def build_grounding_set(rows: List[dict], n_notes: int = 10, seed: int = 42) -> 
         o_sent = rng.choice([s for s in sents if len(s) >= 40 and not content_words(s) & content_words(o_term)])
 
         def case(k, kind, field, text, evidence, expected):
+            """One grounding test case: a single injected fact and the expected verdict."""
             return {"id": f"{row['id']}-{k}", "note_id": row["id"], "kind": kind, "expected": expected,
                     "note": row["note"],
                     "injected": {field: [{"text": text, "status": "present", "evidence": evidence}]}}
@@ -897,6 +929,7 @@ def build_grounding_set(rows: List[dict], n_notes: int = 10, seed: int = 42) -> 
 
 
 def build_grounding(out: Path = GROUNDING_SET, dataset: Path = DATASET, seed: int = 42) -> Path:
+    """Build the grounding test set from 10 MACCROBAT notes and save it to ``out``."""
     cases = build_grounding_set(load(dataset), seed=seed)
     meta = {"_meta": {
         "source": f"10 real MACCROBAT2020 case reports from {rel(dataset)} (CC BY 4.0, "
@@ -937,6 +970,7 @@ def grounding_report(dataset: Path = GROUNDING_SET) -> Dict:
 
 
 def write_grounding(result: Dict[str, Any], command: str) -> Path:
+    """Save the grounding report as eval/reports/grounding_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     result = {"generated": ts, "command": command, **result}
     (REPORTS / f"grounding_{ts}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
@@ -964,6 +998,7 @@ _FUNCTION_END = re.compile(r"\b(of|in|on|with|to|and|or|the|a|an)$")
 
 
 def _initials(term: str) -> str:
+    """First letters of the term's words, skipping short function words (for abbreviations)."""
     return "".join(w[0] for w in re.findall(r"[a-z0-9]+", term) if w not in {"of", "and", "the", "in", "to"})
 
 
@@ -996,6 +1031,7 @@ def classify(term: str, kind: str, others: set, note: str, dropped: List[str]) -
 
 
 def _dropped_texts(rec: Dict[str, Any]) -> List[str]:
+    """Lower-cased texts of the facts grounding dropped in one run record."""
     out = []
     for d in rec.get("dropped_facts") or []:
         text = d.split(":", 1)[-1]
@@ -1004,6 +1040,8 @@ def _dropped_texts(rec: Dict[str, Any]) -> List[str]:
 
 
 def error_analysis(run_file: Path, dataset: Path = DATASET) -> Dict[str, Any]:
+    """Sort every missed and extra term of a quality run into an error category
+    (abbreviation, span size, not about the patient, dropped by grounding, ...)."""
     gold = {r["id"]: r["gold"] for r in load(dataset)}
     records = list(load_records(run_file).values())
     counts = {kind: {} for kind in ("missed", "extra")}
@@ -1035,6 +1073,7 @@ def error_analysis(run_file: Path, dataset: Path = DATASET) -> Dict[str, Any]:
 
 
 def write_errors(result: Dict[str, Any], command: str) -> Path:
+    """Save the error-analysis report as eval/reports/errors_<timestamp>.json and .md; returns the .md path."""
     ts = stamp()
     result = {"generated": ts, "command": command, **result}
     (REPORTS / f"errors_{ts}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -1085,6 +1124,7 @@ MACCROBAT_LABELS = {"SIGN_SYMPTOM": "symptoms_present", "DISEASE_DISORDER": "dia
 def _word_pattern(words, plural: bool = True) -> "re.Pattern[str]":
     """Whole-word regex for `words`; with plural, also "-s"/"-es" (and "-y" -> "-ies")."""
     def alt(w):
+        """Regex for one word, with plural endings if requested."""
         if not plural:
             return re.escape(w)
         return re.escape(w[:-1]) + "(?:y|ies)" if w.endswith("y") else re.escape(w) + "(?:s|es)?"
@@ -1228,6 +1268,7 @@ def testcases(ids: List[str], sleep: float, budget=None) -> None:
 
 
 def _provider_args(p: argparse.ArgumentParser, fallback_choice: bool = True) -> None:
+    """Add the shared --model/--base-url/--api-key-env (and --no-fallback) options."""
     p.add_argument("--model")
     p.add_argument("--base-url", help="provider base URL instead of MEDEXTRACT_LLM_BASE_URL")
     p.add_argument("--api-key-env", help="NAME of the environment variable (or .env entry) holding its key")
@@ -1238,6 +1279,7 @@ def _provider_args(p: argparse.ArgumentParser, fallback_choice: bool = True) -> 
 
 
 def main() -> None:
+    """Command line: one sub-command per evaluation (see the module docstring)."""
     ap = argparse.ArgumentParser(prog="python -m eval.evaluate", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("quality", help="per-field P/R/F1 on MACCROBAT")

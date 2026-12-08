@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 
 
 class Status(str, Enum):
+    """How a fact applies to the patient. Only present/historical/uncertain facts
+    appear in the flat lists or get an ICD-10 code."""
     PRESENT = "present"
     NEGATED = "negated"
     HISTORICAL = "historical"
@@ -30,18 +32,21 @@ CodeSystem = Literal["ICD-10-CM", "ICD-10-PCS"]
 # Internal (strict) models
 # ---------------------------------------------------------------------------
 class Evidence(BaseModel):
+    """The note span that supports a fact, with its offsets once grounded."""
     text: str  # verbatim span from the note
     start: Optional[int] = None  # filled by the validator, not the LLM
     end: Optional[int] = None
 
 
 class ClinicalFact(BaseModel):
+    """One grounded fact (symptom, diagnosis, history item, procedure)."""
     text: str
     status: Status = Status.PRESENT
     evidence: Evidence
 
 
 class Medication(BaseModel):
+    """One grounded medication; grounded on its name."""
     name: str
     dose: Optional[str] = None
     frequency: Optional[str] = None
@@ -50,6 +55,7 @@ class Medication(BaseModel):
 
 
 class ICD10Suggestion(BaseModel):
+    """A suggested code for one term, or an abstention (code None, needs_review)."""
     source_term: str  # the validated diagnosis/procedure text
     code: Optional[str] = None  # None when confidence insufficient
     description: Optional[str] = None
@@ -60,11 +66,13 @@ class ICD10Suggestion(BaseModel):
 
 
 class RiskIndicator(BaseModel):
+    """A risk-lexicon term found in the evidence of a present fact."""
     term: str  # e.g. "severe", "radiating"
     evidence: Evidence
 
 
 class ExtractionResult(BaseModel):
+    """The grounded extraction: every fact here has evidence in the note."""
     chief_complaint: Optional[ClinicalFact] = None
     symptoms: List[ClinicalFact] = Field(default_factory=list)
     diagnosis: List[ClinicalFact] = Field(default_factory=list)
@@ -75,12 +83,14 @@ class ExtractionResult(BaseModel):
 
 
 class AnsweredBy(BaseModel):
+    """One endpoint that answered LLM calls in this run."""
     provider: str  # API host, e.g. integrate.api.nvidia.com
     model: str
     calls: int     # LLM calls of this run it answered (extraction, repair, ICD-10)
 
 
 class RunMeta(BaseModel):
+    """Run metadata for reports: prompt, model, providers, repairs, drops, timing."""
     prompt_version: str
     model: str
     repair_attempts: int = 0
@@ -104,11 +114,13 @@ class SummaryFact(BaseModel):
 
 
 class SummarySentence(BaseModel):
+    """A kept summary sentence and the fact numbers it cites."""
     sentence: str
     facts: List[int] = Field(default_factory=list)  # ids of SummaryFact cited
 
 
 class DroppedSentence(BaseModel):
+    """A summary sentence removed by the checks, with the reason."""
     field: str  # clinician_summary | patient_summary_en | patient_summary_ar
     sentence: str
     # no_citation | bad_citation | uncovered_terms | uncited_fact | number_mismatch
@@ -118,6 +130,7 @@ class DroppedSentence(BaseModel):
 
 
 class PatientSummary(BaseModel):
+    """Plain-language summary for the patient, in English and Arabic."""
     en: Optional[str] = None
     ar: Optional[str] = None
 
@@ -135,6 +148,7 @@ class SummaryDetail(BaseModel):
 
 
 class MedExtractResponse(ExtractionResult):
+    """The full result of POST /extract/rich: facts plus summaries, risk, codes, meta."""
     summary: Optional[str] = None
     patient_summary: Optional[PatientSummary] = None
     summary_detail: Optional[SummaryDetail] = None
@@ -149,12 +163,14 @@ class MedExtractResponse(ExtractionResult):
 # this; the validator lifts it into the strict models above.
 # ---------------------------------------------------------------------------
 class FlatFact(BaseModel):
+    """A fact as the LLM writes it: evidence is a plain quoted string."""
     text: str
     status: Status = Status.PRESENT
     evidence: str
 
 
 class FlatMedication(BaseModel):
+    """A medication as the LLM writes it."""
     name: str
     dose: Optional[str] = None
     frequency: Optional[str] = None
@@ -163,11 +179,13 @@ class FlatMedication(BaseModel):
 
 
 class FlatCC(BaseModel):
+    """The chief complaint as the LLM writes it."""
     text: str
     evidence: str
 
 
 class LLMExtraction(BaseModel):
+    """The LLM's extraction reply, before grounding."""
     chief_complaint: Optional[FlatCC] = None
     symptoms: List[FlatFact] = Field(default_factory=list)
     diagnosis: List[FlatFact] = Field(default_factory=list)
@@ -229,6 +247,7 @@ _AFFIRMATIVE = {Status.PRESENT, Status.HISTORICAL, Status.UNCERTAIN}
 
 
 def _texts(facts: List[ClinicalFact]) -> List[str]:
+    """Texts of the affirmative facts (negated and family history left out)."""
     return [f.text for f in facts if f.status in _AFFIRMATIVE]
 
 

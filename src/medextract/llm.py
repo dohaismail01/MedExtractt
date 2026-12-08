@@ -35,6 +35,7 @@ JSON_SYSTEM = (
 
 
 class LLMError(RuntimeError):
+    """An LLM call failed (or the client is misconfigured); ``status`` is the HTTP status if any."""
     def __init__(self, message: str, status: int | None = None, daily_limit: bool = False) -> None:
         super().__init__(message)
         self.status = status            # HTTP status when the provider answered with an error
@@ -42,10 +43,12 @@ class LLMError(RuntimeError):
 
 
 class LLMTimeout(LLMError):
+    """The LLM call timed out."""
     pass
 
 
 class LLMClient(Protocol):
+    """Anything with ``complete``; tests pass a mocked client."""
     def complete(self, system: str, user: str) -> str:
         """Return the assistant message text for a system+user prompt."""
         ...
@@ -61,14 +64,18 @@ class Endpoint:
 
     @property
     def host(self) -> str:
+        """Host part of the base URL (what reports record as the provider)."""
         return urlparse(self.base_url).netloc or self.base_url
 
 
 def primary_endpoint(cfg: Settings) -> Endpoint:
+    """The primary provider from the settings."""
     return Endpoint(cfg.llm_base_url, cfg.model, cfg.llm_api_key, dict(cfg.llm_extra_body))
 
 
 def fallback_endpoint(cfg: Settings) -> Optional[Endpoint]:
+    """The fallback provider, or None if none is configured. Its key is read from
+    the environment variable named by fallback_api_key_env."""
     if not cfg.has_fallback:
         return None
     return Endpoint(cfg.fallback_base_url, cfg.fallback_model, env_value(cfg.fallback_api_key_env),
@@ -114,12 +121,17 @@ def is_daily_limit(resp: httpx.Response) -> bool:
 
 
 class OpenAICompatClient:
+    """Client for any OpenAI-compatible /chat/completions API.
+
+    Retries 429/5xx with backoff, then hands the call to the fallback provider
+    (if configured) and records which provider and model answered each call."""
     # Status codes worth retrying: rate limit + transient server errors.
     _RETRYABLE = {429, 500, 502, 503, 504}
     # Failures (after retries) after which the fallback provider gets the call.
     _SWITCH_ON = {413} | _RETRYABLE
 
     def __init__(self, cfg: Settings, use_fallback: bool = True) -> None:
+        """Raises LLMError if the primary base URL or model is missing."""
         self.cfg = cfg
         self.primary = primary_endpoint(cfg)
         if not self.primary.base_url or not self.primary.model:
@@ -135,6 +147,7 @@ class OpenAICompatClient:
         return [{"provider": host, "model": model, "calls": n} for (host, model), n in self._answered.items()]
 
     def complete(self, system: str, user: str) -> str:
+        """Primary first; on a retryable failure (or after a daily limit) the fallback."""
         if self.sticky and self.fallback:
             return self._answer(self.fallback, system, user)
         try:
@@ -146,6 +159,7 @@ class OpenAICompatClient:
         return self._answer(self.fallback, system, user)  # its own errors propagate
 
     def _answer(self, ep: Endpoint, system: str, user: str) -> str:
+        """Call one endpoint and count the answer for ``answered_by``."""
         text = self._complete(ep, system, user)
         key = (ep.host, ep.model)
         self._answered[key] = self._answered.get(key, 0) + 1
@@ -189,6 +203,7 @@ class OpenAICompatClient:
         return last  # type: ignore[return-value]  # loop runs at least once
 
     def _complete(self, ep: Endpoint, system: str, user: str) -> str:
+        """One chat-completion request (temperature 0) to ``ep``; returns the message text."""
         url = f"{ep.base_url.rstrip('/')}/chat/completions"
         headers = {"Content-Type": "application/json"}
         if ep.api_key:

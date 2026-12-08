@@ -31,6 +31,7 @@ _FIRST_OBJ = re.compile(r"\{.*\}", re.S)
 
 
 class StructuralError(ValueError):
+    """The model reply is not valid JSON for the schema; ``details`` lists the errors."""
     def __init__(self, details: List[str]):
         self.details = details
         super().__init__("; ".join(details))
@@ -38,6 +39,7 @@ class StructuralError(ValueError):
 
 @dataclass
 class GroundingReport:
+    """The grounded result plus counts of what grounding dropped or fuzzy-matched."""
     result: ExtractionResult
     unsupported_dropped: int = 0  # total facts dropped (both reasons below)
     incoherent_dropped: int = 0   # subset: evidence found but did not support the fact
@@ -47,6 +49,7 @@ class GroundingReport:
 
 # --- Layer A ---------------------------------------------------------------
 def _find_json(text: str) -> str:
+    """The JSON object in a model reply (inside a code fence, or the first {...})."""
     m = _JSON_FENCE.search(text) or _FIRST_OBJ.search(text)
     if not m:
         raise StructuralError(["no JSON object found in model output"])
@@ -54,6 +57,7 @@ def _find_json(text: str) -> str:
 
 
 def parse_structural(raw: str) -> LLMExtraction:
+    """Parse and schema-check a model reply; raises StructuralError with readable details."""
     try:
         data = json.loads(_find_json(raw))
     except json.JSONDecodeError as e:
@@ -68,6 +72,7 @@ def parse_structural(raw: str) -> LLMExtraction:
 
 # --- Layer B ---------------------------------------------------------------
 def _norm(s: str) -> str:
+    """Lower-case and collapse whitespace, for matching evidence against the note."""
     return re.sub(r"\s+", " ", s.lower()).strip()
 
 
@@ -209,6 +214,8 @@ def ground(
     min_coverage: float = 0.5,
     token_fuzz: int = 85,
 ) -> GroundingReport:
+    """Keep only facts whose evidence is found in the note (exact, list-cue or fuzzy)
+    and actually supports the fact (coherence). Everything else is dropped and counted."""
     note_norm = _norm(note)
     rep = GroundingReport(result=ExtractionResult(follow_up=flat.follow_up))
 
@@ -232,6 +239,7 @@ def ground(
         return ev
 
     def ground_facts(items: List[FlatFact], label: str) -> List[ClinicalFact]:
+        """Ground one list of facts; keeps status and the located evidence."""
         out: List[ClinicalFact] = []
         for f in items:
             ev = accept(f.text, f.evidence, label)

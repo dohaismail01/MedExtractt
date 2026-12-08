@@ -1,9 +1,14 @@
+// Calls to the MedExtract API. The base URL comes from VITE_API_URL
+// (default: the local backend on port 8000).
+
 import type { ExtractRequest, RichResponse } from "./types";
 
 const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ||
   "http://127.0.0.1:8000";
 
+// An API failure: HTTP status (0 = backend unreachable) and the error details
+// the backend sent, e.g. the validation errors behind a 422.
 export class ApiError extends Error {
   status: number;
   details?: string[];
@@ -14,6 +19,7 @@ export class ApiError extends Error {
   }
 }
 
+// POST a note and return the parsed JSON; every failure becomes an ApiError.
 async function postExtract<T>(path: string, req: ExtractRequest): Promise<T> {
   let res: Response;
   try {
@@ -55,6 +61,7 @@ export function extractRich(req: ExtractRequest): Promise<RichResponse> {
   return postExtract<RichResponse>("/extract/rich", req);
 }
 
+// GET /health: model, modes and the safety disclaimer shown in the UI.
 export async function health(): Promise<Record<string, unknown>> {
   const res = await fetch(`${API_URL}/health`);
   if (!res.ok) throw new ApiError("health check failed", res.status);

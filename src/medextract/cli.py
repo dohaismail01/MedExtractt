@@ -21,6 +21,7 @@ from .service import run
 
 
 def main() -> None:
+    """Parse the arguments, run the pipeline on the note and save the flat JSON."""
     ap = argparse.ArgumentParser(description="Extract a clinical note to JSON.")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--note", help="note text")

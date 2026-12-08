@@ -1,3 +1,6 @@
+// Coloured badge for the urgency level (low / medium / high). It reflects the
+// wording of the note, not a triage decision.
+
 import type { Urgency } from "../types";
 
 const STYLES: Record<Urgency, string> = {

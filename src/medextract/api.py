@@ -33,6 +33,8 @@ router = APIRouter()
 
 
 class ExtractRequest(BaseModel):
+    """Body of POST /extract and /extract/rich: the note plus two optional steps."""
+
     note: str = Field(..., description="free-text clinical note")
     include_icd10: bool = True
     include_summary: bool = True
@@ -40,6 +42,7 @@ class ExtractRequest(BaseModel):
 
 @router.get("/health")
 def health() -> Dict[str, object]:
+    """Liveness check plus the configuration a report needs (model, modes, disclaimer)."""
     return {
         "status": "ok",
         "version": __version__,
@@ -81,6 +84,7 @@ def _run_or_http(req: ExtractRequest) -> MedExtractResponse:
 
 @router.post("/extract")
 def extract(req: ExtractRequest):
+    """Run the pipeline and return the brief's flat JSON schema."""
     # The API returns the assignment's exact flat schema (see schemas.to_brief).
     # The safety disclaimer is surfaced via GET /health and the UI, not inside the
     # extraction body, so the body stays exactly the required schema.
@@ -99,6 +103,7 @@ def extract_rich(req: ExtractRequest) -> MedExtractResponse:
 
 
 def create_app() -> FastAPI:
+    """Build the FastAPI app: logging level, CORS for the allowed origins, routes."""
     logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
     app = FastAPI(
         title="MedExtract",
