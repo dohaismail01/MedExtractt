@@ -1,0 +1,3020 @@
+{
+  "generated": "20261208T013029Z",
+  "command": "python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --offset 20 --limit 10 --no-fallback --sleep 2",
+  "dataset": "eval/datasets/maccrobat_30.jsonl",
+  "provider": "integrate.api.nvidia.com",
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "offset": 20,
+  "limit": 10,
+  "metrics": {
+    "notes": 10,
+    "ok": 10,
+    "errors": 0,
+    "llm_answered": 10,
+    "template_fallback": 0,
+    "fields": {
+      "clinician_summary": {
+        "kept": 31,
+        "dropped": 13,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 12,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 1
+        },
+        "notes_with_text": 10,
+        "facts": 230,
+        "facts_cited": 136,
+        "facts_covered": 0.591
+      },
+      "patient_summary_en": {
+        "kept": 50,
+        "dropped": 2,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 2
+        },
+        "notes_with_text": 10,
+        "facts": 230,
+        "facts_cited": 168,
+        "facts_covered": 0.73
+      },
+      "patient_summary_ar": {
+        "kept": 50,
+        "dropped": 2,
+        "dropped_by_reason": {
+          "no_citation": 0,
+          "bad_citation": 0,
+          "uncovered_terms": 0,
+          "uncited_fact": 0,
+          "number_mismatch": 0,
+          "negation_mismatch": 2
+        },
+        "notes_with_text": 10,
+        "facts": 230,
+        "facts_cited": 168,
+        "facts_covered": 0.73
+      }
+    },
+    "readability": {
+      "patient_summary_en": {
+        "sentences": 50,
+        "words": 773,
+        "words_per_sentence": 15.5,
+        "flesch": 45.7
+      },
+      "clinician_summary": {
+        "sentences": 31,
+        "words": 601,
+        "words_per_sentence": 19.4,
+        "flesch": 5.4
+      }
+    }
+  },
+  "per_note": [
+    {
+      "id": "MAC143",
+      "note_chars": 2783,
+      "summary": "The patient presents with progressive abdominal distention, irregular vaginal bleeding, lethargy, and dry mucous membranes. Diagnoses include high-grade endometrial stromal sarcoma, humoral hypercalcemia of malignancy, acute kidney injury, and refractory hypercalcemia. Procedures performed were biopsies of the endometrium and the vaginal mass, and palliative radiation to the uterus.",
+      "patient_summary": {
+        "en": "You have progressive abdominal distention and irregular vaginal bleeding. You also have lethargy and dry mucous membranes. You have high-grade endometrial stromal sarcoma, humoral hypercalcemia of malignancy, acute kidney injury, and refractory hypercalcemia. You are receiving pamidronate, hemodialysis, denosumab, carboplatin, and paclitaxel. You had biopsies of the endometrium and the vaginal mass, and palliative radiation to the uterus.",
+        "ar": "لديك انتفاخ تدريجي في البطن ونزيف مهبلي غير منتظم. لديك أيضًا خمول وجفاف الأغشية المخاطية. لديك ساركوما سترومالية بطانة رحم عالية الدرجة، وفر كالسيوم دموي سرطاني، وإصابة كلوية حادة، وفر كالسيوم مقاوم. أنت تتلقى باميدرونات وغسيل كلوي ودينوسوماب وكاربوبلاتين وباكليتاكسيل. أجريت لك خزعات لبطانة الرحم والكتلة المهبلية، وإشعاع姑息 للرحم."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "progressive abdominal distention and irregular vaginal bleeding",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "abdominal distention",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "irregular vaginal bleeding",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "lethargy",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "dry mucous membranes",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "high-grade endometrial stromal sarcoma",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "humoral hypercalcemia of malignancy",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "acute kidney injury",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "refractory hypercalcemia",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "medication",
+            "text": "pamidronate",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "medication",
+            "text": "hemodialysis",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "medication",
+            "text": "denosumab",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "medication",
+            "text": "carboplatin",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "medication",
+            "text": "paclitaxel",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "biopsies of the endometrium and the vaginal mass",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "procedure",
+            "text": "palliative radiation to the uterus",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with progressive abdominal distention, irregular vaginal bleeding, lethargy, and dry mucous membranes.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "Diagnoses include high-grade endometrial stromal sarcoma, humoral hypercalcemia of malignancy, acute kidney injury, and refractory hypercalcemia.",
+            "facts": [
+              6,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "Procedures performed were biopsies of the endometrium and the vaginal mass, and palliative radiation to the uterus.",
+            "facts": [
+              15,
+              16
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have progressive abdominal distention and irregular vaginal bleeding.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You also have lethargy and dry mucous membranes.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "You have high-grade endometrial stromal sarcoma, humoral hypercalcemia of malignancy, acute kidney injury, and refractory hypercalcemia.",
+            "facts": [
+              6,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "You are receiving pamidronate, hemodialysis, denosumab, carboplatin, and paclitaxel.",
+            "facts": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "You had biopsies of the endometrium and the vaginal mass, and palliative radiation to the uterus.",
+            "facts": [
+              15,
+              16
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك انتفاخ تدريجي في البطن ونزيف مهبلي غير منتظم.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لديك أيضًا خمول وجفاف الأغشية المخاطية.",
+            "facts": [
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "لديك ساركوما سترومالية بطانة رحم عالية الدرجة، وفر كالسيوم دموي سرطاني، وإصابة كلوية حادة، وفر كالسيوم مقاوم.",
+            "facts": [
+              6,
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "أنت تتلقى باميدرونات وغسيل كلوي ودينوسوماب وكاربوبلاتين وباكليتاكسيل.",
+            "facts": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "أجريت لك خزعات لبطانة الرحم والكتلة المهبلية، وإشعاع姑息 للرحم.",
+            "facts": [
+              15,
+              16
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Treatments include pamidronate, hemodialysis, denosumab, carboplatin, and paclitaxel.",
+            "reason": "uncovered_terms",
+            "facts": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC151",
+      "note_chars": 1616,
+      "summary": "Current medications include cisplatin until September 2014, vinorelbine until September 2014, carboplatin, and gemcitabine.",
+      "patient_summary": {
+        "en": "You have severe shortness of breath and need oxygen. You have severe pain and bone pain. You are taking cisplatin until September 2014, vinorelbine until September 2014, carboplatin, and gemcitabine.",
+        "ar": "لديك ضيق شديد في التنفس وتحتاج إلى أكسجين. لديك ألم شديد وألم في العظام. أنت تتناول سيسبلاتين حتى سبتمبر 2014، وفينورلبين حتى سبتمبر 2014، وكاربوبلاتين، وجيمسيتابين."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "symptom",
+            "text": "severe dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "oxygen-dependent",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "severe pain",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "significant inflammatory reaction",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "bone pain",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "medication",
+            "text": "cisplatin (until September 2014)",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "medication",
+            "text": "vinorelbine (until September 2014)",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "medication",
+            "text": "carboplatin",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "medication",
+            "text": "gemcitabine",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Current medications include cisplatin until September 2014, vinorelbine until September 2014, carboplatin, and gemcitabine.",
+            "facts": [
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have severe shortness of breath and need oxygen.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You have severe pain and bone pain.",
+            "facts": [
+              3,
+              5
+            ]
+          },
+          {
+            "sentence": "You are taking cisplatin until September 2014, vinorelbine until September 2014, carboplatin, and gemcitabine.",
+            "facts": [
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق شديد في التنفس وتحتاج إلى أكسجين.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "لديك ألم شديد وألم في العظام.",
+            "facts": [
+              3,
+              5
+            ]
+          },
+          {
+            "sentence": "أنت تتناول سيسبلاتين حتى سبتمبر 2014، وفينورلبين حتى سبتمبر 2014، وكاربوبلاتين، وجيمسيتابين.",
+            "facts": [
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has severe dyspnea, oxygen dependence, severe pain, significant inflammatory reaction, and bone pain.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC154",
+      "note_chars": 1834,
+      "summary": "The patient presents with a palpable lump in the presternal area and a nonmovable firm mass. There is no tenderness, associated skin changes, visible fistulous opening, discharge from the lesion, or vascularity within the cystic mass or internal hypoechoic lesion. The diagnosis is bronchogenic cyst, and the patient has a history of no other relevant medical or trauma history.",
+      "patient_summary": {
+        "en": "You have a lump in the front of your chest that you can feel. You do not have tenderness, skin changes, an opening, discharge, or blood vessels inside the lump. You have a bronchogenic cyst. You have a history of no other relevant medical or trauma history. You will have surgery to remove the mass.",
+        "ar": "لديك كتلة في مقدمة صدرك يمكن لمسها. لا لديك ألم عند اللمس، ولا تغيرات في الجلد، ولا فتحة، ولا إفراز، ولا أوعية دموية داخل الكتلة. لديك كيسة قصبية. لديك تاريخ من عدم وجود تاريخ طبي أو إصابات أخرى ذات صلة. ستخضع لعملية جراحية لإزالة الكتلة."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "palpable lump in the presternal area",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "palpable lump in the presternal area",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "nonmovable firm mass",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "tenderness",
+            "status": "negated"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "associated skin changes",
+            "status": "negated"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "visible fistulous opening",
+            "status": "negated"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "discharge from the lesion",
+            "status": "negated"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "vascularity within the cystic mass or the internal hypoechoic lesion",
+            "status": "negated"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "bronchogenic cyst",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "medical_history",
+            "text": "no other relevant medical or trauma history",
+            "status": "historical"
+          },
+          {
+            "id": 11,
+            "category": "procedure",
+            "text": "Surgical excision of the mass",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with a palpable lump in the presternal area and a nonmovable firm mass.",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "There is no tenderness, associated skin changes, visible fistulous opening, discharge from the lesion, or vascularity within the cystic mass or internal hypoechoic lesion.",
+            "facts": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "The diagnosis is bronchogenic cyst, and the patient has a history of no other relevant medical or trauma history.",
+            "facts": [
+              9,
+              10
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have a lump in the front of your chest that you can feel.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "You do not have tenderness, skin changes, an opening, discharge, or blood vessels inside the lump.",
+            "facts": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "You have a bronchogenic cyst.",
+            "facts": [
+              9
+            ]
+          },
+          {
+            "sentence": "You have a history of no other relevant medical or trauma history.",
+            "facts": [
+              10
+            ]
+          },
+          {
+            "sentence": "You will have surgery to remove the mass.",
+            "facts": [
+              11
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك كتلة في مقدمة صدرك يمكن لمسها.",
+            "facts": [
+              1
+            ]
+          },
+          {
+            "sentence": "لا لديك ألم عند اللمس، ولا تغيرات في الجلد، ولا فتحة، ولا إفراز، ولا أوعية دموية داخل الكتلة.",
+            "facts": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "sentence": "لديك كيسة قصبية.",
+            "facts": [
+              9
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من عدم وجود تاريخ طبي أو إصابات أخرى ذات صلة.",
+            "facts": [
+              10
+            ]
+          },
+          {
+            "sentence": "ستخضع لعملية جراحية لإزالة الكتلة.",
+            "facts": [
+              11
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Surgical excision of the mass is planned.",
+            "reason": "uncovered_terms",
+            "facts": [
+              11
+            ]
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "The lump is firm and does not move.",
+            "reason": "negation_mismatch",
+            "facts": [
+              3
+            ]
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "الكتلة صلبة ولا تتحرك.",
+            "reason": "negation_mismatch",
+            "facts": [
+              3
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC163",
+      "note_chars": 2276,
+      "summary": "The patient presents with sudden dyspnea on effort, swelling in the left lower extremity, and pain in the left lower extremity. PTE is present and deep vein thrombosis (DVT) is uncertain. The patient has a history of endometriosis and is taking drospirenone/ethinylestradiol betadex and rivaroxaban (30 mg, daily). Procedures performed include contrast-enhanced computed tomography (CT)-scan, cardiac ultrasound, Electrocardiography, and follow-up contrast-enhanced CT scan.",
+      "patient_summary": {
+        "en": "You have sudden shortness of breath when you try, swelling in your left lower leg, and pain in your left lower leg. You have a blood clot in the lung, and a blood clot in the leg is possible. You have a history of endometriosis. You are taking drospirenone/ethinylestradiol betadex and rivaroxaban (30 mg, daily). You had a CT scan, a heart ultrasound, an ECG, and a follow-up CT scan.",
+        "ar": "لديك ضيق مفاجئ في التنفس عند المجهود، وتورم في extremity السفلية اليسرى، وألم في extremity السفلية اليسرى. لديك جلطة في الرئة، وجلطة في الساق ممكنة. لديك تاريخ من بطانة الرحم المهاجرة. أنت تتناول drospirenone/ethinylestradiol betadex وrivaroxaban (30 ملغ، يومياً). أجريت لك صورة مقطعية، وصورة بالموجات فوق الصوتية للقلب، ورسم قلب، وصورة مقطعية تالية."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "sudden dyspnea on effort",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "sudden dyspnea on effort",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "swelling in left lower extremity",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "pain in left lower extremity",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "diagnosis",
+            "text": "PTE",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "Deep vein thrombosis (DVT)",
+            "status": "uncertain"
+          },
+          {
+            "id": 7,
+            "category": "medical_history",
+            "text": "endometriosis",
+            "status": "historical"
+          },
+          {
+            "id": 8,
+            "category": "medication",
+            "text": "drospirenone/ethinylestradiol betadex",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "medication",
+            "text": "rivaroxaban (30 mg, daily)",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "procedure",
+            "text": "contrast-enhanced computed tomography (CT)-scan",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "procedure",
+            "text": "cardiac ultrasound",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "procedure",
+            "text": "Electrocardiography",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "procedure",
+            "text": "cardiac ultrasound",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "procedure",
+            "text": "follow-up contrast-enhanced CT scan",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with sudden dyspnea on effort, swelling in the left lower extremity, and pain in the left lower extremity.",
+            "facts": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "PTE is present and deep vein thrombosis (DVT) is uncertain.",
+            "facts": [
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "The patient has a history of endometriosis and is taking drospirenone/ethinylestradiol betadex and rivaroxaban (30 mg, daily).",
+            "facts": [
+              7,
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "Procedures performed include contrast-enhanced computed tomography (CT)-scan, cardiac ultrasound, Electrocardiography, and follow-up contrast-enhanced CT scan.",
+            "facts": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have sudden shortness of breath when you try, swelling in your left lower leg, and pain in your left lower leg.",
+            "facts": [
+              1,
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "You have a blood clot in the lung, and a blood clot in the leg is possible.",
+            "facts": [
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "You have a history of endometriosis.",
+            "facts": [
+              7
+            ]
+          },
+          {
+            "sentence": "You are taking drospirenone/ethinylestradiol betadex and rivaroxaban (30 mg, daily).",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "You had a CT scan, a heart ultrasound, an ECG, and a follow-up CT scan.",
+            "facts": [
+              10,
+              11,
+              12,
+              14
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق مفاجئ في التنفس عند المجهود، وتورم في extremity السفلية اليسرى، وألم في extremity السفلية اليسرى.",
+            "facts": [
+              1,
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "لديك جلطة في الرئة، وجلطة في الساق ممكنة.",
+            "facts": [
+              5,
+              6
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من بطانة الرحم المهاجرة.",
+            "facts": [
+              7
+            ]
+          },
+          {
+            "sentence": "أنت تتناول drospirenone/ethinylestradiol betadex وrivaroxaban (30 ملغ، يومياً).",
+            "facts": [
+              8,
+              9
+            ]
+          },
+          {
+            "sentence": "أجريت لك صورة مقطعية، وصورة بالموجات فوق الصوتية للقلب، ورسم قلب، وصورة مقطعية تالية.",
+            "facts": [
+              10,
+              11,
+              12,
+              14
+            ]
+          }
+        ],
+        "dropped": [],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC166",
+      "note_chars": 4334,
+      "summary": "Current diagnoses include pulmonary tuberculosis and DIC, with a history of significant past medical history. Medications include isoniazid (INH) 300 mg/d, RMP 450 mg/d, ethambutol (EMB) 750 mg/d, pyrazinamide (PZA) 1500 mg/d, fresh-frozen plasma, platelets, packed red blood cells, intravenous immune globulin, recombinant human thrombopoietin, omeprazole, polyene phosphatidylcholine, moxifloxacin, amikacin, and INH 200 mg/d intravenously guttae.",
+      "patient_summary": {
+        "en": "You have nasal bleeding, blood in your stool, blood in your urine, purple spots on your skin, pale skin, mild yellowing of the whites of your eyes, a fast heartbeat, and weak breath sounds at the base of your left lung. You have pulmonary tuberculosis and DIC, and you have a history of significant past medical problems. You are taking medicines including isoniazid, RMP, ethambutol, pyrazinamide, fresh-frozen plasma, platelets, packed red blood cells, immune globulin, thrombopoietin, omeprazole, phosphatidylcholine, moxifloxacin, and amikacin.",
+        "ar": "لديك نزيف أنفي، ودم في البراز، ودم في البول، وبقع أرجوانية على الجلد، وشحوب، واصفرار خفيف في بياض العينين، وتسارع في ضربات القلب، وأصوات تنفس ضعيفة في قاعدة الرئة اليسرى. لديك داء السل الرئوي وتخثر الأوعية الدموية المنتشر، ولديك تاريخ من مشاكل طبية سابقة كبيرة. أنت تتناول أدوية بما في ذلك إيزونيازيد، وRMP، وإيثامبوتول، وبيرازيناميد، وبلازما مجمدة طازجة، وصفائح دموية، وخلايا دم حمراء مركزة، وجلوبولين مناعي وريدي، وثrombopoietin، وأوميبرازول، وفوسفاتيديل كولين متعدد الحلقات، وموكسيفلوكساسين، وأميكاسين."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "nasal hemorrhage",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "nasal hemorrhage",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "epistaxis",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "hematochezia",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "hematuria",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "purpura",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "pallor",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "mild jaundice on the sclera",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "tachycardia",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "weak breath sounds at the base of the left lung",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "pulmonary tuberculosis (PTB)",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "DIC",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "significant past medical history",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "medication",
+            "text": "isoniazid (INH) (300 mg/d)",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "medication",
+            "text": "RMP (450 mg/d)",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "medication",
+            "text": "ethambutol (EMB) (750 mg/d)",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "medication",
+            "text": "pyrazinamide (PZA) (1500 mg/d)",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "medication",
+            "text": "fresh-frozen plasma",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "medication",
+            "text": "platelets",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "medication",
+            "text": "fresh-frozen plasma",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "medication",
+            "text": "platelet",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "medication",
+            "text": "packed red blood cells",
+            "status": "present"
+          },
+          {
+            "id": 23,
+            "category": "medication",
+            "text": "intravenous immune globulin",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "medication",
+            "text": "recombinant human thrombopoietin",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "medication",
+            "text": "omeprazole",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "medication",
+            "text": "polyene phosphatidylcholine",
+            "status": "present"
+          },
+          {
+            "id": 27,
+            "category": "medication",
+            "text": "EMB",
+            "status": "present"
+          },
+          {
+            "id": 28,
+            "category": "medication",
+            "text": "moxifloxacin",
+            "status": "present"
+          },
+          {
+            "id": 29,
+            "category": "medication",
+            "text": "amikacin",
+            "status": "present"
+          },
+          {
+            "id": 30,
+            "category": "medication",
+            "text": "INH (200 mg/d, intravenously guttae)",
+            "status": "present"
+          },
+          {
+            "id": 31,
+            "category": "medication",
+            "text": "INH (300 mg/d)",
+            "status": "present"
+          },
+          {
+            "id": 32,
+            "category": "procedure",
+            "text": "transfusion of fresh-frozen plasma and platelets",
+            "status": "present"
+          },
+          {
+            "id": 33,
+            "category": "follow_up",
+            "text": "There was no recurrence of DIC or hemorrhage during 8 months of follow-up. Unfortunately, the patient refused a follow-up chest CT after his discharge.",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Current diagnoses include pulmonary tuberculosis and DIC, with a history of significant past medical history.",
+            "facts": [
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "Medications include isoniazid (INH) 300 mg/d, RMP 450 mg/d, ethambutol (EMB) 750 mg/d, pyrazinamide (PZA) 1500 mg/d, fresh-frozen plasma, platelets, packed red blood cells, intravenous immune globulin, recombinant human thrombopoietin, omeprazole, polyene phosphatidylcholine, moxifloxacin, amikacin, and INH 200 mg/d intravenously guttae.",
+            "facts": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have nasal bleeding, blood in your stool, blood in your urine, purple spots on your skin, pale skin, mild yellowing of the whites of your eyes, a fast heartbeat, and weak breath sounds at the base of your left lung.",
+            "facts": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "sentence": "You have pulmonary tuberculosis and DIC, and you have a history of significant past medical problems.",
+            "facts": [
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "You are taking medicines including isoniazid, RMP, ethambutol, pyrazinamide, fresh-frozen plasma, platelets, packed red blood cells, immune globulin, thrombopoietin, omeprazole, phosphatidylcholine, moxifloxacin, and amikacin.",
+            "facts": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك نزيف أنفي، ودم في البراز، ودم في البول، وبقع أرجوانية على الجلد، وشحوب، واصفرار خفيف في بياض العينين، وتسارع في ضربات القلب، وأصوات تنفس ضعيفة في قاعدة الرئة اليسرى.",
+            "facts": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "sentence": "لديك داء السل الرئوي وتخثر الأوعية الدموية المنتشر، ولديك تاريخ من مشاكل طبية سابقة كبيرة.",
+            "facts": [
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "أنت تتناول أدوية بما في ذلك إيزونيازيد، وRMP، وإيثامبوتول، وبيرازيناميد، وبلازما مجمدة طازجة، وصفائح دموية، وخلايا دم حمراء مركزة، وجلوبولين مناعي وريدي، وثrombopoietin، وأوميبرازول، وفوسفاتيديل كولين متعدد الحلقات، وموكسيفلوكساسين، وأميكاسين.",
+            "facts": [
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with nasal hemorrhage, epistaxis, hematochezia, hematuria, purpura, pallor, mild scleral jaundice, tachycardia, and weak breath sounds at the left lung base.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There was no recurrence of DIC or hemorrhage during 8 months of follow-up, and the patient refused a follow-up chest CT after discharge.",
+            "reason": "negation_mismatch",
+            "facts": [
+              33
+            ]
+          },
+          {
+            "field": "patient_summary_en",
+            "sentence": "There was no return of DIC or bleeding during 8 months of follow-up, and you refused a follow-up chest CT after leaving the hospital.",
+            "reason": "negation_mismatch",
+            "facts": [
+              33
+            ]
+          },
+          {
+            "field": "patient_summary_ar",
+            "sentence": "لم يكن هناك عودة لتخثر الأوعية الدموية المنتشر أو النزيف خلال 8 أشهر من المتابعة، ورفضت إجراء تصوير مقطعي للصدر للمتابعة بعد الخروج من المستشفى.",
+            "reason": "negation_mismatch",
+            "facts": [
+              33
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC173",
+      "note_chars": 1477,
+      "summary": "The patient has constipation with Bristol Type 1–2 stool every 5 days, frequent manual disimpaction, twice weekly urgent fecal seepage, and daily continence pad use. History includes neurogenic bladder, spina bifida occulta, G1P1, neurogenic bladder secondary to spina bifida occulta, failed home and conventional biofeedback therapy, and successful temporary SNS trial with 75% improvement in FI symptoms. Current medications are psyllium and bisacodyl suppositories, and a permanent SNS has been placed.",
+      "patient_summary": {
+        "en": "You have constipation and pass hard stool every 5 days. You often need manual disimpaction and have urgent stool leakage twice a week. You use daily pads for leakage. You have a history of neurogenic bladder and spina bifida occulta. You have tried biofeedback before without success, but a temporary nerve stimulator helped your leakage symptoms by 75%. You take psyllium and bisacodyl suppositories, and a permanent nerve stimulator has been placed.",
+        "ar": "لديك إمساك وتمرر براز صلب كل خمسة أيام. تحتاج غالبًا إلى إزالة البراز يدويًا، وتواجه تسربًا عاجلاً للبراز مرتين في الأسبوع. تستخدم فوطًا يومية للتسرب. لديك تاريخ من المثانة العصبية والس bifida الخفية. جربت العلاج بالتغذية الراجعة سابقًا دون نجاح، لكن المحفز العصبي المؤقت ساعد في تحسين أعراض التسرب بنسبة 75%. تأخذ سيليوم ومتحمضات بيساكوديل suppository، وقد تم وضع محفز عصبي دائم."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "symptom",
+            "text": "constipation",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "Bristol Type 1–2 stool every 5 days",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "frequent manual disimpaction",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "twice weekly episodes of urgent fecal seepage",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "use of daily continence pads",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "puborectalis atrophy",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "poor squeeze with EAS muscle atrophy",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "normal resting pressure",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "no augmentation of squeeze pressure",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "weak EAS",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "symptom",
+            "text": "fixed perineal descent",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "symptom",
+            "text": "inability to widen the posterior anorectal angle",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "symptom",
+            "text": "poor evacuation of contrast with straining",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "symptom",
+            "text": "type IV DD",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "symptom",
+            "text": "intact rectoanal inhibitory reflex",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "symptom",
+            "text": "rectal hypersensitivity",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "diagnosis",
+            "text": "neurogenic bladder",
+            "status": "historical"
+          },
+          {
+            "id": 18,
+            "category": "diagnosis",
+            "text": "spina bifida occulta",
+            "status": "historical"
+          },
+          {
+            "id": 19,
+            "category": "medical_history",
+            "text": "G1P1",
+            "status": "historical"
+          },
+          {
+            "id": 20,
+            "category": "medical_history",
+            "text": "neurogenic bladder secondary to spina bifida occulta",
+            "status": "historical"
+          },
+          {
+            "id": 21,
+            "category": "medical_history",
+            "text": "failed management with home and conventional biofeedback therapy",
+            "status": "historical"
+          },
+          {
+            "id": 22,
+            "category": "medical_history",
+            "text": "successful trial of temporary SNS with improvement in FI symptoms by 75%",
+            "status": "historical"
+          },
+          {
+            "id": 23,
+            "category": "medication",
+            "text": "psyllium",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "medication",
+            "text": "bisacodyl suppositories",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "procedure",
+            "text": "permanent SNS placed",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient has constipation with Bristol Type 1–2 stool every 5 days, frequent manual disimpaction, twice weekly urgent fecal seepage, and daily continence pad use.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "sentence": "History includes neurogenic bladder, spina bifida occulta, G1P1, neurogenic bladder secondary to spina bifida occulta, failed home and conventional biofeedback therapy, and successful temporary SNS trial with 75% improvement in FI symptoms.",
+            "facts": [
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "Current medications are psyllium and bisacodyl suppositories, and a permanent SNS has been placed.",
+            "facts": [
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have constipation and pass hard stool every 5 days.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You often need manual disimpaction and have urgent stool leakage twice a week.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "You use daily pads for leakage.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "You have a history of neurogenic bladder and spina bifida occulta.",
+            "facts": [
+              17,
+              18
+            ]
+          },
+          {
+            "sentence": "You have tried biofeedback before without success, but a temporary nerve stimulator helped your leakage symptoms by 75%.",
+            "facts": [
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "You take psyllium and bisacodyl suppositories, and a permanent nerve stimulator has been placed.",
+            "facts": [
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك إمساك وتمرر براز صلب كل خمسة أيام.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "تحتاج غالبًا إلى إزالة البراز يدويًا، وتواجه تسربًا عاجلاً للبراز مرتين في الأسبوع.",
+            "facts": [
+              3,
+              4
+            ]
+          },
+          {
+            "sentence": "تستخدم فوطًا يومية للتسرب.",
+            "facts": [
+              5
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من المثانة العصبية والس bifida الخفية.",
+            "facts": [
+              17,
+              18
+            ]
+          },
+          {
+            "sentence": "جربت العلاج بالتغذية الراجعة سابقًا دون نجاح، لكن المحفز العصبي المؤقت ساعد في تحسين أعراض التسرب بنسبة 75%.",
+            "facts": [
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "تأخذ سيليوم ومتحمضات بيساكوديل suppository، وقد تم وضع محفز عصبي دائم.",
+            "facts": [
+              23,
+              24,
+              25
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Exam findings include puborectalis atrophy, poor squeeze with EAS atrophy, normal resting pressure, no augmentation of squeeze pressure, weak EAS, fixed perineal descent, inability to widen the posterior anorectal angle, poor evacuation of contrast with straining, type IV DD, intact rectoanal inhibitory reflex, and rectal hypersensitivity.",
+            "reason": "uncovered_terms",
+            "facts": [
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC188",
+      "note_chars": 2971,
+      "summary": "Current medications include potassium citrate (3 g/day, 2 weeks), prednisone (20 mg/day, 1 month), neutral phosphate (1.0 g/day, 5 months), calcium supplements (600 mg/day, 5 months), and activated vitamin D (0.5 g/day, 5 months). Procedures performed include bone scintigraphy using technetium-99m methylenediphosphate, plain radiographs, magnetic resonance imaging, computed tomography, fluorodeoxyglucose positron emission tomography/computed tomography, technetium-99m octreotide scintigraphy, Schirmer test, and lip biopsy.",
+      "patient_summary": {
+        "en": "You have worsening pain in your chest wall, back, and both legs, and you have muscle weakness. You have a history of bone disease or fractures in your family. You are taking potassium citrate, prednisone, neutral phosphate, calcium supplements, and activated vitamin D. You have had several tests, including bone scans, X-rays, MRI, CT, PET/CT, a Schirmer test, and a lip biopsy.",
+        "ar": "لديك ألم متزايد في جدار الصدر والظهر والساقين 둘، وضعف في العضلات. لديك تاريخ عائلي من أمراض العظام أو الكسور. أنت تتناول سترات البوتاسيوم وبريدنيزون وفوسفات محايد ومكملات الكالسيوم وفيتامين د المنشط. لقد أجريت عدة فحوصات، بما في ذلك مسح العظام والأشعة السينية والتصوير بالرنين المغناطيسي والتصوير المقطعي المحوسب وفحص PET/CT واختبار شيرر وخزعة الشفاه."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "progressively worsening pain in the chest wall, back, and bilateral lower extremities as well as muscle weakness",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "progressively worsening pain in the chest wall",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "muscle weakness",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "diagnosis",
+            "text": "HO secondary to SS",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "diagnosis",
+            "text": "osteoporosis change of thoracic and lumbar spine",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "diagnosis",
+            "text": "compression change of several spines",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "diagnosis",
+            "text": "hypophosphatemia",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "hypokalemia",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "hypouricemia",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "elevated level of ALP",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "decreased carbon dioxide combining power",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "high pH value",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "increased level of potassium",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "decreased level of specific gravity",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "diagnosis",
+            "text": "persistent glycosuria",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "diagnosis",
+            "text": "persistent proteinuria",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "diagnosis",
+            "text": "positive antinuclear antibody",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "diagnosis",
+            "text": "positive anti-SSA antibody",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "diagnosis",
+            "text": "positive rheumatic factor",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "diagnosis",
+            "text": "abnormal Schirmer test",
+            "status": "present"
+          },
+          {
+            "id": 21,
+            "category": "diagnosis",
+            "text": "mild uptake in the seventh rib on PET/CT",
+            "status": "present"
+          },
+          {
+            "id": 22,
+            "category": "medical_history",
+            "text": "family history of bone disease or fractures",
+            "status": "family_history"
+          },
+          {
+            "id": 23,
+            "category": "medication",
+            "text": "potassium citrate (3 g/day, 2 weeks)",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "medication",
+            "text": "prednisone (20 mg/day, 1 month)",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "medication",
+            "text": "neutral phosphate (1.0 g/day, 5 months)",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "medication",
+            "text": "calcium supplements (600 mg/day, 5 months)",
+            "status": "present"
+          },
+          {
+            "id": 27,
+            "category": "medication",
+            "text": "activated vitamin D (0.5 g/day, 5 months)",
+            "status": "present"
+          },
+          {
+            "id": 28,
+            "category": "procedure",
+            "text": "bone scintigraphy using technetium-99m methylenediphosphate",
+            "status": "present"
+          },
+          {
+            "id": 29,
+            "category": "procedure",
+            "text": "plain radiographs",
+            "status": "present"
+          },
+          {
+            "id": 30,
+            "category": "procedure",
+            "text": "magnetic resonance imaging",
+            "status": "present"
+          },
+          {
+            "id": 31,
+            "category": "procedure",
+            "text": "computed tomography (CT)",
+            "status": "present"
+          },
+          {
+            "id": 32,
+            "category": "procedure",
+            "text": "fluorodeoxyglucose positron emission tomography/computed tomography (18F-FDG PET/CT)",
+            "status": "present"
+          },
+          {
+            "id": 33,
+            "category": "procedure",
+            "text": "technetium-99m octreotide (99mTc-OCT) scintigraphy",
+            "status": "present"
+          },
+          {
+            "id": 34,
+            "category": "procedure",
+            "text": "Schirmer test",
+            "status": "present"
+          },
+          {
+            "id": 35,
+            "category": "procedure",
+            "text": "lip biopsy",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Current medications include potassium citrate (3 g/day, 2 weeks), prednisone (20 mg/day, 1 month), neutral phosphate (1.0 g/day, 5 months), calcium supplements (600 mg/day, 5 months), and activated vitamin D (0.5 g/day, 5 months).",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27
+            ]
+          },
+          {
+            "sentence": "Procedures performed include bone scintigraphy using technetium-99m methylenediphosphate, plain radiographs, magnetic resonance imaging, computed tomography, fluorodeoxyglucose positron emission tomography/computed tomography, technetium-99m octreotide scintigraphy, Schirmer test, and lip biopsy.",
+            "facts": [
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have worsening pain in your chest wall, back, and both legs, and you have muscle weakness.",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "You have a history of bone disease or fractures in your family.",
+            "facts": [
+              22
+            ]
+          },
+          {
+            "sentence": "You are taking potassium citrate, prednisone, neutral phosphate, calcium supplements, and activated vitamin D.",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27
+            ]
+          },
+          {
+            "sentence": "You have had several tests, including bone scans, X-rays, MRI, CT, PET/CT, a Schirmer test, and a lip biopsy.",
+            "facts": [
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ألم متزايد في جدار الصدر والظهر والساقين 둘، وضعف في العضلات.",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ عائلي من أمراض العظام أو الكسور.",
+            "facts": [
+              22
+            ]
+          },
+          {
+            "sentence": "أنت تتناول سترات البوتاسيوم وبريدنيزون وفوسفات محايد ومكملات الكالسيوم وفيتامين د المنشط.",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27
+            ]
+          },
+          {
+            "sentence": "لقد أجريت عدة فحوصات، بما في ذلك مسح العظام والأشعة السينية والتصوير بالرنين المغناطيسي والتصوير المقطعي المحوسب وفحص PET/CT واختبار شيرر وخزعة الشفاه.",
+            "facts": [
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with progressively worsening pain in the chest wall, back, and bilateral lower extremities, along with muscle weakness.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "Current diagnoses include hypophosphatemic osteomalacia secondary to Sjögren's syndrome, osteoporosis of the thoracic and lumbar spine, compression changes of several spines, hypophosphatemia, hypokalemia, hypouricemia, elevated ALP, decreased carbon dioxide combining power, high pH, increased potassium, decreased specific gravity, persistent glycosuria, persistent proteinuria, positive antinuclear antibody, positive anti-SSA antibody, positive rheumatoid factor, abnormal Schirmer test, and mild uptake in the seventh rib on PET/CT.",
+            "reason": "uncovered_terms",
+            "facts": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "There is a family history of bone disease or fractures.",
+            "reason": "uncovered_terms",
+            "facts": [
+              22
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC189",
+      "note_chars": 5246,
+      "summary": "The patient presents with exertional dyspnea and dyspnea. Diagnoses include severe PAH, thrombus in the upper lobe artery of the right lung, IPAH combined with PE, IPAH, and PVOD combined with PE. PVOD and severe PAH suspected as PVOD are uncertain. IPAH is negated. Connective tissue disease, drug use, history of chemotherapy, and HIV test (+) are negated. Current medications are warfarin (2.5 mg, per day), slidenafil (20 mg, twice per day), sildenafil (20 mg, 3 times a day), sorafenib (400 mg, once a day), warfarin (2.5–3.75 mg, per day), and Rivaroxaban. Procedures performed include echocardiography, computed tomography pulmonary angiography (CTPA), Right heart catheterization, Arterial blood gas analysis, lung function test, 6-minute walk test, Chest high-resolution computed tomography (HRCT), Acute vasodilator testing, Coronary angiography, pulmonary ventilation/perfusion (V’/Q’) lung scan, Bronchoalveolar lavage, and bilateral sequential allogenic lung transplantation assisted by veno-arterial extra-corporeal membrane oxygenation (VA-ECMO).",
+      "patient_summary": {
+        "en": "You have shortness of breath when you exert yourself and shortness of breath. You have severe PAH, a blood clot in the upper lobe artery of the right lung, IPAH combined with PE, IPAH, and PVOD combined with PE. PVOD and severe PAH suspected as PVOD are possible but not confirmed. You do not have IPAH. You have a history of smoking for more than 40 years, 20 cigarettes per day. Someone in your family has had lung cancer. You do not have connective tissue disease, drug use, history of chemotherapy, or a positive HIV test. You take warfarin (2.5 mg, per day), slidenafil (20 mg, twice per day), sildenafil (20 mg, 3 times a day), sorafenib (400 mg, once a day), warfarin (2.5–3.75 mg, per day), and Rivaroxaban. You have had echocardiography, computed tomography pulmonary angiography (CTPA), Right heart catheterization, Arterial blood gas analysis, lung function test, 6-minute walk test, Chest high-resolution computed tomography (HRCT), Acute vasodilator testing, Coronary angiography, pulmonary ventilation/perfusion (V’/Q’) lung scan, Bronchoalveolar lavage, and bilateral sequential allogenic lung transplantation assisted by veno-arterial extra-corporeal membrane oxygenation (VA-ECMO).",
+        "ar": "لديك ضيق في التنفس عند المجهود وضيق في التنفس. لديك ارتفاع ضغط الشريان الرئوي الشديد، وجلطة في شريان الفص العلوي للرئة اليمنى، وارتفاع ضغط الشريان الرئوي مجهول السبب مع انصمام رئوي، وارتفاع ضغط الشريان الرئوي مجهول السبب، ومرض الأوردة الرئوية المسدودة مع انصمام رئوي. مرض الأوردة الرئوية المسدودة وارتفاع ضغط الشريان الرئوي المشتبه فيه كأوردة رئوية مسدودة ممكنان ولكن غير مؤكدين. ليس لديك ارتفاع ضغط الشريان الرئوي مجهول السبب. لديك تاريخ من التدخين لأكثر من 40 عامًا، 20 سيجارة في اليوم. شخص في عائلتك أصيب بسرطان الرئة. ليس لديك مرض النسيج الضام، أو تعاطي المخدرات، أو تاريخ من العلاج الكيميائي، أو اختبار إيجابي لفيروس نقص المناعة البشرية. أنت تتناول وارفارين (2.5 ملغ، في اليوم)، وسلدينافيل (20 ملغ، مرتين في اليوم)، وسيليدافيل (20 ملغ، 3 مرات في اليوم)، وسورافينيب (400 ملغ، مرة واحدة في اليوم)، ووارفارين (2.5–3.75 ملغ، في اليوم)، وريفاروكسابان. لقد أجريت تخطيط صدى القلب، وتصوير الأوعية الرئوية المقطعي المحوسب (CTPA)، وقسطرة القلب اليمنى، وتحليل غازات الدم الشرياني، واختبار وظائف الرئة، واختبار المشي لمدة 6 دقائق، والتصوير المقطعي المحوسب عالي الدقة للصدر (HRCT)، واختبار موسع الأوعية الحادة، وتصوير الأوعية التاجية، ومسح الرئة بالتهوية/التدفق (V’/Q’)، وغسل القصبات الهوائية الرئوي، وزراعة الرئة الثنائية المتتالية من متبرع بمساعدة الأكسجة الغشائية خارج الجسم الوريدية الشريانية (VA-ECMO)."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "exertional dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "exertional dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "dyspnea",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "diagnosis",
+            "text": "severe PAH",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "diagnosis",
+            "text": "thrombus in the upper lobe artery of the right lung",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "IPAH combined with PE",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "diagnosis",
+            "text": "IPAH",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "diagnosis",
+            "text": "IPAH",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "diagnosis",
+            "text": "PVOD",
+            "status": "uncertain"
+          },
+          {
+            "id": 14,
+            "category": "diagnosis",
+            "text": "severe PAH (suspected as PVOD)",
+            "status": "uncertain"
+          },
+          {
+            "id": 15,
+            "category": "diagnosis",
+            "text": "PVOD combined with PE",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "diagnosis",
+            "text": "IPAH",
+            "status": "negated"
+          },
+          {
+            "id": 17,
+            "category": "medical_history",
+            "text": "smoking for more than 40 years, 20 cigarettes per day",
+            "status": "historical"
+          },
+          {
+            "id": 18,
+            "category": "medical_history",
+            "text": "lung cancer",
+            "status": "family_history"
+          },
+          {
+            "id": 19,
+            "category": "medical_history",
+            "text": "connective tissue disease",
+            "status": "negated"
+          },
+          {
+            "id": 20,
+            "category": "medical_history",
+            "text": "drug use",
+            "status": "negated"
+          },
+          {
+            "id": 21,
+            "category": "medical_history",
+            "text": "history of chemotherapy",
+            "status": "negated"
+          },
+          {
+            "id": 22,
+            "category": "medical_history",
+            "text": "HIV test (+)",
+            "status": "negated"
+          },
+          {
+            "id": 23,
+            "category": "medication",
+            "text": "warfarin (2.5 mg, per day)",
+            "status": "present"
+          },
+          {
+            "id": 24,
+            "category": "medication",
+            "text": "slidenafil (20 mg, twice per day)",
+            "status": "present"
+          },
+          {
+            "id": 25,
+            "category": "medication",
+            "text": "sildenafil (20 mg, 3 times a day)",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "medication",
+            "text": "sorafenib (400 mg, once a day)",
+            "status": "present"
+          },
+          {
+            "id": 27,
+            "category": "medication",
+            "text": "warfarin (2.5–3.75 mg, per day)",
+            "status": "present"
+          },
+          {
+            "id": 28,
+            "category": "medication",
+            "text": "Rivaroxaban",
+            "status": "present"
+          },
+          {
+            "id": 29,
+            "category": "procedure",
+            "text": "echocardiography",
+            "status": "present"
+          },
+          {
+            "id": 30,
+            "category": "procedure",
+            "text": "computed tomography pulmonary angiography (CTPA)",
+            "status": "present"
+          },
+          {
+            "id": 31,
+            "category": "procedure",
+            "text": "Right heart catheterization",
+            "status": "present"
+          },
+          {
+            "id": 32,
+            "category": "procedure",
+            "text": "CTPA",
+            "status": "present"
+          },
+          {
+            "id": 33,
+            "category": "procedure",
+            "text": "Arterial blood gas analysis",
+            "status": "present"
+          },
+          {
+            "id": 34,
+            "category": "procedure",
+            "text": "lung function test",
+            "status": "present"
+          },
+          {
+            "id": 35,
+            "category": "procedure",
+            "text": "6-minute walk test",
+            "status": "present"
+          },
+          {
+            "id": 36,
+            "category": "procedure",
+            "text": "Chest high-resolution computed tomography (HRCT)",
+            "status": "present"
+          },
+          {
+            "id": 37,
+            "category": "procedure",
+            "text": "Right heart catheterization",
+            "status": "present"
+          },
+          {
+            "id": 38,
+            "category": "procedure",
+            "text": "Acute vasodilator testing",
+            "status": "present"
+          },
+          {
+            "id": 39,
+            "category": "procedure",
+            "text": "Coronary angiography",
+            "status": "present"
+          },
+          {
+            "id": 40,
+            "category": "procedure",
+            "text": "CTPA",
+            "status": "present"
+          },
+          {
+            "id": 41,
+            "category": "procedure",
+            "text": "pulmonary ventilation/perfusion (V’/Q’) lung scan",
+            "status": "present"
+          },
+          {
+            "id": 42,
+            "category": "procedure",
+            "text": "Bronchoalveolar lavage",
+            "status": "present"
+          },
+          {
+            "id": 43,
+            "category": "procedure",
+            "text": "CTPA",
+            "status": "present"
+          },
+          {
+            "id": 44,
+            "category": "procedure",
+            "text": "bilateral sequential allogenic lung transplantation assisted by veno-arterial extra-corporeal membrane oxygenation (VA-ECMO)",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with exertional dyspnea and dyspnea.",
+            "facts": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "sentence": "Diagnoses include severe PAH, thrombus in the upper lobe artery of the right lung, IPAH combined with PE, IPAH, and PVOD combined with PE.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              15
+            ]
+          },
+          {
+            "sentence": "PVOD and severe PAH suspected as PVOD are uncertain.",
+            "facts": [
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "IPAH is negated.",
+            "facts": [
+              16
+            ]
+          },
+          {
+            "sentence": "Connective tissue disease, drug use, history of chemotherapy, and HIV test (+) are negated.",
+            "facts": [
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "Current medications are warfarin (2.5 mg, per day), slidenafil (20 mg, twice per day), sildenafil (20 mg, 3 times a day), sorafenib (400 mg, once a day), warfarin (2.5–3.75 mg, per day), and Rivaroxaban.",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ]
+          },
+          {
+            "sentence": "Procedures performed include echocardiography, computed tomography pulmonary angiography (CTPA), Right heart catheterization, Arterial blood gas analysis, lung function test, 6-minute walk test, Chest high-resolution computed tomography (HRCT), Acute vasodilator testing, Coronary angiography, pulmonary ventilation/perfusion (V’/Q’) lung scan, Bronchoalveolar lavage, and bilateral sequential allogenic lung transplantation assisted by veno-arterial extra-corporeal membrane oxygenation (VA-ECMO).",
+            "facts": [
+              29,
+              30,
+              31,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              41,
+              42,
+              44
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have shortness of breath when you exert yourself and shortness of breath.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "You have severe PAH, a blood clot in the upper lobe artery of the right lung, IPAH combined with PE, IPAH, and PVOD combined with PE.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              15
+            ]
+          },
+          {
+            "sentence": "PVOD and severe PAH suspected as PVOD are possible but not confirmed.",
+            "facts": [
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "You do not have IPAH.",
+            "facts": [
+              16
+            ]
+          },
+          {
+            "sentence": "You have a history of smoking for more than 40 years, 20 cigarettes per day.",
+            "facts": [
+              17
+            ]
+          },
+          {
+            "sentence": "Someone in your family has had lung cancer.",
+            "facts": [
+              18
+            ]
+          },
+          {
+            "sentence": "You do not have connective tissue disease, drug use, history of chemotherapy, or a positive HIV test.",
+            "facts": [
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "You take warfarin (2.5 mg, per day), slidenafil (20 mg, twice per day), sildenafil (20 mg, 3 times a day), sorafenib (400 mg, once a day), warfarin (2.5–3.75 mg, per day), and Rivaroxaban.",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ]
+          },
+          {
+            "sentence": "You have had echocardiography, computed tomography pulmonary angiography (CTPA), Right heart catheterization, Arterial blood gas analysis, lung function test, 6-minute walk test, Chest high-resolution computed tomography (HRCT), Acute vasodilator testing, Coronary angiography, pulmonary ventilation/perfusion (V’/Q’) lung scan, Bronchoalveolar lavage, and bilateral sequential allogenic lung transplantation assisted by veno-arterial extra-corporeal membrane oxygenation (VA-ECMO).",
+            "facts": [
+              29,
+              30,
+              31,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              41,
+              42,
+              44
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك ضيق في التنفس عند المجهود وضيق في التنفس.",
+            "facts": [
+              1,
+              2
+            ]
+          },
+          {
+            "sentence": "لديك ارتفاع ضغط الشريان الرئوي الشديد، وجلطة في شريان الفص العلوي للرئة اليمنى، وارتفاع ضغط الشريان الرئوي مجهول السبب مع انصمام رئوي، وارتفاع ضغط الشريان الرئوي مجهول السبب، ومرض الأوردة الرئوية المسدودة مع انصمام رئوي.",
+            "facts": [
+              8,
+              9,
+              10,
+              11,
+              15
+            ]
+          },
+          {
+            "sentence": "مرض الأوردة الرئوية المسدودة وارتفاع ضغط الشريان الرئوي المشتبه فيه كأوردة رئوية مسدودة ممكنان ولكن غير مؤكدين.",
+            "facts": [
+              13,
+              14
+            ]
+          },
+          {
+            "sentence": "ليس لديك ارتفاع ضغط الشريان الرئوي مجهول السبب.",
+            "facts": [
+              16
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من التدخين لأكثر من 40 عامًا، 20 سيجارة في اليوم.",
+            "facts": [
+              17
+            ]
+          },
+          {
+            "sentence": "شخص في عائلتك أصيب بسرطان الرئة.",
+            "facts": [
+              18
+            ]
+          },
+          {
+            "sentence": "ليس لديك مرض النسيج الضام، أو تعاطي المخدرات، أو تاريخ من العلاج الكيميائي، أو اختبار إيجابي لفيروس نقص المناعة البشرية.",
+            "facts": [
+              19,
+              20,
+              21,
+              22
+            ]
+          },
+          {
+            "sentence": "أنت تتناول وارفارين (2.5 ملغ، في اليوم)، وسلدينافيل (20 ملغ، مرتين في اليوم)، وسيليدافيل (20 ملغ، 3 مرات في اليوم)، وسورافينيب (400 ملغ، مرة واحدة في اليوم)، ووارفارين (2.5–3.75 ملغ، في اليوم)، وريفاروكسابان.",
+            "facts": [
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ]
+          },
+          {
+            "sentence": "لقد أجريت تخطيط صدى القلب، وتصوير الأوعية الرئوية المقطعي المحوسب (CTPA)، وقسطرة القلب اليمنى، وتحليل غازات الدم الشرياني، واختبار وظائف الرئة، واختبار المشي لمدة 6 دقائق، والتصوير المقطعي المحوسب عالي الدقة للصدر (HRCT)، واختبار موسع الأوعية الحادة، وتصوير الأوعية التاجية، ومسح الرئة بالتهوية/التدفق (V’/Q’)، وغسل القصبات الهوائية الرئوي، وزراعة الرئة الثنائية المتتالية من متبرع بمساعدة الأكسجة الغشائية خارج الجسم الوريدية الشريانية (VA-ECMO).",
+            "facts": [
+              29,
+              30,
+              31,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              41,
+              42,
+              44
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "Medical history includes smoking for more than 40 years, 20 cigarettes per day, and a family history of lung cancer.",
+            "reason": "uncovered_terms",
+            "facts": [
+              17,
+              18
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC191",
+      "note_chars": 5380,
+      "summary": "Diagnoses include giant prolactinoma and MMPA. The patient underwent transnasal transsphenoidal surgery to remove the tumor and was alive with worse symptoms at the latest follow-up in late January 2017.",
+      "patient_summary": {
+        "en": "You have progressive visual disturbance, headache, left eye pain, tearing, increased secretions, vision loss, maculopathy of both eyes, optic atrophy of the left eye, sensory deficits of both legs, hyperalgesia of hands and mouth, impaired intelligence, depression, and enlarged lymph nodes in your right groin. You have been diagnosed with giant prolactinoma and MMPA. You have a history of melanoma in the left heel and recurred melanoma nearby the primary site, and you had surgery to remove both. Someone in your family has had melanoma. You had transnasal transsphenoidal surgery to remove the tumor, and at your latest follow-up in late January 2017, you were alive with worse symptoms.",
+        "ar": "لديك اضطراب بصري متزايد، وصداع، وألم في العين اليسرى، ودموع، وإفرازات متزايدة، وفقدان البصر، واعتلال البقعة في كلتا العينين، وضمور العصب البصري في العين اليسرى، وعجز حسي في كلتا الساقين، وفرط ألم في اليدين والفم، وضعف في الإدراك، واكتئاب، وتضخم في العقد الليمفاوية في الفخذ الأيمن. لقد تم تشخيص إصابتك بورم برولاكتين عملاق وMMPA. لديك تاريخ من سرطان الجلد في الكعب الأيسر وسرطان الجلد المتكرر بالقرب من الموقع الأساسي، وقد خضعت لعملية جراحية لإزالة كليهما. أحد أفراد عائلتك قد أصيب بسرطان الجلد. لقد خضعت لعملية جراحية عبر الأنف والقناة الأنفية الوتدية لإزالة الورم، وفي آخر متابعة في أواخر يناير 2017، كنت على قيد الحياة مع أعراض أسوأ."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "progressive visual disturbance",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "headache",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "left eye pain",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "tearing",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "increased secretions",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "bilateral temporal hemianopsia",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "right vision finger counting 1 m",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "left vision finger counting no more than 0.5 m",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "enlarged lymph nodes in right groin",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "symptom",
+            "text": "right vision 0.4",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "symptom",
+            "text": "left vision 0.08",
+            "status": "present"
+          },
+          {
+            "id": 12,
+            "category": "symptom",
+            "text": "maculopathy of both eyes",
+            "status": "present"
+          },
+          {
+            "id": 13,
+            "category": "symptom",
+            "text": "optic atrophy of the left eye",
+            "status": "present"
+          },
+          {
+            "id": 14,
+            "category": "symptom",
+            "text": "sensory deficits of both legs",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "symptom",
+            "text": "hyperalgesia of hands and mouth",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "symptom",
+            "text": "impaired intelligence",
+            "status": "present"
+          },
+          {
+            "id": 17,
+            "category": "symptom",
+            "text": "depressed",
+            "status": "present"
+          },
+          {
+            "id": 18,
+            "category": "diagnosis",
+            "text": "giant prolactinoma",
+            "status": "present"
+          },
+          {
+            "id": 19,
+            "category": "diagnosis",
+            "text": "MMPA",
+            "status": "present"
+          },
+          {
+            "id": 20,
+            "category": "medical_history",
+            "text": "melanoma in the left heel",
+            "status": "historical"
+          },
+          {
+            "id": 21,
+            "category": "medical_history",
+            "text": "recurred melanoma nearby the primary site",
+            "status": "historical"
+          },
+          {
+            "id": 22,
+            "category": "medical_history",
+            "text": "family history of melanoma",
+            "status": "family_history"
+          },
+          {
+            "id": 23,
+            "category": "procedure",
+            "text": "resection of melanoma in the left heel",
+            "status": "historical"
+          },
+          {
+            "id": 24,
+            "category": "procedure",
+            "text": "resection of recurred melanoma nearby the primary site",
+            "status": "historical"
+          },
+          {
+            "id": 25,
+            "category": "procedure",
+            "text": "transnasal transsphenoidal surgery to remove the tumor",
+            "status": "present"
+          },
+          {
+            "id": 26,
+            "category": "follow_up",
+            "text": "At the latest follow-up, in late January, 2017, the patient was alive with worse symptoms",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "Diagnoses include giant prolactinoma and MMPA.",
+            "facts": [
+              18,
+              19
+            ]
+          },
+          {
+            "sentence": "The patient underwent transnasal transsphenoidal surgery to remove the tumor and was alive with worse symptoms at the latest follow-up in late January 2017.",
+            "facts": [
+              25,
+              26
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have progressive visual disturbance, headache, left eye pain, tearing, increased secretions, vision loss, maculopathy of both eyes, optic atrophy of the left eye, sensory deficits of both legs, hyperalgesia of hands and mouth, impaired intelligence, depression, and enlarged lymph nodes in your right groin.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              9
+            ]
+          },
+          {
+            "sentence": "You have been diagnosed with giant prolactinoma and MMPA.",
+            "facts": [
+              18,
+              19
+            ]
+          },
+          {
+            "sentence": "You have a history of melanoma in the left heel and recurred melanoma nearby the primary site, and you had surgery to remove both.",
+            "facts": [
+              20,
+              21,
+              23,
+              24
+            ]
+          },
+          {
+            "sentence": "Someone in your family has had melanoma.",
+            "facts": [
+              22
+            ]
+          },
+          {
+            "sentence": "You had transnasal transsphenoidal surgery to remove the tumor, and at your latest follow-up in late January 2017, you were alive with worse symptoms.",
+            "facts": [
+              25,
+              26
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك اضطراب بصري متزايد، وصداع، وألم في العين اليسرى، ودموع، وإفرازات متزايدة، وفقدان البصر، واعتلال البقعة في كلتا العينين، وضمور العصب البصري في العين اليسرى، وعجز حسي في كلتا الساقين، وفرط ألم في اليدين والفم، وضعف في الإدراك، واكتئاب، وتضخم في العقد الليمفاوية في الفخذ الأيمن.",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              9
+            ]
+          },
+          {
+            "sentence": "لقد تم تشخيص إصابتك بورم برولاكتين عملاق وMMPA.",
+            "facts": [
+              18,
+              19
+            ]
+          },
+          {
+            "sentence": "لديك تاريخ من سرطان الجلد في الكعب الأيسر وسرطان الجلد المتكرر بالقرب من الموقع الأساسي، وقد خضعت لعملية جراحية لإزالة كليهما.",
+            "facts": [
+              20,
+              21,
+              23,
+              24
+            ]
+          },
+          {
+            "sentence": "أحد أفراد عائلتك قد أصيب بسرطان الجلد.",
+            "facts": [
+              22
+            ]
+          },
+          {
+            "sentence": "لقد خضعت لعملية جراحية عبر الأنف والقناة الأنفية الوتدية لإزالة الورم، وفي آخر متابعة في أواخر يناير 2017، كنت على قيد الحياة مع أعراض أسوأ.",
+            "facts": [
+              25,
+              26
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient presents with progressive visual disturbance, headache, left eye pain, tearing, increased secretions, bilateral temporal hemianopsia, reduced vision, maculopathy of both eyes, optic atrophy of the left eye, sensory deficits of both legs, hyperalgesia of hands and mouth, impaired intelligence, depression, and enlarged lymph nodes in the right groin.",
+            "reason": "uncovered_terms",
+            "facts": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              9
+            ]
+          },
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient has a history of melanoma in the left heel and recurred melanoma nearby the primary site, with resections of both, and a family history of melanoma.",
+            "reason": "uncovered_terms",
+            "facts": [
+              20,
+              21,
+              23,
+              24
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    },
+    {
+      "id": "MAC197",
+      "note_chars": 2011,
+      "summary": "The patient presents with an intensely pruritic generalized rash that progressively spread to the buttocks and legs, with worsening itching, erythematous papules, urticarial plaques, and postinflammatory hyperpigmentation. Diagnosis is PUPPP. History includes an uneventful prenatal course, unremarkable medical history, and no known drug allergies. At 12-day follow-up, subjective symptoms improved, leaving only postinflammatory hyperpigmentation.",
+      "patient_summary": {
+        "en": "You have an intensely itchy rash all over your body that spread to your buttocks and legs. The itching is getting worse, and you have red bumps, hives, and dark spots on your skin. You have a condition called PUPPP. You received an AWB injection. After 12 days, your symptoms improved, and only the dark spots remain.",
+        "ar": "لديك طفح جلدي حارق بشدة في جميع أنحاء جسمك انتشر إلى الأرداف والساقين. الحكة تزداد سوءًا، ولديك نتوءات حمراء وبقع شريرية وبقع داكنة على بشرتك. لديك حالة تسمى PUPPP. تلقيت حقنة AWB. بعد 12 يومًا، تحسنت أعراضك، وبقيت فقط البقع الداكنة."
+      },
+      "detail": {
+        "mode": "llm",
+        "facts": [
+          {
+            "id": 1,
+            "category": "chief_complaint",
+            "text": "intensely pruritic generalized rash",
+            "status": "present"
+          },
+          {
+            "id": 2,
+            "category": "symptom",
+            "text": "itchy rash on the abdomen",
+            "status": "present"
+          },
+          {
+            "id": 3,
+            "category": "symptom",
+            "text": "pruritic generalized rash",
+            "status": "present"
+          },
+          {
+            "id": 4,
+            "category": "symptom",
+            "text": "eruption progressively spread to the buttocks and legs",
+            "status": "present"
+          },
+          {
+            "id": 5,
+            "category": "symptom",
+            "text": "worsening itching",
+            "status": "present"
+          },
+          {
+            "id": 6,
+            "category": "symptom",
+            "text": "erythematous papules",
+            "status": "present"
+          },
+          {
+            "id": 7,
+            "category": "symptom",
+            "text": "urticarial plaques",
+            "status": "present"
+          },
+          {
+            "id": 8,
+            "category": "symptom",
+            "text": "lesions on the legs and buttocks",
+            "status": "present"
+          },
+          {
+            "id": 9,
+            "category": "symptom",
+            "text": "postinflammatory hyperpigmentation",
+            "status": "present"
+          },
+          {
+            "id": 10,
+            "category": "diagnosis",
+            "text": "PUPPP",
+            "status": "present"
+          },
+          {
+            "id": 11,
+            "category": "medical_history",
+            "text": "uneventful prenatal course",
+            "status": "historical"
+          },
+          {
+            "id": 12,
+            "category": "medical_history",
+            "text": "unremarkable medical history",
+            "status": "historical"
+          },
+          {
+            "id": 13,
+            "category": "medical_history",
+            "text": "no known drug allergies",
+            "status": "historical"
+          },
+          {
+            "id": 14,
+            "category": "procedure",
+            "text": "AWB injection",
+            "status": "present"
+          },
+          {
+            "id": 15,
+            "category": "procedure",
+            "text": "AWB injection",
+            "status": "present"
+          },
+          {
+            "id": 16,
+            "category": "follow_up",
+            "text": "On follow-up after 12 days, all subjective symptoms had improved, leaving only postinflammatory hyperpigmentation",
+            "status": "present"
+          }
+        ],
+        "clinician": [
+          {
+            "sentence": "The patient presents with an intensely pruritic generalized rash that progressively spread to the buttocks and legs, with worsening itching, erythematous papules, urticarial plaques, and postinflammatory hyperpigmentation.",
+            "facts": [
+              1,
+              4,
+              5,
+              6,
+              7,
+              9
+            ]
+          },
+          {
+            "sentence": "Diagnosis is PUPPP.",
+            "facts": [
+              10
+            ]
+          },
+          {
+            "sentence": "History includes an uneventful prenatal course, unremarkable medical history, and no known drug allergies.",
+            "facts": [
+              11,
+              12,
+              13
+            ]
+          },
+          {
+            "sentence": "At 12-day follow-up, subjective symptoms improved, leaving only postinflammatory hyperpigmentation.",
+            "facts": [
+              16
+            ]
+          }
+        ],
+        "patient_en": [
+          {
+            "sentence": "You have an intensely itchy rash all over your body that spread to your buttocks and legs.",
+            "facts": [
+              1,
+              4
+            ]
+          },
+          {
+            "sentence": "The itching is getting worse, and you have red bumps, hives, and dark spots on your skin.",
+            "facts": [
+              5,
+              6,
+              7,
+              9
+            ]
+          },
+          {
+            "sentence": "You have a condition called PUPPP.",
+            "facts": [
+              10
+            ]
+          },
+          {
+            "sentence": "You received an AWB injection.",
+            "facts": [
+              14
+            ]
+          },
+          {
+            "sentence": "After 12 days, your symptoms improved, and only the dark spots remain.",
+            "facts": [
+              16
+            ]
+          }
+        ],
+        "patient_ar": [
+          {
+            "sentence": "لديك طفح جلدي حارق بشدة في جميع أنحاء جسمك انتشر إلى الأرداف والساقين.",
+            "facts": [
+              1,
+              4
+            ]
+          },
+          {
+            "sentence": "الحكة تزداد سوءًا، ولديك نتوءات حمراء وبقع شريرية وبقع داكنة على بشرتك.",
+            "facts": [
+              5,
+              6,
+              7,
+              9
+            ]
+          },
+          {
+            "sentence": "لديك حالة تسمى PUPPP.",
+            "facts": [
+              10
+            ]
+          },
+          {
+            "sentence": "تلقيت حقنة AWB.",
+            "facts": [
+              14
+            ]
+          },
+          {
+            "sentence": "بعد 12 يومًا، تحسنت أعراضك، وبقيت فقط البقع الداكنة.",
+            "facts": [
+              16
+            ]
+          }
+        ],
+        "dropped": [
+          {
+            "field": "clinician_summary",
+            "sentence": "The patient received an AWB injection.",
+            "reason": "uncovered_terms",
+            "facts": [
+              14
+            ]
+          }
+        ],
+        "fallbacks": []
+      }
+    }
+  ]
+}

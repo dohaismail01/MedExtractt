@@ -13,13 +13,14 @@ Each number is copied from the linked report; [`eval/reports/README.md`](eval/re
 | extraction F1, all five fields, 30 MACCROBAT case reports | Nemotron **0.517** vs gpt-oss-120b 0.469 | [`eval_20261205T130733Z.md`](eval/reports/eval_20261205T130733Z.md), [`eval_20261205T135943Z.md`](eval/reports/eval_20261205T135943Z.md) |
 | medications F1, same run | Nemotron **0.815** vs gpt-oss-120b 0.714 | same two reports |
 | valid JSON on first try / repair rate (Nemotron) | 0.933 / 0.067 | [`eval_20261205T130733Z.md`](eval/reports/eval_20261205T130733Z.md) |
-| ICD-10 on 15 gold terms: correct codes | RAG **10/15** vs string matching 3/15; 0 invalid codes in both | [`icd10_20261205T140101Z.md`](eval/reports/icd10_20261205T140101Z.md), [`icd10_20261205T142026Z.md`](eval/reports/icd10_20261205T142026Z.md) |
+| extraction F1 with the current prompt `final-v3`, same 30 notes (Nemotron) | 0.491 (P 0.618 / R 0.407); a single run, within run-to-run variation of 0.517 | [`eval_20261208T012744Z.md`](eval/reports/eval_20261208T012744Z.md) |
+| ICD-10 on 15 gold terms: correct codes | RAG with the generic-code probe **13/15**, without it 10/15, string matching 3/15; 0 invalid codes in all | [`icd10_20261208T012730Z.md`](eval/reports/icd10_20261208T012730Z.md), [`icd10_20261208T012904Z.md`](eval/reports/icd10_20261208T012904Z.md), [`icd10_20261205T142026Z.md`](eval/reports/icd10_20261205T142026Z.md) |
 | grounding test (no LLM) | **40/40**: 20/20 unsupported facts rejected, 20/20 supported kept | [`grounding_20261205T135836Z.md`](eval/reports/grounding_20261205T135836Z.md) |
 | consistency, 10 notes × 5 runs | fully identical output **0.100** (1 of 10 notes) | [`consistency_20261205T141445Z.md`](eval/reports/consistency_20261205T141445Z.md) |
-| generated summaries, notes 11–20, current pipeline: sentences kept | clinician 29 of 42, patient EN 52 of 54, patient AR 54 of 54 | [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md) |
+| generated summaries, held-out notes 21–30: sentences kept | clinician 31 of 44, patient EN 50 of 52, patient AR 50 of 52 | [`summaries_20261208T013029Z.md`](eval/reports/summaries_20261208T013029Z.md) |
 | test cases TC01–TC12 | **12 PASS** (TC03, TC04 after their fixes) | [`examples/test_cases.json`](examples/test_cases.json), [Test cases](#7-test-cases) |
 
-The numbers above come from the reports, which ran before four fixes made later on 2026-12-05 (ICD-10 generic-code probe, list-cue grounding, status words in clinician summaries, and a family-history prompt rule). The fixes, and the parts measured again offline, are in [Changes after the reported runs](#changes-after-the-reported-runs).
+The model comparison, consistency and error analysis ran on 2026-12-05 with prompt `final`, before the fixes in [Changes after the reported runs](#changes-after-the-reported-runs). The ICD-10, summaries and `final-v3` quality rows were run again on 2026-12-08 with the fixes in place.
 
 ## Contents
 
@@ -346,6 +347,12 @@ Extraction, Nemotron (`eval_20261205T130733Z.md`, openrouter.ai · `nvidia/nemot
 
 Valid JSON on the first try 0.933, repair rate 0.067, 0 invalid ICD-10 codes among 28 checked. The comparison with gpt-oss-120b on Groq (`eval_20261205T135943Z.md`) is in [Model selection](#5-model-selection).
 
+Same 30 notes with the current prompt `final-v3` (`eval_20261208T012744Z.md`, 2026-12-08, integrate.api.nvidia.com · `nvidia/nemotron-3.5-super-vl-120b-a12b`, every call answered there, 0 failed notes):
+
+F1 per field, prompt `final` → `final-v3`: symptoms 0.454 → 0.460, diagnosis 0.510 → 0.450, medical history 0.484 → 0.411, medications 0.815 → 0.813, procedures 0.422 → 0.321; all fields P / R / F1 0.646 / 0.431 / **0.517** → 0.618 / 0.407 / **0.491**. Valid JSON on the first try 0.933 → 0.900, repair rate 0.067 → 0.100, facts dropped as unsupported 0.116 → 0.117 (incoherent 0.020 → 0.032).
+
+Overall F1 is 0.03 lower, mostly from diagnosis, history and procedures precision; medications and symptoms are unchanged. The two runs differ in more than the prompt (OpenRouter's free endpoint vs NVIDIA's, same model), each is one sample, and the same settings already vary between runs ([Consistency](#consistency)), so this gap does not show that `final-v3` extracts worse; it shows the new rules (denied diseases, untrusted input) did not cost a large amount. 0 invalid ICD-10 codes among 32 checked.
+
 ICD-10 on the 15 gold terms, coded directly (no extraction):
 
 | metric | RAG (`icd10_20261205T140101Z.md`, integrate.api.nvidia.com · Nemotron) | string matching (`icd10_20261205T142026Z.md`, no LLM) |
@@ -355,37 +362,42 @@ ICD-10 on the 15 gold terms, coded directly (no extraction):
 
 String matching takes NLM's top lexical hit and often lands on a related but wrong code (pneumonia → A01.03, coronary artery disease → E74.03). RAG's three wrong codes are a more specific sibling of the unspecified gold code (heart failure I50.89 for I50.9, osteoporosis M81.8 for M81.0, gastritis K29.60 for K29.70); it abstained on pneumonia and deep vein thrombosis.
 
-ICD-10 query rewriting, RAG on the same 15 terms (integrate.api.nvidia.com · Nemotron, no fallback):
+ICD-10 query rewriting and generic-code probe, RAG on the same 15 terms (integrate.api.nvidia.com · Nemotron, no fallback); the probe runs are from 2026-12-08, the probe-off one twice with the same result (`icd10_20261208T012723Z.md`):
 
-| metric | rewriting off (`icd10_20261205T145332Z.md`) | rewriting on (`icd10_20261205T145457Z.md`) |
-|---|---|---|
-| correct / abstained / wrong code | 10 / 2 / 3 | 10 / 2 / 3 |
-| invalid codes emitted | 0 | 0 |
-| terms where a rewrite round ran | 0 | 2 |
+| metric | rewriting off (`icd10_20261205T145332Z.md`) | rewriting on (`icd10_20261205T145457Z.md`) | rewriting on, probe off (`icd10_20261208T012904Z.md`) | rewriting on, probe on (`icd10_20261208T012730Z.md`) |
+|---|---|---|---|---|
+| correct / abstained / wrong code | 10 / 2 / 3 | 10 / 2 / 3 | 10 / 2 / 3 | **13** / 1 / 1 |
+| invalid codes emitted | 0 | 0 | 0 | 0 |
+| terms where a rewrite round ran / the probe added a candidate | 0 / – | 2 / – | 2 / 0 | 1 / 4 |
 
 Rewriting fired twice and changed no outcome. For all five terms not coded correctly, the generic "unspecified" gold code (J18.9 pneumonia, I50.9 heart failure, I82.409 deep vein thrombosis, M81.0 osteoporosis, K29.70 gastritis) is not among NLM's top-5 lexical hits (`resolution_path` in each run), so no selection can reach it. Rewriting fired on the two abstentions: for pneumonia it returned no phrase; for deep vein thrombosis its phrases ("thrombosis of deep vein", "deep venous thrombosis") retrieved no new candidate. The three wrong codes are confident picks, so rewriting does not fire. On 15 terms this shows the step is safe (no invalid or new wrong code), not that it helps; the gap is retrieval.
 
+Generic-code probe: with the probe off the run repeats the earlier result exactly (wrong I50.89, K29.60, M81.8; abstained on pneumonia and deep vein thrombosis). With it on, heart failure (I50.9), pneumonia (J18.9) and gastritis (K29.70) are coded correctly. Deep vein thrombosis still abstains: in this run the probe did not bring I82.409 (it ranked I82.402, *left lower extremity*, already a candidate), the model declined every candidate because each names a side or acuity the term does not give, and the rewrite round found nothing new. For osteoporosis the probe added M80.80XS, which the model did not pick. Osteoporosis stays wrong (M81.8): the gold M81.0 is *age-related*, not "unspecified", so the probe cannot reach it.
+
 ### Generated summaries
 
-Three runs, all integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes; each runs extraction, then the generated summaries:
+Four runs, all integrate.api.nvidia.com · Nemotron, no fallback, ICD-10 off, 0 failed notes; each runs extraction, then the generated summaries:
 
-- **current pipeline, notes 11–20** (`summaries_20261206T190040Z.md`): summary prompt v3 (history wording, one status per sentence) and every fix in [Changes after the reported runs](#changes-after-the-reported-runs) except the untrusted-input guard, which came after this run (extraction prompt `final-v2`). These notes shaped the status-word fix, so this run measures the current pipeline, not held-out performance; a fresh held-out run on notes 21–30 is still to do. Extraction re-ran as well, so the facts differ from the earlier run (188 vs 177).
+- **held-out, notes 21–30** (`summaries_20261208T013029Z.md`, 2026-12-08): the current pipeline (extraction prompt `final-v3`, summary prompt v3, every fix); these notes were not looked at while any check or prompt was designed.
+- **current pipeline, notes 11–20** (`summaries_20261206T190040Z.md`): summary prompt v3 (history wording, one status per sentence) and every fix in [Changes after the reported runs](#changes-after-the-reported-runs) except the untrusted-input guard, which came after this run (extraction prompt `final-v2`). These notes shaped the status-word fix, so this run measures the current pipeline, not held-out performance; the held-out run is the one on notes 21–30. Extraction re-ran as well, so the facts differ from the earlier run (188 vs 177).
 - **notes 11–20 at the time** (`summaries_20261205T153922Z.md`): prompt v2 and the checks as they were then; these notes had not been looked at while the checks were designed.
 - **development run, notes 1–10** (`summaries_20261205T145851Z.md`): the earlier checks, before the fixes.
 
-| summary | current pipeline, notes 11–20 | notes 11–20 at the time | development, notes 1–10 |
-|---|---|---|---|
-| clinician: kept / dropped (reason) | 29 / 13 (12 `uncovered_terms`, 1 `negation_mismatch`) | 23 / 15 (15 `uncovered_terms`) | 7 / 36 (36 `uncovered_terms`) |
-| patient EN: kept / dropped (reason) | 52 / 2 (2 `negation_mismatch`) | 45 / 2 (2 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
-| patient AR: kept / dropped (reason) | 54 / 0 | 46 / 1 (1 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
-| notes with text: clinician / EN / AR | 10 / 10 / 10 of 10 | 9 / 10 / 10 of 10 | 6 / 9 / 9 of 10 |
-| whole summary fell back to the template | 0 notes | 0 notes | 1 note |
-| facts cited: clinician / EN / AR | 105 / 143 / 155 of 188 (55.9% / 76.1% / 82.4%) | 111 / 138 / 142 of 177 (62.7% / 78.0% / 80.2%) | 22 / 144 / 144 of 178 (12.4% / 80.9% / 80.9%) |
-| readability, patient EN: words per sentence / Flesch reading ease | 13.7 / 36.1 | 15.2 / 49.4 | 15.1 / 41.4 |
+| summary | held-out, notes 21–30 | current pipeline, notes 11–20 | notes 11–20 at the time | development, notes 1–10 |
+|---|---|---|---|---|
+| clinician: kept / dropped (reason) | 31 / 13 (12 `uncovered_terms`, 1 `negation_mismatch`) | 29 / 13 (12 `uncovered_terms`, 1 `negation_mismatch`) | 23 / 15 (15 `uncovered_terms`) | 7 / 36 (36 `uncovered_terms`) |
+| patient EN: kept / dropped (reason) | 50 / 2 (2 `negation_mismatch`) | 52 / 2 (2 `negation_mismatch`) | 45 / 2 (2 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| patient AR: kept / dropped (reason) | 50 / 2 (2 `negation_mismatch`) | 54 / 0 | 46 / 1 (1 `negation_mismatch`) | 45 / 8 (7 `number_mismatch`, 1 `negation_mismatch`) |
+| notes with text: clinician / EN / AR | 10 / 10 / 10 of 10 | 10 / 10 / 10 of 10 | 9 / 10 / 10 of 10 | 6 / 9 / 9 of 10 |
+| whole summary fell back to the template | 0 notes | 0 notes | 0 notes | 1 note |
+| facts cited: clinician / EN / AR | 136 / 168 / 168 of 230 (59.1% / 73.0% / 73.0%) | 105 / 143 / 155 of 188 (55.9% / 76.1% / 82.4%) | 111 / 138 / 142 of 177 (62.7% / 78.0% / 80.2%) | 22 / 144 / 144 of 178 (12.4% / 80.9% / 80.9%) |
+| readability, patient EN: words per sentence / Flesch reading ease | 15.5 / 45.7 | 13.7 / 36.1 | 15.2 / 49.4 | 15.1 / 41.4 |
 
 After the development run, three rules changed because they caused false drops: category and status labels ("current diagnoses include", "historical") became linking words, a trailing list of cited fact numbers ("(1, 2, 3)") is ignored, and a clinician word may also come from the cited fact's evidence span. In the run at the time, the 15 clinician drops were status words written out ("present" in 6 sentences, "negated" in 2), "performed" (4) and verbs such as "triggered" and "underwent"; the patient drops were "no pain" or "no urine output" said about facts cited as present.
 
 In the current run, the history wording changed as intended: in the `.json` reports, no kept clinician or English patient sentence that cites a historical fact says "had" or "in the past" (run at the time: 4 of 8, e.g. MAC129 *"You had severe narrowing of a main heart artery in the past"*), and no sentence mixes family history with the patient's own conditions. 7 of the 12 `uncovered_terms` drops begin "There is", mostly "There is a history of …" or "There is a family history of …": "there" is not a linking word, and the v3 wording invites that opening. The other 5 add words no cited fact states ("along", "radiating", "via", "disease", "findings show"). The 2 `negation_mismatch` drops in MAC139 (1 clinician, 1 patient EN) are false drops from the status-word fix: "absent" now counts as a negation cue, but the cited fact "absent Achilles reflex" is a present finding. The other patient drop (MAC056) says "no urine output" about a fact cited as present.
+
+On the held-out notes the numbers are close to the notes 11–20 run (clinician 31 of 44 kept vs 29 of 42), so the checks were not tuned to the notes they were developed on. The 12 `uncovered_terms` drops are again strict-rule drops: long lists whose words are close to but not in the fact texts ("oxygen dependence" for *oxygen-dependent*, "scleral jaundice" for *jaundice on the sclera*), openings such as "Treatments include", "is planned" or "received", and only 1 opening "There is". Two drops are correct: MAC191 names a family history of melanoma it does not cite, MAC189 joins a history fact and a family-history fact in one sentence. The `negation_mismatch` drops are false drops: "does not move" for the present fact *nonmovable firm mass* (MAC154, EN and AR), and a fact the extractor wrote as a whole negative sentence ("There was no recurrence of DIC or hemorrhage …") with status present (MAC166, all three summaries). History wording held: 1 of 12 kept sentences citing a historical fact uses "had" ("you had surgery to remove both", about a resection); no kept sentence mixes family history with the patient's own conditions.
 
 Readability is reported for the English patient summary only. Flesch reading ease fell to 36.1 ("difficult", 30–50), from 49.4; the sentences are shorter (13.7 words), so the drop comes from longer words, as the patient sentences keep the medical names of the facts. No score is given for clinician sentences (see [Limitations](#10-limitations)).
 
@@ -449,25 +461,17 @@ Only 1 of 10 notes gave 5 identical outputs. A logged request to NVIDIA confirme
 
 ### Changes after the reported runs
 
-Four fixes for the weaknesses above, made after the reports were generated. What could be checked offline (no LLM, no API key) was; the live re-runs are listed below.
+Fixes for the weaknesses above, made after the first reports. Each was checked offline first (no LLM, no API key); the live re-runs of 2026-12-08 are in the last column.
 
 | fix | where | checked so far |
 |---|---|---|
-| ICD-10 generic-code probe | `icd10/coder.py` (`generic_rank`), `MEDEXTRACT_ICD10_GENERIC_PROBE` | NLM search "<term> unspecified" (2026-12-05) returns the gold code for heart failure (I50.9), pneumonia (J18.9), deep vein thrombosis (I82.409) and gastritis (K29.70), and `generic_rank` picks exactly that code from each list (`tests/test_icd10.py::test_generic_rank_picks_the_plain_unspecified_code`). Osteoporosis (M81.0) is not reached. |
+| ICD-10 generic-code probe | `icd10/coder.py` (`generic_rank`), `MEDEXTRACT_ICD10_GENERIC_PROBE` | NLM search "<term> unspecified" (2026-12-05) returns the gold code for heart failure (I50.9), pneumonia (J18.9), deep vein thrombosis (I82.409) and gastritis (K29.70), and `generic_rank` picks exactly that code from each list (`tests/test_icd10.py::test_generic_rank_picks_the_plain_unspecified_code`). Osteoporosis (M81.0) is not reached. Live run on 2026-12-08: **13/15** correct with the probe vs 10/15 without; heart failure, pneumonia and gastritis fixed, deep vein thrombosis not (the probe did not bring I82.409 in that run) ([Quality](#quality)). |
 | List-cue grounding; cue required in fuzzy matches | `grounding.py` (`locate_split_cue`) | TC04 replayed offline: all three denials kept; live re-run on 2026-12-08: PASS ([Test cases](#7-test-cases)). Grounding test re-run: still **40/40** ([`grounding_20261205T174928Z.md`](eval/reports/grounding_20261205T174928Z.md)). 6 new unit tests, including four the cue must *not* pass (other sentence, "but reports", ";", item not in note). Live on 2026-12-06 the model wrote "denies ... dizziness" (an ellipsis for the skipped items) and TC04 still lost two denials; an ellipsis after the cue is now accepted under the same checks: TC04 live keeps all three as negated, grounding test still **40/40** ([`grounding_20261206T192917Z.md`](eval/reports/grounding_20261206T192917Z.md)), 5 more unit tests. |
 | Status words in clinician summaries ("present", "negated", "absent", "performed", "underwent"); "negated" and "absent" count as negation cues | `reporting/summary.py` | Offline re-check of the stored run on notes 11–20: **10 of 15** dropped clinician sentences now pass; the 5 still dropped add words that no fact states ("triggered by deep inspiration", "remained symptom-free for three years"). Patient drops unchanged (3, all correct). Lower bound: evidence spans are not stored. [`recheck_20261205T175005Z.md`](eval/reports/recheck_20261205T175005Z.md). A negated fact written as "present" still fails. |
 | Denied-disease / family-history rule | `extraction/prompt.md` rule 6, prompt id `final-v2` | Not checkable offline. Live re-run of TC03 on 2026-12-08: PASS ([Test cases](#7-test-cases)). |
 | Summary prompt v3: history wording ("history of X", never "in the past"), one status per sentence | `reporting/summary_prompt.md` | Live re-run on notes 11–20 with the fixes above (before the untrusted-input guard): [`summaries_20261206T190040Z.md`](eval/reports/summaries_20261206T190040Z.md), see [Generated summaries](#generated-summaries-1). |
-| Untrusted-input guard: one guarded system message, note in `<clinical_note>` tags, non-clinical text and instructions in the note ignored | `llm.py` (`JSON_SYSTEM`), `extraction/prompt.md` rule 11 (prompt id `final-v3`), summary, selection and rewrite prompts | 4 offline tests (`tests/test_prompt_guard.py`); no live report. |
+| Untrusted-input guard: one guarded system message, note in `<clinical_note>` tags, non-clinical text and instructions in the note ignored | `llm.py` (`JSON_SYSTEM`), `extraction/prompt.md` rule 11 (prompt id `final-v3`), summary, selection and rewrite prompts | 4 offline tests (`tests/test_prompt_guard.py`); obedience not measured. The 30-note quality run with prompt `final-v3` (2026-12-08) scored F1 0.491 vs 0.517 with prompt `final` ([Quality](#quality)). |
 
-Live re-runs to do (API keys needed; each writes its own report):
-
-```bash
-python -m eval.evaluate icd10 --mode rag --generic-probe on  --no-fallback --sleep 2  # compare with icd10_20261205T145457Z (10/2/3)
-python -m eval.evaluate icd10 --mode rag --generic-probe off --no-fallback --sleep 2
-python -m eval.evaluate summaries --dataset eval/datasets/maccrobat_30.jsonl --offset 20 --limit 10 --no-fallback --sleep 2  # fresh held-out notes 21–30
-python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd10-mode deterministic --sleep 2   # prompt final-v3 vs final
-```
 
 ## 9. Future work
 
@@ -485,19 +489,19 @@ python -m eval.evaluate quality --dataset eval/datasets/maccrobat_30.jsonl --icd
 - Small test sets: 30 expert-labelled case reports, 15 ICD-10 terms, 10 unseen notes for summaries (after a 10-note development run that shaped the checks) and 11 short test notes; results are not a general accuracy claim.
 - ICD-10 gold codes were chosen by the author (checked on NLM, not by a professional coder); summaries have no human rating of faithfulness or clarity.
 - MACCROBAT tags mentions (not patient facts) in long, formal case reports (not clinic notes), with minimal spans and keyword-based cleaning: see [Data](#data).
-- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompts `final-v2` and `final-v3`, summary prompt v3) were checked offline; apart from the summaries re-run on notes 11–20 and the TC03/TC04 re-run, the live re-runs listed there are still to do.
+- The fixes in [Changes after the reported runs](#changes-after-the-reported-runs) (generic-code probe, list-cue grounding, status words, prompts `final-v2` and `final-v3`, summary prompt v3) were checked offline and then re-run live on 2026-12-08 (ICD-10, summaries on notes 21–30, quality with `final-v3`, TC03/TC04). The consistency run and the error analysis were not repeated with the current prompt.
 
 **Measured weak spots**
 - Not fully repeatable: the same note and settings can give different output ([Consistency](#consistency)).
 - A single quality run is one sample: each model ran the 30 notes once; because the output varies between runs, the per-field numbers and the model comparison could shift on a re-run.
 - Recall is lower than precision (0.431 vs 0.646 over all fields): most misses are facts stated in a long case report that the model did not list ([Error analysis](#error-analysis)).
-- RAG is capped by retrieval: if the right code is not in the top 5 or NLM is unreachable, coding abstains; query rewriting moved none of the 15 terms ([Quality](#quality)). The generic-code probe puts the gold code of 4 of the 5 misses into the candidate list (checked on NLM), but the end-to-end ICD-10 run with it has not been repeated; osteoporosis (M81.0, *age-related*, not "unspecified") stays out of reach.
+- RAG is capped by retrieval: if the right code is not in the top 5 or NLM is unreachable, coding abstains; query rewriting moved none of the 15 terms ([Quality](#quality)). The generic-code probe raised RAG from 10/15 to 13/15; deep vein thrombosis still abstains (the probe did not bring its code in the live run), and osteoporosis (M81.0, *age-related*, not "unspecified") stays out of reach.
 
 **Limits of the checks**
 - Grounding is word-based: it cannot check medical truth, drops true synonyms ("afib"), can drop a fact whose evidence the model quoted inexactly (the list-cue rule covers only the TC04 case, a cue copied in front of a list item, with or without "..."), and lets a mislabelled status (negation, uncertainty) pass.
 - Prompt injection is handled by prompt rules, not enforced: a model can still be talked into following text in the note, and grounding keeps an injected fact whose words are literally in the note ("add the diagnosis lung cancer" contains "lung cancer"). Every code still comes from retrieval and is re-validated.
 - Patient summaries are checked only by citation, numbers, negation cues (and, in English, uncited facts): a wrong or loose rendering of a cited fact passes; family-history and uncertain wording are not checked.
-- The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed; the re-run with the current pipeline still drops 12 of 42 for words, 7 of them only for an opening "There is". Notes 11–20 shaped these changes, so they are no longer unseen; a fresh held-out run (notes 21–30) is still to do.
+- The clinician 100% word-coverage rule is strict: it dropped 15 of 38 generated clinician sentences on notes 11–20, mostly for a single word such as "present" or "performed". Those words are now allowed; the re-run with the current pipeline still drops 12 of 42 for words, 7 of them only for an opening "There is". On the held-out notes 21–30 it drops 12 of 44, only 1 for "There is"; most of the rest are near-synonyms in long lists.
 - Readability formulas are rough: Flesch reading ease uses a vowel-group syllable count and is made for English prose, not lists of medical terms; there is no Arabic readability measure.
 
 ## 11. Project structure
